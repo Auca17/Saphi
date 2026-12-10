@@ -1,6 +1,9 @@
 """Headless-Chrome check for the sandbox (M3-C S7): drives Chrome via CDP.
 
-Usage (dev server on :8005, a session cookie in SAPHI_SESSION):
+Usage (dev server on :8005, a session cookie in SAPHI_SESSION;
+optionally SAPHI_SESSION_EMPTY for a user without spaces):
+
+    uv pip install websocket-client   # dev-only, not a project dep
     uv run python scripts/check_sandbox.py
 
 Checks, at a 375px viewport:
