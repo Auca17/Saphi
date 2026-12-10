@@ -90,8 +90,10 @@ async function undo() {
   updateUndoBtn();
   if (h.t === "patch") {
     const p = plantByUid(h.uid); if (!p) return;
-    await fail(async () => applyResponse(await api(`/plantas/${h.uid}/`, "PATCH", h.before)));
-    Object.assign(p, h.before);
+    await fail(async () => {
+      Object.assign(p, h.before);
+      applyResponse(await api(`/plantas/${h.uid}/`, "PATCH", h.before));
+    });
     toast("Cambio deshecho");
   } else if (h.t === "created") {
     await fail(async () => {
@@ -117,7 +119,7 @@ function sandboxSVG(scale) {
   const vbW = W + pad.l + pad.r, vbH = L + pad.t + pad.b;
   const px = 1 / scale;
   const showMinor = space.cell * scale >= 5;
-  let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-pad.l} ${-pad.t} ${vbW} ${vbH}" width="${Math.round(vbW * scale)}" height="${Math.round(vbH * scale)}" role="img" aria-label="${esc(space.name)}, ${fmtM(W)} por ${fmtM(L)} metros, ${space.plants.length} plantas">`;
+  let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-pad.l} ${-pad.t} ${vbW} ${vbH}" width="${Math.round(vbW * scale)}" height="${Math.round(vbH * scale)}" role="group" aria-label="${esc(space.name)}, ${fmtM(W)} por ${fmtM(L)} metros, ${space.plants.length} plantas">`;
   s += `<defs>`;
   if (showMinor) s += `<pattern id="gn" width="${space.cell}" height="${space.cell}" patternUnits="userSpaceOnUse"><path d="M${space.cell} 0H0V${space.cell}" fill="none" stroke="var(--bed-line)" stroke-width="${px}"/></pattern>`;
   s += `<pattern id="gM" width="100" height="100" patternUnits="userSpaceOnUse"><path d="M100 0H0V100" fill="none" stroke="var(--bed-major)" stroke-width="${px}"/></pattern>`;
@@ -307,7 +309,7 @@ async function drawRoots() {
   const svgH = Math.round(gy + soilH + 20);
   const yOf = (d) => gy + d * sy;
 
-  let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${svgW} ${svgH}" width="${svgW}" height="${svgH}" role="img" aria-label="Corte del suelo de ${esc(space.name)}: profundidad ${exagger > 1 ? `exagerada por ${dec(exagger)}` : "a escala"}, ${items.length} plantas">`;
+  let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${svgW} ${svgH}" width="${svgW}" height="${svgH}" role="group" aria-label="Corte del suelo de ${esc(space.name)}: profundidad ${exagger > 1 ? `exagerada por ${dec(exagger)}` : "a escala"}, ${items.length} plantas">`;
   s += `<defs>
     <pattern id="r-dots" width="9" height="9" patternUnits="userSpaceOnUse"><circle cx="2" cy="2.5" r=".9" fill="var(--ink)" opacity=".09"/><circle cx="6.5" cy="7" r=".8" fill="var(--ink)" opacity=".07"/></pattern>
     <pattern id="r-dash" width="13" height="11" patternUnits="userSpaceOnUse"><line x1="1" y1="3" x2="5" y2="3" stroke="var(--ink)" stroke-width=".8" opacity=".07"/><line x1="8" y1="8" x2="12" y2="8" stroke="var(--ink)" stroke-width=".8" opacity=".06"/></pattern>
@@ -419,7 +421,7 @@ async function drawRoots() {
       <span class="mono">Profundidad en cm${exagger > 1.05 ? ` ×${dec(exagger)}` : ""} · ancho a escala de ${fmtM(space.w)} m</span>
     </div>
     <p class="roots-note">Corte del suelo a escala aproximada, según el catálogo. El eje vertical se estira para ver las raíces; el caliche es la capa dura típica de Mendoza.</p>
-    <section class="roots-list"><h3>Raíces en este corte</h3>${rows}</section></div>`;
+    <section class="roots-list"><h2>Raíces en este corte</h2>${rows}</section></div>`;
   if (reduceMotion()) $(".roots", stage).classList.remove("reveal");
   stage.querySelectorAll(".rt").forEach((g) => {
     g.addEventListener("click", () => openPlant(g.dataset.uid));
@@ -436,6 +438,9 @@ function stageScale(stage) {
 
 function drawSpace(o = {}) {
   const stage = $("#stage");
+  // Re-rendering the stage drops a focused plant — restore it afterwards so
+  // keyboard users can keep moving it (arrows) after each redraw.
+  const focusUid = document.activeElement?.closest?.(".pl, .rt")?.dataset.uid;
   if (viewMode === "roots") { drawRoots(); }
   else {
     const scale = stageScale(stage);
@@ -443,6 +448,7 @@ function drawSpace(o = {}) {
     settleUid = null;
     bindSandbox(stage.querySelector("svg"));
   }
+  if (focusUid) stage.querySelector(`.pl[data-uid="${focusUid}"], .rt[data-uid="${focusUid}"]`)?.focus();
   drawInfo();
   const ib = $("#issues-btn");
   if (ib) {
@@ -609,7 +615,7 @@ async function openPlant(uid) {
     ${sheetData ? `<div class="strip" role="img" aria-label="Etapa actual: ${esc(sheetData.stage_label)}">${sheetData.strip}</div>` : ""}
     <div class="issues" id="plant-issues" aria-label="Vecinos y suelo"></div>
     <div class="section">
-      <div class="plant-in"><h3>Plantada en</h3>
+      <div class="plant-in"><h2>Plantada en</h2>
         <div class="seg glass" role="group" aria-label="Plantada en" style="grid-template-columns:1fr 1fr">
           <button data-act="pot-mode" data-v="ground" data-uid="${uid}" aria-pressed="${!p.pot}">Suelo</button>
           <button data-act="pot-mode" data-v="pot" data-uid="${uid}" aria-pressed="${!!p.pot}">${potGlyph()}Maceta</button>
@@ -662,7 +668,7 @@ function bindSliders(p) {
 function openCatalog() {
   const list = (q) => state.catalog
     .filter((c) => !q || (c.name + " " + c.sci).toLowerCase().includes(q.toLowerCase()))
-    .map((c) => `<button class="row cat-row" data-act="place" data-pid="${c.slug}"><span class="swatch" style="--c:${c.color}"></span><div class="grow"><h3>${esc(c.name)}${c.native ? ` <span class="pill good">Nativa</span>` : ""}${c.invasive_ar ? ` <span class="pill crit">Invasora</span>` : ""}</h3><p class="mono">Ø ${c.sx === c.sy ? c.sx : `${c.sx}×${c.sy}`} cm · ${c.h} cm de alto</p></div><span class="fact" style="height:26px">${icon(c.sun === "full" ? "sun" : "leaf", "sm")}${c.sun === "full" ? "Sol" : "Sombra"}</span></button>`).join("")
+    .map((c) => `<button class="row cat-row" data-act="place" data-pid="${c.slug}"><span class="swatch" style="--c:${c.color}"></span><div class="grow"><h2>${esc(c.name)}${c.native ? ` <span class="pill good">Nativa</span>` : ""}${c.invasive_ar ? ` <span class="pill crit">Invasora</span>` : ""}</h2><p class="mono">Ø ${c.sx === c.sy ? c.sx : `${c.sx}×${c.sy}`} cm · ${c.h} cm de alto</p></div><span class="fact" style="height:26px">${icon(c.sun === "full" ? "sun" : "leaf", "sm")}${c.sun === "full" ? "Sol" : "Sombra"}</span></button>`).join("")
     || `<p class="muted" style="padding:12px">Ninguna planta coincide. Probá con el nombre común o el científico.</p>`;
   openSheet(`
     <div class="sh-head"><div class="grow"><h2>Agregar una planta</h2><p class="muted">En ${esc(space.name)}. Los tamaños son de planta adulta.</p></div><button class="icon-btn" data-act="close" aria-label="Cerrar">${icon("x")}</button></div>
@@ -677,7 +683,7 @@ function openIssues() {
   openSheet(`
     <div class="sh-head"><div class="grow"><h2>${probs.length ? `${probs.length} ${probs.length === 1 ? "problema" : "problemas"} en ${esc(space.name)}` : "Vecinos perfectos"}</h2><p class="muted">Espacio, sombra, suelo y plantas invasoras.</p></div><button class="icon-btn" data-act="close" aria-label="Cerrar">${icon("x")}</button></div>
     <div class="issues">${probs.sort((a, b) => (a.sev === "crit" ? 0 : 1) - (b.sev === "crit" ? 0 : 1)).map((i) => issueHTML(i, true)).join("") || `<div class="issue good">${icon("check")}<div class="grow"><b>Nada para arreglar</b><span>Cada planta tiene lugar, luz y tierra compatible.</span></div></div>`}</div>
-    ${goods.length ? `<div class="section"><h3>Buenas parejas</h3><div class="issues">${goods.map((i) => issueHTML(i, false)).join("")}</div></div>` : ""}
+    ${goods.length ? `<div class="section"><h2>Buenas parejas</h2><div class="issues">${goods.map((i) => issueHTML(i, false)).join("")}</div></div>` : ""}
     <p class="faint" style="font-size:12px">Medido: calculado con el tamaño de las plantas. Documentado: respaldado por fuentes de horticultura. Tradicional: consejo común de jardinería, con menos evidencia. Estimado: calculado con la altura de la planta y la dirección del sol, o con datos de suelo de ejemplo.</p>`);
 }
 
@@ -693,7 +699,7 @@ function openDetails() {
       ${space.soil_ph ? `<div class="kv"><span>pH probable</span><span class="mono">${dec(space.soil_ph)} <span class="example">ejemplo</span></span></div>` : ""}
     </div>
     <div class="section">
-      <h3>Riego</h3>
+      <h2>Riego</h2>
       <div class="seg glass" role="group" aria-label="Riego de ${esc(space.name)}" style="grid-template-columns:1fr 1fr">
         ${[["manguera", "Manguera"], ["goteo", "Goteo"]].map(([v, l]) => `<button data-act="irrigation" data-v="${v}" aria-pressed="${space.irrigation === v}">${icon("drop", "sm")}${l}</button>`).join("")}
       </div>
@@ -705,24 +711,26 @@ function openSun() {
   openSheet(`
     <div class="sh-head"><div class="grow"><h2>Sol y sombras</h2><p class="muted">${esc(space.name)}</p></div><button class="icon-btn" data-act="close" aria-label="Cerrar">${icon("x")}</button></div>
     <div class="panel glass">
-      <div class="row"><div class="grow"><h3>Sol del mediodía ${esc(state.sun.season_label)}</h3><p class="mono">${Math.round(state.sun.noon_elevation_deg)}° sobre el horizonte · una planta de 1 m da ${shadowLen(100)} cm de sombra</p></div></div>
-      ${space.soil_ph ? `<div class="row"><div class="grow"><h3>Suelo</h3><p class="mono">pH probable ${dec(space.soil_ph)} · ejemplo</p></div></div>` : ""}
+      <div class="row"><div class="grow"><h2>Sol del mediodía ${esc(state.sun.season_label)}</h2><p class="mono">${Math.round(state.sun.noon_elevation_deg)}° sobre el horizonte · una planta de 1 m da ${shadowLen(100)} cm de sombra</p></div></div>
+      ${space.soil_ph ? `<div class="row"><div class="grow"><h2>Suelo</h2><p class="mono">pH probable ${dec(space.soil_ph)} · ejemplo</p></div></div>` : ""}
     </div>
     <div class="seg glass" role="group" aria-label="Estación">
       ${[["today", "Hoy"], ["winter", "Pleno invierno"], ["summer", "Pleno verano"]].map(([v, l]) => `<button data-act="season" data-v="${v}" aria-pressed="${space.season === v}">${l}</button>`).join("")}
     </div>
     <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
-      <div><h3>Mostrar sombras del mediodía</h3><p class="muted" style="font-size:13px">Los avisos de sombra usan la misma estación.</p></div>
+      <div><h2>Mostrar sombras del mediodía</h2><p class="muted" style="font-size:13px">Los avisos de sombra usan la misma estación.</p></div>
       <button class="switch" role="switch" aria-checked="${prefs.showShadows}" data-act="shadows" aria-label="Mostrar sombras del mediodía"></button>
     </div>`);
 }
 
 /* ---------- toast ---------- */
 let toastT;
-function toast(msg, action) {
+function toast(msg, action, actionLabel = "Deshacer") {
   const el = $("#toast"), btn = $("#toast-act");
   $("#toast-msg").textContent = msg;
-  btn.hidden = !action; btn.onclick = action ? () => { action(); el.classList.remove("show"); } : null;
+  btn.hidden = !action;
+  if (action) btn.textContent = actionLabel;
+  btn.onclick = action ? () => { action(); el.classList.remove("show"); } : null;
   el.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("show"), action ? 4500 : 2400);
 }
 

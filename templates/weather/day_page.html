@@ -6,7 +6,7 @@
 
 {% block content %}
 {% include "weather/_day_panel.html" %}
-<p><a class="link" href="{% url "inicio" %}">← {% translate "Volver a Inicio" %}</a></p>
+<footer class="foot"><a class="link" href="{% url "inicio" %}">← {% translate "Volver a Inicio" %}</a></footer>
 {% endblock %}
 
 {% block nav %}{% include "partials/nav.html" %}{% endblock %}

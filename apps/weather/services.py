@@ -295,11 +295,19 @@ def summary_for_day(d) -> str:
     return ALERT_SUMMARY[alerts[0]] if alerts else _code_summary(d.weather_code or 0)
 
 
-def day_label(d: _date, today: _date) -> str:
-    """'Hoy' / 'Mañana' / weekday name (capitalized), like the prototype."""
+def day_label(d: _date, today: _date, short: bool = False) -> str:
+    """'Hoy' / 'Mañana' / weekday name (capitalized), like the prototype.
+
+    The 5-day strip uses the short form ("Dom") — a full weekday name like
+    "Miércoles" is wider than a forecast cell at 320 px.
+    """
     off = (d - today).days
     if off <= 0:
         return "Hoy"
+    if short:
+        # es-ar locale → "dom"; Django drops the accents the prototype has.
+        label = date_format(d, "D").capitalize()
+        return {"Sab": "Sáb", "Mie": "Mié"}.get(label, label)
     if off == 1:
         return "Mañana"
     return _weekday(d).capitalize()
