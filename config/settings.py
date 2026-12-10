@@ -2,7 +2,7 @@
 
 Configuration comes from environment variables (see .env.example), read
 through django-environ. Defaults are safe for local development; production
-values (Render + Neon) are set in the environment, never in this file.
+values (Render + Supabase) are set in the environment, never in this file.
 """
 
 from pathlib import Path

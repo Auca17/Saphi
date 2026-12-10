@@ -61,7 +61,7 @@ class Visit(models.Model):
 
 
 class Signup(models.Model):
-    """A person who left their WhatsApp to hear when Saphi is ready."""
+    """A person who left their WhatsApp or email to hear when Saphi is ready."""
 
     class SpaceType(models.TextChoices):
         PATIO = "patio", _("Patio")
@@ -85,7 +85,12 @@ class Signup(models.Model):
     }
 
     name = models.CharField(max_length=120)
-    whatsapp = models.CharField(max_length=20, unique=True)  # canonical +549... form
+    # E.164; canonical +549... form for AR. Null when the signup is email-only.
+    whatsapp = models.CharField(max_length=20, unique=True, null=True, blank=True)
+    # ISO 3166-1 alpha-2 region picked in the country selector.
+    country = models.CharField(max_length=2, default="AR", blank=True)
+    # Lowercased; null when the signup is WhatsApp-only.
+    email = models.EmailField(unique=True, null=True, blank=True)
     zone = models.CharField(max_length=32, choices=Zone.choices)
     space_type = models.CharField(max_length=32, choices=SpaceType.choices)
     irrigation = models.CharField(max_length=32, choices=Irrigation.choices, blank=True)
@@ -105,4 +110,4 @@ class Signup(models.Model):
         ordering = ["-created_at"]
 
     def __str__(self):
-        return f"{self.name} ({self.whatsapp})"
+        return f"{self.name} ({self.whatsapp or self.email or '—'})"

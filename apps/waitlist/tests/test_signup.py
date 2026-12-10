@@ -9,6 +9,7 @@ pytestmark = pytest.mark.django_db
 VALID = {
     "name": "María",
     "whatsapp": "261 555 1234",
+    "country": "AR",
     "zone": "capital",
     "space_type": "patio",
     "irrigation": "goteo",
@@ -22,30 +23,103 @@ def nursery(db):
     return Nursery.objects.create(name="Vivero X", slug="vivero-x", zone="capital")
 
 
-class TestValidationRules:
-    def test_invalid_whatsapp_shows_rioplatense_error(self, client):
-        response = client.post("/", {**VALID, "whatsapp": "123"})
+def make_signup(**kwargs):
+    from django.utils import timezone
+
+    defaults = {
+        "name": "Ana",
+        "whatsapp": "+5492615551234",
+        "zone": "capital",
+        "space_type": "patio",
+        "consent_at": timezone.now(),
+        "source": "direct",
+    }
+    return Signup.objects.create(**{**defaults, **kwargs})
+
+
+class TestContactField:
+    def test_neither_whatsapp_nor_email_shows_error(self, client):
+        response = client.post("/", {**VALID, "whatsapp": "", "email": ""})
         assert response.status_code == 200
-        assert (
-            "Revisá el número: tiene que ser un celular de Argentina, "
-            "por ejemplo 261 555 1234." in response.content.decode()
-        )
+        assert "Dejanos tu WhatsApp o tu email para avisarte." in response.content.decode()
         assert Signup.objects.count() == 0
 
-    def test_duplicate_number_shows_message_and_keeps_one_row(self, client):
-        Signup.objects.create(
-            name="Ana",
-            whatsapp="+5492615551234",
-            zone="capital",
-            space_type="patio",
-            consent_at="2026-01-01T00:00:00Z",
-            source="direct",
-        )
+    def test_whatsapp_only_signup_works(self, client):
+        client.post("/", {**VALID, "email": ""})
+        signup = Signup.objects.get()
+        assert signup.whatsapp == "+5492615551234"
+        assert signup.email is None
+        assert signup.country == "AR"
+
+    def test_email_only_signup_works_and_normalizes_lowercase(self, client):
+        client.post("/", {**VALID, "whatsapp": "", "email": "Maria@Example.COM"})
+        signup = Signup.objects.get()
+        assert signup.whatsapp is None
+        assert signup.email == "maria@example.com"
+
+    def test_invalid_email_shows_error(self, client):
+        response = client.post("/", {**VALID, "whatsapp": "", "email": "no-es-email"})
+        assert "Revisá el email." in response.content.decode()
+        assert Signup.objects.count() == 0
+
+    def test_duplicate_phone_shows_message(self, client):
+        make_signup()
         response = client.post("/", VALID)
-        assert response.status_code == 200
         assert "Ya estás anotado con ese número." in response.content.decode()
         assert Signup.objects.count() == 1
 
+    def test_duplicate_email_shows_message_even_with_different_case(self, client):
+        make_signup(whatsapp=None, email="maria@example.com")
+        response = client.post("/", {**VALID, "whatsapp": "", "email": "MARIA@example.com"})
+        assert "Ya estás anotado con ese email." in response.content.decode()
+        assert Signup.objects.count() == 1
+
+    def test_same_email_and_phone_signups_coexist(self, client):
+        client.post("/", VALID)
+        client.post(
+            "/",
+            {**VALID, "name": "Juan", "whatsapp": "261 555 9999", "email": "juan@example.com"},
+        )
+        assert Signup.objects.count() == 2
+
+
+class TestCountrySelector:
+    def test_form_renders_a_country_select_defaulting_to_argentina(self, client):
+        html = client.get("/").content.decode()
+        assert 'name="country"' in html
+        assert 'value="AR" selected' in html
+        assert "+54" in html
+
+    def test_foreign_number_uses_the_selected_country(self, client):
+        client.post("/", {**VALID, "country": "CL", "whatsapp": "9 6123 4567"})
+        signup = Signup.objects.get()
+        assert signup.whatsapp == "+56961234567"
+        assert signup.country == "CL"
+
+    def test_invalid_number_for_a_non_ar_country_shows_the_generic_error(self, client):
+        response = client.post("/", {**VALID, "country": "CL", "whatsapp": "123"})
+        assert "no parece válido para ese país" in response.content.decode()
+        assert Signup.objects.count() == 0
+
+    def test_invalid_ar_number_keeps_the_rioplatense_error(self, client):
+        response = client.post("/", {**VALID, "whatsapp": "123"})
+        assert "tiene que ser un celular de Argentina" in response.content.decode()
+        assert Signup.objects.count() == 0
+
+    def test_explicit_international_number_works_regardless_of_selector(self, client):
+        client.post("/", {**VALID, "country": "AR", "whatsapp": "+44 7911 123456"})
+        assert Signup.objects.get().whatsapp == "+447911123456"
+
+
+class TestCopy:
+    def test_button_is_avisame_and_consent_mentions_email(self, client):
+        html = client.get("/").content.decode()
+        assert "Avisame" in html
+        assert "WhatsApp o email" in html
+        assert "Avisame por WhatsApp" not in html
+
+
+class TestOtherValidationRules:
     def test_missing_consent_shows_error(self, client):
         data = {**VALID}
         del data["consent"]
@@ -58,7 +132,6 @@ class TestValidationRules:
         response = client.post("/", {"consent": "on"})
         html = response.content.decode()
         assert "Decinos tu nombre." in html
-        assert "Dejanos tu WhatsApp." in html
         assert "Elegí tu zona." in html
         assert "Contanos qué espacio tenés." in html
 
