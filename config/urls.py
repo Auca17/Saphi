@@ -7,5 +7,6 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("", include("apps.core.urls")),
     path("", include("apps.waitlist.urls")),
+    path("", include("apps.art.urls")),
     path("", include("apps.catalog.urls")),
 ]

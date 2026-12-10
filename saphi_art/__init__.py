@@ -1,0 +1,37 @@
+"""Procedural plant illustrations for Saphi.
+
+Pure Python, no Django imports. Renders deterministic, self-contained,
+accessible SVG strings for the species in the prototype catalog.
+
+Public API:
+    plant_svg(species_key, stage, size=96)
+    growth_strip_svg(species_key)
+    root_svg(species_key, stage)
+    get_species(species_key) -> Species
+    species_keys() -> tuple[str, ...]
+"""
+
+from saphi_art.descriptors import (
+    CONFUSABLE_GROUPS,
+    SPECIES,
+    STAGES,
+    Species,
+    get_species,
+    species_keys,
+    stage_label,
+)
+from saphi_art.render import plant_svg
+from saphi_art.sheets import growth_strip_svg, root_svg
+
+__all__ = [
+    "CONFUSABLE_GROUPS",
+    "SPECIES",
+    "STAGES",
+    "Species",
+    "get_species",
+    "growth_strip_svg",
+    "plant_svg",
+    "root_svg",
+    "species_keys",
+    "stage_label",
+]
