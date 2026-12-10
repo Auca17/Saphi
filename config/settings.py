@@ -32,6 +32,7 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "whitenoise.runserver_nostatic",
+    "apps.accounts",
     "apps.core",
     "apps.waitlist",
     "apps.art",
@@ -118,6 +119,18 @@ SESSION_COOKIE_SECURE = env.bool("SESSION_COOKIE_SECURE", default=not DEBUG)
 CSRF_COOKIE_SECURE = env.bool("CSRF_COOKIE_SECURE", default=not DEBUG)
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# M3: passwordless accounts — email is the identifier, a 6-digit email code
+# starts a session; nobody has a usable password except staff for the admin.
+AUTH_USER_MODEL = "accounts.User"
+LOGIN_URL = "/entrar/"
+LOGIN_REDIRECT_URL = "/inicio/"
+
+# Session cookie: HTTP-only + SameSite=Lax are Django defaults kept explicit;
+# sessions last 60 days and Secure is on when DEBUG is off (set above).
+SESSION_COOKIE_AGE = 60 * 24 * 60 * 60  # 60 days, in seconds
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = "Lax"
 
 # Public contact shown on the privacy page (Ley 25.326 deletion requests).
 FOUNDER_CONTACT_EMAIL = env("FOUNDER_CONTACT_EMAIL", default="hola@saphi.example")

@@ -1,11 +1,13 @@
 """Template tags and the staff-only /arte/ gallery."""
 
 import pytest
-from django.contrib.auth.models import User
+from django.contrib.auth import get_user_model
 from django.template import Context, Template
 from django.urls import reverse
 
 from saphi_art import species_keys
+
+User = get_user_model()
 
 pytestmark = pytest.mark.django_db
 
@@ -49,12 +51,12 @@ class TestGallery:
         assert "/admin/login/" in response["Location"] or "login" in response["Location"]
 
     def test_non_staff_redirects(self, client):
-        user = User.objects.create_user("vecina", password="x" * 12)
+        user = User.objects.create_user("vecina@example.com", password="x" * 12)
         client.force_login(user)
         assert client.get(self.url).status_code == 302
 
     def test_staff_gets_contact_sheet(self, client):
-        user = User.objects.create_superuser("founder", password="x" * 12)
+        user = User.objects.create_superuser("founder@example.com", password="x" * 12)
         client.force_login(user)
         response = client.get(self.url)
         assert response.status_code == 200
@@ -66,7 +68,7 @@ class TestGallery:
         assert "raíces" in html.lower() or "Raíces" in html
 
     def test_confusable_pairs_section(self, client):
-        user = User.objects.create_superuser("founder", password="x" * 12)
+        user = User.objects.create_superuser("founder@example.com", password="x" * 12)
         client.force_login(user)
         html = client.get(self.url).content.decode()
         assert "Pares parecidos" in html
