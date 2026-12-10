@@ -8,8 +8,10 @@
 
 from django import template
 from django.utils.safestring import mark_safe
+from django.utils.translation import gettext
 
 from saphi_art import growth_strip_svg, plant_svg, root_svg
+from saphi_art import stage_label as _stage_label
 
 register = template.Library()
 
@@ -33,3 +35,8 @@ def growth_strip(species_key: str, size: int = 520) -> str:
 @register.simple_tag
 def plant_roots(species_key: str, stage: str = "fruto", size: int = 96) -> str:
     return _safe(root_svg(species_key, stage, size=size))
+
+
+@register.filter
+def stage_label(stage: str, species) -> str:
+    return gettext(_stage_label(species, stage))

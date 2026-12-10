@@ -28,6 +28,11 @@
           align-items: end; padding: 10px 0; border-top: 1px solid var(--line); }
   .who b { display: block; font-size: .85rem; }
   .who i { color: var(--ink-3); font-size: .7rem; font-style: italic; }
+  .pair-group { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+                gap: 8px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .pair-sp { text-align: center; }
+  .pair-sp > b { display: block; font-size: .8rem; margin-bottom: 2px; }
+  .pair-cells { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
   .cell { text-align: center; }
   .cell svg { max-width: 100%; height: auto; }
   .cell span { display: block; color: var(--ink-3); font-size: .65rem; margin-top: 2px; }
@@ -55,12 +60,33 @@
     <div class="who">
       <b>{{ item.sp.name }}</b>
       <i>{{ item.sp.sci }}</i>
-      <span>{{ item.key }}</span>
     </div>
     {% for stage in stages %}
     <div class="cell">
       {% plant_art item.key stage %}
-      <span>{{ stage }}</span>
+      <span>{{ stage|stage_label:item.sp }}</span>
+    </div>
+    {% endfor %}
+  </section>
+  {% endfor %}
+
+  <h2>{% translate "Pares parecidos" %}</h2>
+  <p class="hint">{% translate "Especies que se podrían confundir, lado a lado en flor y en su etapa final." %}</p>
+  {% for group in pairs %}
+  <section class="pair-group">
+    {% for item in group %}
+    <div class="pair-sp">
+      <b>{{ item.sp.name }}</b>
+      <div class="pair-cells">
+        <div class="cell">
+          {% plant_art item.key "flor" %}
+          <span>{{ "flor"|stage_label:item.sp }}</span>
+        </div>
+        <div class="cell">
+          {% plant_art item.key "fruto" %}
+          <span>{{ "fruto"|stage_label:item.sp }}</span>
+        </div>
+      </div>
     </div>
     {% endfor %}
   </section>

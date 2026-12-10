@@ -79,7 +79,7 @@ _sp(
 | `archetype` | `tree`, `shrub`, `perennial`, `climber`, `grass`, `bulb-strap`, `veg-leaf`, `veg-bush`, `veg-vine`, `veg-root`, `aromatic`, `tall-crop` | The skeleton (trunk, stems, rosette, vine…) |
 | `leaf_shape` | `needle`, `linear`, `lanceolate`, `ovate`, `ovate-serrate`, `round`, `lobed`, `pinnate`, `trifoliate`, `strap`, `feathery` | Leaf drawing |
 | `leaf_color` | `#RRGGBB` | Leaf fill |
-| `flower_shape` | `none`, `spike`, `whorl`, `umbel`, `globe`, `mophead`, `cup`, `star`, `complex`, `pea`, `raceme`, `plume`, `tassel` | Flor-stage inflorescence |
+| `flower_shape` | `none`, `spike`, `whorl`, `umbel`, `globe`, `mophead`, `cup`, `trumpet`, `star`, `complex`, `pea`, `curved-spike`, `raceme`, `plume`, `tassel` | Flor-stage inflorescence |
 | `flower_color` | `#RRGGBB` | Flower fill |
 | `fruit_shape` | `none`, `round`, `blocky`, `elongated`, `ear`, `pod`, `berry`, `capsule`, `dry-spike`, `bulb-shoulder`, `root-shoulder`, `runner` | Final-stage marker |
 | `fruit_color` | `#RRGGBB` | Fruit fill |
@@ -89,15 +89,34 @@ _sp(
 | `habit` | `upright`, `cushion`, `creeping`, `twinning`, `rosette`, `clump`, `canopy` | Growth posture within the archetype |
 | `height_ratio` | ~0.35–1.4 | Taller/shorter than the archetype norm |
 | `edible` | bool | Final stage is "Cosecha" vs "Madurez" |
+| `sprout` | `needle-pair`, `strap`, `strap-clump`, `blade`, `thread-tuft`, `kidney`, `oval`, `narrow-true`, `feathery`, `rosette`, `pair`, `square-pair`, `tendril`, `twig`, `trifoliate` | Seedling silhouette at `brote` |
+| `crown` | `round`, `spread`, `airy` | Crown silhouette for `tree` archetypes |
 | `signature` | text | The detail that makes it unmistakable |
 
 ### Distinguishability rule (enforced by test)
 
 `tests/test_descriptors.py` checks that **every pair of species differs in
 at least 2 visible features** (archetype, leaf shape/color, flower
-shape/color, fruit shape/color, habit) and that rendered SVGs differ with
-the `<title>` stripped. If you add a species that is too close to another,
-the suite fails and names the pair — pick another shape, color or habit.
+shape/color, fruit shape/color, habit, sprout, crown) and that rendered
+SVGs differ with the `<title>` stripped. If you add a species that is too
+close to another, the suite fails and names the pair — pick another
+shape, color or habit.
+
+`CONFUSABLE_GROUPS` in `descriptors.py` lists the species a beginner could
+mix up (lavanda/salvia/romero, the three trees, albahaca/menta,
+tomate/zapallito/morrón, hinojo/zanahoria). The gallery renders each group
+side by side under "Pares parecidos".
+
+### Silhouette test (visual, not just descriptors)
+
+Descriptors can differ while the drawings still read alike, so
+`tests/test_silhouettes.py` renders the real SVG output through
+`saphi_art/raster.py` — a small pure-Python rasterizer (path tokenizer,
+transform stack, scanline fill, stroke polygonization; no Pillow, no
+system libs) — into a coarse ink mask, then asserts every pair inside
+each confusable group has **IoU < 0.5** at `flor` and the final stage.
+It also asserts each adult drawing inks a minimum area and height so no
+species regresses to a sparse "dot".
 
 ## Theming, wind, accessibility
 
@@ -110,11 +129,17 @@ the suite fails and names the pair — pick another shape, color or habit.
   `prefers-reduced-motion`.
 - Every SVG carries `role="img"` + `<title>` in Spanish.
 - Target payload: `< 4 KB` per plant (test-enforced), no external assets.
+  Species whose signature detail needs more ink are allow-listed up to
+  `6 KB` in `test_small_payload` (currently: erythrina, gleditsia,
+  mentha, phaseolus, robinia, both salvias, solanum).
 
 ## Gallery
 
 `/arte/` (staff only) renders the contact sheet: all species × all stages
-with names, plus the roots row. Use it to review new species visually.
+with names and localized stage labels (brote, crecimiento, flor,
+cosecha/madurez), a "Pares parecidos" section showing each confusable
+group side by side at flor and its final stage, plus the roots row. Use
+it to review new species visually.
 
 ## Option B — kept in reserve, NOT built
 

@@ -65,5 +65,12 @@ class TestGallery:
         assert "Brote" in html and "Cosecha" in html and "Madurez" in html
         assert "raíces" in html.lower() or "Raíces" in html
 
+    def test_confusable_pairs_section(self, client):
+        user = User.objects.create_superuser("founder", password="x" * 12)
+        client.force_login(user)
+        html = client.get(self.url).content.decode()
+        assert "Pares parecidos" in html
+        assert "<span>lavandula-angustifolia</span>" not in html  # slug hidden
+
     def test_gallery_named_url(self):
         assert reverse("art-gallery") == self.url
