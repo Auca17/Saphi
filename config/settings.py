@@ -9,6 +9,7 @@ from pathlib import Path
 
 import dj_database_url
 import environ
+from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -121,6 +122,30 @@ CSRF_COOKIE_SECURE = env.bool("CSRF_COOKIE_SECURE", default=not DEBUG)
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
+# Number of trusted proxies in front of the app whose rightmost
+# X-Forwarded-For entries are theirs. 0 = ignore the header entirely
+# (REMOTE_ADDR is the client). On Render use 1: their proxy appends the
+# client IP as the last XFF entry — see docs/DEPLOY.md.
+TRUSTED_PROXY_HOPS = env.int("TRUSTED_PROXY_HOPS", default=0)
+
+# Shared cache for production: DatabaseCache works with Supabase Postgres —
+# no Redis needed — but requires `manage.py createcachetable` (in render.yaml's
+# build). Tests and local dev use locmem. Login rate limits do NOT use the
+# cache: they are atomic fixed-window rows (accounts.RateLimitCounter).
+_cache_backend = env("CACHE_BACKEND", default="") or ("locmem" if DEBUG else "database")
+CACHES = {
+    "default": {
+        "locmem": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "saphi-local",
+        },
+        "database": {
+            "BACKEND": "django.core.cache.backends.db.DatabaseCache",
+            "LOCATION": "saphi_cache",
+        },
+    }[_cache_backend]
+}
+
 # M3: passwordless accounts — email is the identifier, a 6-digit email code
 # starts a session; nobody has a usable password except staff for the admin.
 AUTH_USER_MODEL = "accounts.User"
@@ -133,18 +158,27 @@ SESSION_COOKIE_AGE = 60 * 24 * 60 * 60  # 60 days, in seconds
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
 
-# Email for login codes: console backend in dev; in production set EMAIL_URL
-# (e.g. "smtp+tls://user:pass@host:587") or the individual EMAIL_* vars.
-# Provider is an open question — see docs/DEPLOY.md.
+# Email for login codes: console backend in dev only. Production must set
+# EMAIL_URL (e.g. "smtp+tls://user:pass@host:587") or EMAIL_BACKEND + the
+# individual EMAIL_* vars — without one the app refuses to boot instead of
+# silently dropping emails. Provider is an open question — docs/DEPLOY.md.
 if env("EMAIL_URL", default=""):
     vars().update(env.email_url("EMAIL_URL"))
-else:
-    EMAIL_BACKEND = env("EMAIL_BACKEND", default="django.core.mail.backends.console.EmailBackend")
+elif env("EMAIL_BACKEND", default=""):
+    EMAIL_BACKEND = env("EMAIL_BACKEND")
     EMAIL_HOST = env("EMAIL_HOST", default="localhost")
     EMAIL_PORT = env.int("EMAIL_PORT", default=25)
     EMAIL_HOST_USER = env("EMAIL_HOST_USER", default="")
     EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
     EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=False)
+elif DEBUG:
+    EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+else:
+    raise ImproperlyConfigured(
+        "Login emails need a real backend: set EMAIL_URL (or EMAIL_BACKEND "
+        "plus EMAIL_HOST/EMAIL_PORT/EMAIL_HOST_USER/EMAIL_HOST_PASSWORD/"
+        "EMAIL_USE_TLS) when DEBUG is off. See docs/DEPLOY.md."
+    )
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="Saphi <hola@saphi.example>")
 
 # Public contact shown on the privacy page (Ley 25.326 deletion requests).

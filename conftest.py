@@ -17,9 +17,21 @@ def _dev_security(settings):
 
 
 @pytest.fixture(autouse=True)
+def _locmem_cache(settings):
+    """Tests always use the in-memory cache, whatever CACHE_BACKEND says."""
+    settings.CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
+
+
+@pytest.fixture(autouse=True)
 def _plain_staticfiles(settings):
     """Use un-hashed static URLs in tests (no collectstatic needed)."""
     settings.STORAGES = {
         **settings.STORAGES,
         "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
     }
+
+
+@pytest.fixture(autouse=True)
+def _fast_password_hasher(settings):
+    """Login codes are hashed with make_password; PBKDF2 makes rate-limit tests slow."""
+    settings.PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]

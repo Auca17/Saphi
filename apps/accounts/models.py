@@ -11,6 +11,7 @@ from datetime import timedelta
 from django.contrib.auth.hashers import check_password, make_password
 from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
 from django.db import models
+from django.db.models import F
 from django.utils import timezone
 
 
@@ -111,19 +112,46 @@ class EmailLoginCode(models.Model):
     def verify(self, candidate):
         """Verify a submitted code; returns a Result value.
 
-        Side effects: a successful check deletes the row (single use); a
-        failed check increments attempts, locking the code at MAX_ATTEMPTS.
+        Concurrency-safe: the attempt is first spent with a conditional
+        atomic UPDATE (attempts < MAX_ATTEMPTS), so two requests holding
+        stale copies can never exceed the budget. A successful check then
+        deletes the row and accepts only when exactly that one row was
+        deleted — under a race only one request consumes the code.
         """
-        if self.is_locked:
+        if self.is_locked or self.is_expired:
+            return self.Result.LOCKED if self.is_locked else self.Result.INVALID
+        bumped = (
+            type(self)
+            .objects.filter(pk=self.pk, attempts__lt=self.MAX_ATTEMPTS)
+            .update(attempts=F("attempts") + 1)
+        )
+        if bumped == 0:
+            # Either the budget was already spent or the row is gone.
             return self.Result.LOCKED
-        if self.is_expired:
-            return self.Result.INVALID
+        # Sync the counter other requests may have touched concurrently.
+        self.attempts = (
+            type(self).objects.filter(pk=self.pk).values_list("attempts", flat=True).first()
+            or self.MAX_ATTEMPTS
+        )
         if check_password(str(candidate), self.code_hash):
-            self.delete()
-            return self.Result.OK
-        self.attempts += 1
-        self.save(update_fields=["attempts"])
+            deleted, _ = type(self).objects.filter(pk=self.pk).delete()
+            return self.Result.OK if deleted == 1 else self.Result.INVALID
         return self.Result.LOCKED if self.is_locked else self.Result.INVALID
 
     def __str__(self):
         return f"login code for {self.email}"
+
+
+class RateLimitCounter(models.Model):
+    """One fixed-window rate-limit bucket; incremented atomically with F().
+
+    Lives in the database instead of the cache: Django's DatabaseCache
+    re-arms the default timeout on every incr, which shortened windows.
+    """
+
+    key = models.CharField(max_length=128, unique=True)
+    count = models.PositiveIntegerField(default=0)
+    expires_at = models.DateTimeField(db_index=True)
+
+    def __str__(self):
+        return f"{self.key}={self.count}"
