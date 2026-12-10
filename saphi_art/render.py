@@ -12,7 +12,7 @@ import zlib
 from functools import cache
 
 from saphi_art import archetypes
-from saphi_art.descriptors import STAGE_LABELS, STAGES, get_species
+from saphi_art.descriptors import STAGES, get_species, stage_label
 
 W, H, SY = 120, 150, 136
 
@@ -42,9 +42,7 @@ def _wind_style(key: str) -> tuple[int, str]:
 
 
 def _stage_label(sp, stage: str) -> str:
-    if stage == "fruto":
-        return sp.final_stage_label
-    return STAGE_LABELS[stage]
+    return stage_label(sp, stage)
 
 
 def _check_stage(stage: str) -> None:

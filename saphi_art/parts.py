@@ -23,8 +23,10 @@ _OVATE = LEAF_PATHS["ovate"]
 
 
 def _pinnate(color: str) -> str:
-    d = "".join(f"M0{-y}-4{y - 2} 0{y - 4}Z" for y in (-4, -8, -12, -16))
-    d += "".join(f"M0{y} 4{y - 2} 0{y - 4}Z" for y in (-4, -8, -12, -16))
+    d = ""
+    for y in (4, 8, 12, 16):  # leaflet pairs along the rachis
+        d += f"M0 {-y} -4.5 {-y - 2.5} 0 {-y - 5}Z"
+        d += f"M0 {-y} 4.5 {-y - 2.5} 0 {-y - 5}Z"
     return (
         f'<path d="M0 0V-20" stroke="{color}" fill="none" stroke-width="1"/>'
         f'<path d="{d}M0-20-3-22 0-25 3-22Z" fill="{color}"/>'
@@ -80,7 +82,7 @@ def flower(shape: str, color: str, x: float, y: float, s: float) -> str:
         body = _dots([(-3, -4), (3, -4), (0, -5.5), (-2.4, -9), (2.4, -9), (0, -10.5)], 1.7, color)
     elif shape == "umbel":
         tips = [(-8, -11), (-4, -13), (0, -14), (4, -13), (8, -11)]
-        spokes = "".join(f"M0-6{tx}{ty}" for tx, ty in tips)
+        spokes = "".join(f"M0 -6 {N(tx)} {N(ty)}" for tx, ty in tips)
         body = f'<path d="{spokes}" stroke="{color}" fill="none" stroke-width=".9"/>' + _dots(
             tips, 1.8, color
         )
@@ -98,6 +100,21 @@ def flower(shape: str, color: str, x: float, y: float, s: float) -> str:
             '<path d="M-5-8C-7-2-4 2 0 2 4 2 7-2 5-8L3-5 1.6-8 0-5-1.6-8-3-5Z"/>'
             '<circle cy="-4" r="1.3" fill="#6B5A34"/>'
         )
+    elif shape == "trumpet":  # squash flower: narrow tube flaring to a 5-lobe rim
+        body = (
+            '<path d="M-2.5 0C-3-3-2.5-6-2-7.5L-8-12-3-10.5 0-13.5 3-10.5 8-12 '
+            '2-7.5C2.5-6 3-3 2.5 0Z"/>'
+            '<circle cy="-8" r="1.1" fill="#8A6A28"/>'
+        )
+    elif shape == "curved-spike":  # salvia: purple dots on a curving wand, white tips
+        pts = [(0, -2), (0.5, -6), (1.4, -10), (2.8, -13.5), (4.6, -16.5)]
+        body = (
+            '<path d="M0 0Q2-8 4.6-16.5" stroke="'
+            + color
+            + '" fill="none" stroke-width=".9"/>'
+            + _dots(pts, 1.9, color)
+            + _dots([(4.6, -18.6), (6.6, -16.2)], 1.3, "#F0EDE6")
+        )
     elif shape == "star":
         body = (
             '<path d="M0-8.5 1.9-2.9 7.8-2.6 3 1.5 4.8 7-0 3.4-4.8 7-3 1.5-7.8-2.6-1.9-2.9Z"/>'
@@ -105,7 +122,7 @@ def flower(shape: str, color: str, x: float, y: float, s: float) -> str:
         )
     elif shape == "complex":
         rays = "".join(
-            f"M0 0{8 * math.cos(a):.1f} {8 * math.sin(a):.1f}"
+            f"M0 0 {8 * math.cos(a):.1f} {8 * math.sin(a):.1f}"
             for a in (i * math.pi / 5 for i in range(10))
         )
         body = (
@@ -140,11 +157,11 @@ def flower(shape: str, color: str, x: float, y: float, s: float) -> str:
     return f'<g fill="{color}" {tr}>{body}</g>'
 
 
-def fruit(shape: str, color: str, x: float, y: float, s: float) -> str:
-    """One fruit/harvest marker centered at (x, y)."""
+def fruit(shape: str, color: str, x: float, y: float, s: float, ang: float = 0) -> str:
+    """One fruit/harvest marker centered at (x, y), optionally rotated."""
     if shape == "none":
         return ""
-    tr = f'transform="translate({N(x)} {N(y)})scale({N(s)})"'
+    tr = f'transform="translate({N(x)} {N(y)})rotate({N(ang)})scale({N(s)})"'
     if shape == "round":
         body = f'<circle r="4.6"/><path d="M0-4.6V-7" stroke="{color}" fill="none"/>'
     elif shape == "blocky":
@@ -158,6 +175,8 @@ def fruit(shape: str, color: str, x: float, y: float, s: float) -> str:
         body = (
             f'<path d="M-3.4-9C-5-4-4.4 2 0 3.4 4.4 2 5-4 3.4-9Z" fill="{color}"/>'
             f'<ellipse cy="-2.6" rx="2.2" ry="5.6" fill="#E8C95E"/>'
+            '<path d="M-1-8.6q-2-3-4.4-3.8M.6-8.8q.8-3.4 3-4.6" stroke="#C9A86A" '
+            'fill="none" stroke-width=".9"/>'
         )
     elif shape == "pod":
         body = '<path d="M-1.6-9C-2.6-4-2 2 0 4.4 2 2 2.6-4 1.6-9Z"/>'

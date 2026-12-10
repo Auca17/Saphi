@@ -11,11 +11,20 @@ Public API:
     species_keys() -> tuple[str, ...]
 """
 
-from saphi_art.descriptors import SPECIES, STAGES, Species, get_species, species_keys
+from saphi_art.descriptors import (
+    CONFUSABLE_GROUPS,
+    SPECIES,
+    STAGES,
+    Species,
+    get_species,
+    species_keys,
+    stage_label,
+)
 from saphi_art.render import plant_svg
 from saphi_art.sheets import growth_strip_svg, root_svg
 
 __all__ = [
+    "CONFUSABLE_GROUPS",
     "SPECIES",
     "STAGES",
     "Species",
@@ -24,4 +33,5 @@ __all__ = [
     "plant_svg",
     "root_svg",
     "species_keys",
+    "stage_label",
 ]
