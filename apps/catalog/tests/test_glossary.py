@@ -94,9 +94,7 @@ class TestGlossaryPages:
         assert "Acequia" not in html
 
     def test_htmx_returns_partial(self, client):
-        response = client.get(
-            "/glosario/", {"q": "zonda"}, headers={"HX-Request": "true"}
-        )
+        response = client.get("/glosario/", {"q": "zonda"}, headers={"HX-Request": "true"})
         assert "<html" not in response.content.decode()
 
     def test_letter_anchors(self, client):
@@ -118,7 +116,7 @@ class TestGlossaryPages:
         html = client.get(f"/glosario/{zonda.slug}/").content.decode()
         other = zonda.related_terms.first()
         assert other.term in html
-        assert f'/glosario/{other.slug}/' in html
+        assert f"/glosario/{other.slug}/" in html
 
     def test_term_detail_links_related_plants(self, client):
         term = GlossaryTerm.objects.get(term="Especie invasora")

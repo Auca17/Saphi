@@ -2,7 +2,7 @@
 
 import pytest
 
-from apps.catalog.models import GlossaryTerm, Plant
+from apps.catalog.models import Plant
 
 pytestmark = pytest.mark.django_db
 

@@ -41,7 +41,7 @@ class TestLandingShell:
 
     def test_theme_query_param_is_honored(self, client):
         html = client.get("/", {"theme": "dark"}).content.decode()
-        assert "get(\"theme\")" in html or "get('theme')" in html
+        assert 'get("theme")' in html or "get('theme')" in html
 
     def test_privacy_page_explains_what_is_stored(self, client, settings):
         response = client.get("/privacidad/")
