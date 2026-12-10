@@ -1,0 +1,115 @@
+"""Spaces and placements (M3): the user's gardens and harvest areas.
+
+Field names follow PRD §9.3 and the prototype's space/plant objects:
+positions and sizes are stored in centimeters so the grid cell size can
+change without corrupting a layout. Every Space belongs to one user; all
+queries go through ``Space.objects.filter(user=…)`` and cross-user access
+must return 404 (see views/tests).
+"""
+
+from django.conf import settings
+from django.db import models
+from django.utils.translation import gettext_lazy as _
+
+from apps.catalog.models import Plant
+
+# Likely soil pH in Mendoza (mostly alkaline), like the prototype's example
+# constant. It is an estimate — the Details sheet labels it as such.
+MENDOZA_SOIL_PH = 7.8
+
+
+class Space(models.Model):
+    """A garden or harvest area with real dimensions (prototype `space`)."""
+
+    class Kind(models.TextChoices):
+        GARDEN = "garden", _("Jardín")
+        HARVEST = "harvest", _("Cosecha")
+
+    class Irrigation(models.TextChoices):
+        MANGUERA = "manguera", _("Manguera")
+        GOTEO = "goteo", _("Goteo")
+
+    class Season(models.TextChoices):
+        TODAY = "today", _("Hoy")
+        WINTER = "winter", _("Pleno invierno")
+        SUMMER = "summer", _("Pleno verano")
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="spaces"
+    )
+    name = models.CharField(_("nombre"), max_length=60)
+    kind = models.CharField(max_length=8, choices=Kind.choices, default=Kind.GARDEN)
+    width_cm = models.PositiveIntegerField(_("ancho (cm)"))  # prototype `w`
+    length_cm = models.PositiveIntegerField(_("largo (cm)"))  # prototype `l`
+    depth_cm = models.PositiveSmallIntegerField(
+        _("profundidad de tierra (cm)"), null=True, blank=True
+    )
+    cell_size_cm = models.PositiveSmallIntegerField(default=10)
+    # Angle of the space's top edge clockwise from north (PRD north_angle_deg):
+    # 0 means the top edge faces north, as the prototype assumes.
+    orientation_deg = models.PositiveSmallIntegerField(default=0)
+    irrigation = models.CharField(
+        max_length=8, choices=Irrigation.choices, default=Irrigation.MANGUERA
+    )
+    # Season used by the sun/shade checks (prototype `state.season`).
+    season = models.CharField(max_length=6, choices=Season.choices, default=Season.TODAY)
+    soil_ph = models.DecimalField(
+        max_digits=3,
+        decimal_places=1,
+        default=MENDOZA_SOIL_PH,
+        help_text=_("pH probable del suelo; una estimación hasta que el usuario la mida."),
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["id"]
+
+    def __str__(self):
+        return f"{self.name} ({self.get_kind_display()})"
+
+    @property
+    def area_m2(self):
+        return self.width_cm * self.length_cm / 10_000
+
+
+class Placement(models.Model):
+    """A plant at a position in a space (prototype `p`); sizes default to the
+    catalog adult size when the override fields are left empty."""
+
+    space = models.ForeignKey(Space, on_delete=models.CASCADE, related_name="placements")
+    # PROTECT: deleting a catalog species must not silently erase a layout.
+    plant = models.ForeignKey(Plant, on_delete=models.PROTECT, related_name="placements")
+    x_cm = models.PositiveIntegerField()
+    y_cm = models.PositiveIntegerField()
+    spread_x_cm = models.PositiveSmallIntegerField(null=True, blank=True)
+    spread_y_cm = models.PositiveSmallIntegerField(null=True, blank=True)
+    height_cm = models.PositiveSmallIntegerField(null=True, blank=True)
+    pot_diameter_cm = models.PositiveSmallIntegerField(null=True, blank=True)
+    count = models.PositiveSmallIntegerField(null=True, blank=True)
+    planted_at = models.DateField(null=True, blank=True)
+    notes = models.CharField(max_length=200, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["id"]
+
+    def __str__(self):
+        return f"{self.plant.name} en {self.space.name}"
+
+    @property
+    def sx(self):
+        return self.plant.spread_x_cm_max if self.spread_x_cm is None else self.spread_x_cm
+
+    @property
+    def sy(self):
+        return self.plant.spread_y_cm_max if self.spread_y_cm is None else self.spread_y_cm
+
+    @property
+    def h(self):
+        return self.plant.height_cm_max if self.height_cm is None else self.height_cm
+
+    @property
+    def potted(self):
+        return bool(self.pot_diameter_cm)

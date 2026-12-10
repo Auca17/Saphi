@@ -37,6 +37,7 @@ INSTALLED_APPS = [
     "apps.waitlist",
     "apps.art",
     "apps.catalog",
+    "apps.spaces",
 ]
 
 MIDDLEWARE = [
