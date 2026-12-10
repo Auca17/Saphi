@@ -1,0 +1,101 @@
+# Deploy Saphi to Render + Supabase
+
+Step-by-step for the founder. You create the accounts; the repo already has
+everything else. Total time: ~15 minutes.
+
+**What gets created:** a Render **Web Service** (runs Django + gunicorn,
+serves HTTPS at `https://<name>.onrender.com`) connected to the existing
+**Supabase** Postgres database (project `saphi`, ref `vcgehkmktbeywdgkwqor`,
+region sa-east-1 — São Paulo). Supabase is used **only as Postgres**: Django
+keeps its own auth, migrations and admin. Render redeploys automatically on
+every push to `main`.
+
+## 1. Get the Supabase connection string
+
+1. Open the Supabase project → **Project Settings → Database** →
+   **Reset database password** and save the new password somewhere safe.
+2. In the dashboard's **Connect** dialog, copy the **Session pooler**
+   connection string. Use the pooler — not the direct `db.*.supabase.co`
+   host — because the direct host is IPv6-only and Render has no IPv6.
+   It looks like:
+   `postgresql://postgres.vcgehkmktbeywdgkwqor:<password>@aws-1-sa-east-1.pooler.supabase.com:5432/postgres`
+3. Paste in the password from step 1 and append `?sslmode=require` to the
+   string. That is your `DATABASE_URL`.
+
+## 2. Deploy the Render web service
+
+1. Sign up at [render.com](https://render.com) with your GitHub account.
+2. Dashboard → **New +** → **Blueprint** → pick the `Saphi` repository.
+   Render reads `render.yaml` automatically.
+3. When asked, fill in the environment variables marked `sync: false`:
+
+   | Variable | Value |
+   |---|---|
+   | `ALLOWED_HOSTS` | `<your-service>.onrender.com` (no `https://`, no trailing `/`) |
+   | `CSRF_TRUSTED_ORIGINS` | `https://<your-service>.onrender.com` |
+   | `DATABASE_URL` | the Supabase Session pooler string from step 1 |
+   | `FOUNDER_CONTACT_EMAIL` | the email shown on `/privacidad/` for data requests |
+
+   `DJANGO_SECRET_KEY` is generated for you. `DEBUG=false` is already set —
+   leave it.
+4. **Deploy**. The build installs dependencies with `uv`, collects static
+   files and runs migrations. Watch the logs until you see
+   `Listening at: http://0.0.0.0:...`.
+
+## 3. Create your admin user
+
+In the Render dashboard: service → **Shell** tab → run:
+
+```bash
+uv run python manage.py createsuperuser
+```
+
+## 4. Create nurseries and QR cards
+
+1. Open `https://<your-service>.onrender.com/admin/` and log in.
+2. **Waitlist → Nurseries → Add**: name, zone, contact. The `slug` field
+   fills itself from the name.
+3. Back in the list, select the nursery → action **Download QR card (PNG)**
+   (SVG also available). Each QR encodes
+   `https://<your-service>.onrender.com/v/<slug>/` with the nursery name
+   printed below — print it for the counter.
+4. For social posts use `https://<your-service>.onrender.com/l/<slug>/`.
+
+## 5. Verify it works
+
+- `https://<your-service>.onrender.com/healthz` → `ok`.
+- `/` shows the landing; submit your own number, check it appears in
+  **Waitlist → Signups**.
+- Scan the QR with a phone → the landing shows
+  "Te lo recomienda <nursery>"; **Waitlist → Nurseries → Estadísticas**
+  counts the visit.
+- On Android Chrome, the browser offers **"Install app"** (PWA needs HTTPS,
+  which Render provides).
+
+## 6. Optional hardening
+
+Once the site is confirmed working over HTTPS, set in the dashboard:
+
+```bash
+SECURE_HSTS_SECONDS=31536000
+```
+
+This tells browsers to only ever use HTTPS. Enable it *after* verification —
+if something is wrong, the lock-in lasts a year.
+
+## Notes
+
+- **No real-time:** the free Render plan sleeps after inactivity; the first
+  hit after sleep takes ~30 s. Upgrade later if it matters.
+- **Supabase free tier pauses** the project after 7 days of inactivity —
+  the site then fails until you restore it from the Supabase dashboard
+  (one click, no data loss). Hitting the site regularly keeps it awake.
+- **Connection pooling:** `DATABASES["default"]` already sets
+  `conn_max_age=600` (10-minute persistent connections), which is
+  compatible with the Session pooler — no change needed.
+- **Phone on the same Wi-Fi** (local dev): pages work over `http://`, but the
+  service worker and "install app" need HTTPS — test installation on the
+  Render URL.
+- **Custom domain later:** add it in Render → Settings → Custom Domains, then
+  add the domain to `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS`. Existing QR
+  cards keep working.

@@ -41,7 +41,7 @@ A free, mobile-first web app (PWA) for gardening beginners in **Mendoza, Argenti
 | Framework | Django 5.2 LTS | |
 | Interactivity | HTMX 2.x | Vendored as a static file (`static/vendor/htmx.min.js`), pinned version, no CDN at runtime. |
 | Sandbox | Vanilla JS module ported from the prototype | `static/js/sandbox.js`, talks to JSON endpoints. |
-| Database | PostgreSQL in production (Neon free tier), SQLite allowed for local dev | Configure with `DATABASE_URL` via `dj-database-url`. Use only features that work on both, or gate them. |
+| Database | PostgreSQL in production (Supabase free tier, Postgres-only), SQLite allowed for local dev | Configure with `DATABASE_URL` via `dj-database-url`. Use only features that work on both, or gate them. |
 | Settings | `django-environ` | Reads `.env`. |
 | Static files | WhiteNoise | Compressed manifest storage in production. |
 | Phone numbers | `phonenumbers` | Normalize to E.164, default region `AR`. |
@@ -49,7 +49,7 @@ A free, mobile-first web app (PWA) for gardening beginners in **Mendoza, Argenti
 | Weather | Open-Meteo forecast API (no key) | Milestone 4. |
 | Tests | `pytest`, `pytest-django`, `factory-boy` | |
 | Lint/format | `ruff` (lint + format) | Run before every commit. |
-| Hosting | Render (web service, HTTPS) + Neon (Postgres) | HTTPS is required for the PWA and for phones to install it. |
+| Hosting | Render (web service, HTTPS) + Supabase (Postgres only) | HTTPS is required for the PWA and for phones to install it. |
 | Email (Milestone 3) | Django email backend; console backend in dev; SMTP provider in prod (to decide) | |
 
 ## 4. Repository layout (target)
@@ -129,7 +129,7 @@ Each milestone = one branch + one PR. Do them in order. Do not start the next mi
 
 **PWA (M1 already installable):** `manifest.webmanifest` (name "Saphi", short_name "Saphi", start_url "/", display "standalone", theme/background colors from tokens, 192/512 px icons + maskable icon) and a minimal service worker that caches the landing shell and static assets (network-first for HTML). Served from the site root.
 
-**Deploy:** Render web service from `main` (build: `uv sync --frozen && uv run python manage.py collectstatic --noinput && uv run python manage.py migrate`; start: `uv run gunicorn config.wsgi`), Neon Postgres via `DATABASE_URL`, `DEBUG=False`, `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS` from env, `SECURE_*` settings on. Write `render.yaml` and a `docs/DEPLOY.md` with step-by-step instructions for the founder (who creates the accounts and sets the secrets; the agent never creates accounts).
+**Deploy:** Render web service from `main` (build: `uv sync --frozen && uv run python manage.py collectstatic --noinput && uv run python manage.py migrate`; start: `uv run gunicorn config.wsgi`), Supabase Postgres via `DATABASE_URL` (Session pooler + `?sslmode=require`; Render has no IPv6), `DEBUG=False`, `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS` from env, `SECURE_*` settings on. Write `render.yaml` and a `docs/DEPLOY.md` with step-by-step instructions for the founder (who creates the accounts and sets the secrets; the agent never creates accounts).
 
 **Acceptance criteria:**
 - `uv run pytest` green; `uv run ruff check .` and `uv run ruff format --check .` clean.
