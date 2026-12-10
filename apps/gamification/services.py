@@ -15,6 +15,7 @@ Level names and thresholds port the prototype: 0 Plantín, 60 Brote,
 140 Cultivador, 240 Jardinero, 380 Paisajista, 600 Maestro jardinero.
 """
 
+import logging
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -30,10 +31,13 @@ from apps.accounts.rate_limit import _digest, normalize_email
 from apps.catalog.models import Plant
 from apps.spaces import engine
 from apps.spaces.models import Placement
+from apps.waitlist.models import Signup
 from apps.weather.models import PrecautionDone
 from saphi_art.descriptors import SPECIES
 
 from .models import AchievementUnlock
+
+logger = logging.getLogger(__name__)
 
 # (threshold, name) — same ladder as the prototype's LEVELS.
 LEVELS = (
@@ -365,6 +369,14 @@ def export_data(user) -> dict:
             "level": {"name": level.name, "points": level.points},
         },
         "spaces": spaces,
+        "precautions_done": [
+            {"key": p.key, "done_at": p.done_at.isoformat()}
+            for p in user.precautions_done.order_by("done_at")
+        ],
+        "achievement_unlocks": [
+            {"chain": u.chain, "tier": u.tier, "earned_at": u.earned_at.isoformat()}
+            for u in user.achievement_unlocks.order_by("earned_at")
+        ],
     }
 
 
@@ -372,20 +384,45 @@ def delete_account(user) -> None:
     """Erase the user and everything tied to them, as the privacy page
     promises. user.delete() cascades spaces → placements, precaution
     dones and unlocks; codes and email rate-limit counters are keyed by
-    the email (digest) and every session is killed so no device stays
-    signed in."""
-    digest = _digest(normalize_email(user.email))
+    the email (digest), waitlist signups keyed by the same email go too,
+    and every session is killed so no device stays signed in.
+
+    Writes one audit line after the commit: user id and row counts only,
+    never PII."""
+    uid, email = user.pk, user.email
+    digest = _digest(normalize_email(email))
+    counts = {
+        "spaces": user.spaces.count(),
+        "placements": Placement.objects.filter(space__user=user).count(),
+        "precautions": PrecautionDone.objects.filter(user=user).count(),
+        "unlocks": AchievementUnlock.objects.filter(user=user).count(),
+        "signups": Signup.objects.filter(email__iexact=email).count(),
+    }
+    sessions = 0
     with transaction.atomic():
-        EmailLoginCode.objects.filter(email=user.email).delete()
+        EmailLoginCode.objects.filter(email=email).delete()
         RateLimitCounter.objects.filter(
             Q(key__startswith=f"accounts:code:email:{digest}:")
             | Q(key__startswith=f"accounts:verify:email:{digest}:")
         ).delete()
+        Signup.objects.filter(email__iexact=email).delete()
         for session in Session.objects.all():
             try:
                 owner = session.get_decoded().get("_auth_user_id")
             except Exception:  # noqa: S112 — skip corrupt or other-backend session data
                 continue
-            if str(owner) == str(user.pk):
+            if str(owner) == str(uid):
                 session.delete()
+                sessions += 1
         user.delete()
+    logger.info(
+        "account deleted user_id=%s spaces=%s placements=%s precautions=%s "
+        "unlocks=%s signups=%s sessions=%s",
+        uid,
+        counts["spaces"],
+        counts["placements"],
+        counts["precautions"],
+        counts["unlocks"],
+        counts["signups"],
+        sessions,
+    )

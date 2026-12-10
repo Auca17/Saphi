@@ -4,9 +4,10 @@ from django.contrib.auth import logout
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
+from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods
 
-from apps.waitlist.models import Zone
+from apps.waitlist.models import Signup, Zone
 
 from . import services
 
@@ -63,6 +64,7 @@ def logros(request):
 
 @login_required
 @require_GET
+@never_cache
 def datos(request):
     """'Descargar mis datos': a small honest JSON export of the account."""
     response = JsonResponse(
@@ -84,8 +86,18 @@ def borrar(request):
             services.delete_account(request.user)
             logout(request)
             return redirect("adios")
-        return render(request, "gamification/borrar.html", {"error": True})
-    return render(request, "gamification/borrar.html")
+        return render(
+            request,
+            "gamification/borrar.html",
+            {"error": True, "has_signup": _has_signup(request.user)},
+        )
+    return render(request, "gamification/borrar.html", {"has_signup": _has_signup(request.user)})
+
+
+def _has_signup(user) -> bool:
+    """Whether a waitlist Signup row is keyed by this email — the confirm
+    screen lists it so the copy matches what deletion actually erases."""
+    return Signup.objects.filter(email__iexact=user.email).exists()
 
 
 @require_GET

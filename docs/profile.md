@@ -76,11 +76,18 @@ The prototype's `plus` flag / discount rewards are intentionally omitted
 - **Zona**: a select posting to the shared `weather-set-zone` endpoint
   with a same-site `next` param back to `/perfil/`.
 - **Export**: `GET /perfil/datos.json` downloads
-  `{exported_at, profile{email, zone, joined, level}, spaces[…placements]}`
-  — only the requesting user's rows.
+  `{exported_at, profile{email, zone, joined, level}, spaces[…placements],
+  precautions_done, achievement_unlocks}` — only the requesting user's
+  rows, served with `@never_cache` (`Cache-Control: private, no-store`).
 - **Delete**: GET shows a confirm screen that requires typing the account
-  email; POST deletes the user (cascade: spaces → placements, precaution
-  dones, unlocks), their `EmailLoginCode` rows and email-keyed
-  `RateLimitCounter` buckets, and every `Session` row owned by them —
-  then logs out and lands on `/cuenta-borrada/`. The privacy page links
-  here and keeps the founder contact as an alternative.
+  email and lists everything that will be erased (including the waitlist
+  signup when the account email matches one). POST deletes the user
+  (cascade: spaces → placements, precaution dones, unlocks), their
+  `EmailLoginCode` rows and email-keyed `RateLimitCounter` buckets, any
+  `Signup` row with the same email (case-insensitive), and every
+  `Session` row owned by them — then logs out and lands on
+  `/cuenta-borrada/`. Signups that only left a WhatsApp have no email to
+  match and stay; the privacy page keeps the "escribinos" path for them.
+  One audit line is logged per deletion (user id + row counts, no PII).
+  The privacy page links here and keeps the founder contact as an
+  alternative.

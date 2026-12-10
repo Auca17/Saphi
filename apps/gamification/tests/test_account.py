@@ -1,6 +1,7 @@
 """Account controls tests (M5): zone, data export and account deletion."""
 
 import json
+import logging
 
 import pytest
 from django.contrib.sessions.models import Session
@@ -12,6 +13,7 @@ from apps.accounts.rate_limit import _digest, normalize_email
 from apps.gamification.models import AchievementUnlock
 from apps.gamification.services import export_data
 from apps.spaces.models import Placement, Space
+from apps.waitlist.models import Signup
 from apps.weather.models import PrecautionDone
 
 from .conftest import mk_plant, mk_space
@@ -23,6 +25,18 @@ pytestmark = pytest.mark.django_db
 def logged_client(client, user):
     client.force_login(user)
     return client
+
+
+def mk_signup(email, **kw):
+    return Signup.objects.create(
+        name="Ana",
+        email=email,
+        zone="maipu",
+        space_type="patio",
+        source="direct",
+        consent_at=timezone.now(),
+        **kw,
+    )
 
 
 class TestExport:
@@ -53,6 +67,30 @@ class TestExport:
         assert placement["scientific_name"] == "Lavandula angustifolia"
         assert placement["planted_at"] is not None
 
+    def test_never_cached(self, logged_client):
+        """V2: the export holds personal data — never let it be cached."""
+        response = logged_client.get("/perfil/datos.json")
+        assert "no-store" in response["Cache-Control"]
+        assert "private" in response["Cache-Control"]
+
+    def test_includes_precautions_and_unlocks(self, user):
+        """V3: the delete screen lists logros y avisos, so the export must
+        contain them too."""
+        PrecautionDone.objects.create(user=user, key="granizo-2026-12-10")
+        AchievementUnlock.objects.create(user=user, chain="coleccionista", tier=1)
+
+        data = export_data(user)
+        assert data["precautions_done"] == [
+            {"key": "granizo-2026-12-10", "done_at": data["precautions_done"][0]["done_at"]}
+        ]
+        assert data["achievement_unlocks"] == [
+            {
+                "chain": "coleccionista",
+                "tier": 1,
+                "earned_at": data["achievement_unlocks"][0]["earned_at"],
+            }
+        ]
+
 
 class TestZoneChange:
     def test_zone_saved_and_back_to_perfil(self, logged_client, user):
@@ -82,6 +120,16 @@ class TestDeletePage:
 
     def test_anonymous_redirected(self, client):
         assert client.get("/perfil/borrar/").status_code == 302
+
+    def test_lists_waitlist_signup_when_present(self, logged_client, user):
+        """V1: the confirm screen must say the waitlist row goes too."""
+        mk_signup(user.email)
+        html = logged_client.get("/perfil/borrar/").content.decode()
+        assert "lista de espera" in html
+
+    def test_no_waitlist_line_without_signup(self, logged_client):
+        html = logged_client.get("/perfil/borrar/").content.decode()
+        assert "lista de espera" not in html
 
 
 class TestDelete:
@@ -170,6 +218,45 @@ class TestDelete:
     def test_email_match_is_case_insensitive(self, logged_client, user):
         response = logged_client.post("/perfil/borrar/", {"email": user.email.upper()})
         assert response.status_code == 302
+
+    def test_deletes_waitlist_signup_with_same_email(self, logged_client, user):
+        """V1: a Signup row keyed by the account email must not survive
+        account deletion."""
+        mk_signup(user.email)
+        logged_client.post("/perfil/borrar/", {"email": user.email})
+        assert not Signup.objects.filter(email__iexact=user.email).exists()
+
+    def test_waitlist_match_is_case_insensitive(self, logged_client, user):
+        signup = mk_signup("JardinerA@Example.com")
+        logged_client.post("/perfil/borrar/", {"email": user.email})
+        assert not Signup.objects.filter(pk=signup.pk).exists()
+
+    def test_other_users_signup_untouched(self, logged_client, user, other_user):
+        signup = mk_signup(other_user.email)
+        mk_signup(user.email)
+        logged_client.post("/perfil/borrar/", {"email": user.email})
+        assert Signup.objects.filter(pk=signup.pk).exists()
+
+    def test_whatsapp_only_signup_untouched(self, logged_client, user):
+        """A signup with no email has nothing to match and stays — those
+        people use the 'escribinos' path on the privacy page."""
+        signup = mk_signup(None, whatsapp="+5492615551234")
+        logged_client.post("/perfil/borrar/", {"email": user.email})
+        assert Signup.objects.filter(pk=signup.pk).exists()
+
+    def test_deletion_writes_audit_line_without_pii(self, logged_client, user, caplog):
+        """V4: one audit log line per deletion — user id and counts only,
+        never the email."""
+        space = mk_space(user)
+        mk_plant(space, "lavanda")
+        mk_signup(user.email)
+        with caplog.at_level(logging.INFO, logger="apps.gamification.services"):
+            logged_client.post("/perfil/borrar/", {"email": user.email})
+        lines = [r.getMessage() for r in caplog.records if "account deleted" in r.getMessage()]
+        assert len(lines) == 1
+        assert str(user.pk) in lines[0]
+        assert user.email not in lines[0]
+        assert "signups=1" in lines[0]
 
 
 class TestGoodbye:
