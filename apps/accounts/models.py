@@ -5,6 +5,10 @@ get a usable password. The password field stays for staff only: superusers
 still authenticate against the admin with email + password.
 """
 
+import secrets
+from datetime import timedelta
+
+from django.contrib.auth.hashers import check_password, make_password
 from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
 from django.db import models
 from django.utils import timezone
@@ -57,3 +61,69 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     def __str__(self):
         return self.email
+
+
+class EmailLoginCode(models.Model):
+    """A one-time 6-digit sign-in code for an email address.
+
+    The plaintext code only exists in the email; at rest we keep a salted
+    hash (Django's default hasher) and compare with check_password, which is
+    constant-time. Codes expire after TTL and are deleted on success
+    (single use) or blocked once attempts reaches MAX_ATTEMPTS.
+    """
+
+    TTL = timedelta(minutes=10)
+    MAX_ATTEMPTS = 5
+
+    class Result(models.TextChoices):
+        OK = "ok", "OK"
+        INVALID = "invalid", "Invalid"
+        LOCKED = "locked", "Locked"
+
+    email = models.EmailField(unique=True)
+    code_hash = models.CharField(max_length=128)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+
+    @classmethod
+    def issue(cls, email):
+        """Create (or replace) the code for an email; returns the plaintext."""
+        code = f"{secrets.randbelow(1_000_000):06d}"
+        cls.objects.update_or_create(
+            email=email.strip().lower(),
+            defaults={
+                "code_hash": make_password(code),
+                "attempts": 0,
+                "expires_at": timezone.now() + cls.TTL,
+            },
+        )
+        return code
+
+    @property
+    def is_expired(self):
+        return timezone.now() >= self.expires_at
+
+    @property
+    def is_locked(self):
+        return self.attempts >= self.MAX_ATTEMPTS
+
+    def verify(self, candidate):
+        """Verify a submitted code; returns a Result value.
+
+        Side effects: a successful check deletes the row (single use); a
+        failed check increments attempts, locking the code at MAX_ATTEMPTS.
+        """
+        if self.is_locked:
+            return self.Result.LOCKED
+        if self.is_expired:
+            return self.Result.INVALID
+        if check_password(str(candidate), self.code_hash):
+            self.delete()
+            return self.Result.OK
+        self.attempts += 1
+        self.save(update_fields=["attempts"])
+        return self.Result.LOCKED if self.is_locked else self.Result.INVALID
+
+    def __str__(self):
+        return f"login code for {self.email}"
