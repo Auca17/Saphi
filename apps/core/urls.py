@@ -12,5 +12,4 @@ urlpatterns = [
     path("inicio/", views.inicio, name="inicio"),
     path("jardin/", views.jardin, name="jardin"),
     path("cosecha/", views.cosecha, name="cosecha"),
-    path("perfil/", views.perfil, name="perfil"),
 ]

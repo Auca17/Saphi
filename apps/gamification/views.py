@@ -1,0 +1,106 @@
+"""Profile views (M5): the Perfil tab and the trophy achievements page."""
+
+from django.contrib.auth import logout
+from django.contrib.auth.decorators import login_required
+from django.http import JsonResponse
+from django.shortcuts import redirect, render
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_GET, require_http_methods
+
+from apps.waitlist.models import Signup, Zone
+
+from . import services
+
+
+@login_required
+@require_GET
+def perfil(request):
+    """The real Perfil tab: level, plant collection and settings.
+
+    Achievements are NOT rendered here — they live behind the trophy
+    icon at /perfil/logros/ (founder requirement)."""
+    user = request.user
+    items = services.collection(user)
+    placed = [i for i in items if i.placed]
+    undiscovered = [i for i in items if not i.placed]
+    return render(
+        request,
+        "gamification/perfil.html",
+        {
+            "nav_active": "perfil",
+            "level": services.level_info(user),
+            "streak": services.activity_streak_weeks(user),
+            # discovered species first; at most 4 silhouettes out in the
+            # open, the rest collapsed behind 'Ver las N por descubrir'
+            "placed_items": placed,
+            "undisc_shown": undiscovered[:4],
+            "undisc_rest": undiscovered[4:],
+            "placed_count": len(placed),
+            "total_species": len(items),
+            "zone_choices": Zone.choices,
+        },
+    )
+
+
+@login_required
+@require_GET
+def logros(request):
+    """Achievements live ONLY here, behind the profile's trophy icon."""
+    chains = services.achievement_chains(request.user)
+    new = services.record_unlocks(request.user, chains)
+    return render(
+        request,
+        "gamification/logros.html",
+        {
+            "nav_active": "perfil",
+            "chains": chains,
+            "new": new,
+            "new_keys": {c.key for c, _t in new},
+            "earned": sum(c.tier for c in chains),
+            "total_tiers": len(chains) * 3,
+        },
+    )
+
+
+@login_required
+@require_GET
+@never_cache
+def datos(request):
+    """'Descargar mis datos': a small honest JSON export of the account."""
+    response = JsonResponse(
+        services.export_data(request.user),
+        json_dumps_params={"ensure_ascii": False, "indent": 2},
+    )
+    response["Content-Disposition"] = 'attachment; filename="saphi-datos.json"'
+    return response
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def borrar(request):
+    """'Borrar mi cuenta': GET shows the confirm screen (type your email);
+    POST with the matching email erases everything and says goodbye."""
+    if request.method == "POST":
+        typed = request.POST.get("email", "").strip().lower()
+        if typed == request.user.email.lower():
+            services.delete_account(request.user)
+            logout(request)
+            return redirect("adios")
+        return render(
+            request,
+            "gamification/borrar.html",
+            {"error": True, "has_signup": _has_signup(request.user)},
+        )
+    return render(request, "gamification/borrar.html", {"has_signup": _has_signup(request.user)})
+
+
+def _has_signup(user) -> bool:
+    """Whether a waitlist Signup row is keyed by this email — the confirm
+    screen lists it so the copy matches what deletion actually erases."""
+    return Signup.objects.filter(email__iexact=user.email).exists()
+
+
+@require_GET
+def adios(request):
+    """Post-deletion goodbye page; public so the redirect just works."""
+    return render(request, "gamification/adios.html")

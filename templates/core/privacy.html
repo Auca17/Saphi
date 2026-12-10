@@ -41,8 +41,12 @@
     <div class="grow">
       <h2>{% translate "Cómo borrar tus datos" %}</h2>
       <p>
-        {% blocktranslate with email=founder_email %}Escribinos a {{ email }} y los borramos.{% endblocktranslate %}
+        {% blocktranslate %}Si tenés cuenta, borrala vos desde Perfil → Ajustes → «Borrar mi cuenta».{% endblocktranslate %}
+        {% blocktranslate with email=founder_email %}También podés escribirnos a {{ email }} y los borramos.{% endblocktranslate %}
       </p>
+      {% if request.user.is_authenticated %}
+      <p><a class="link" href="{% url "perfil-borrar" %}">{% translate "Borrar mi cuenta" %}</a></p>
+      {% endif %}
     </div>
   </div>
 </section>

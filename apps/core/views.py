@@ -48,20 +48,6 @@ def service_worker(request):
     return response
 
 
-def _app_page(request, *, nav_active, page_title, message, show_logout=False):
-    """Shared renderer for the four bottom-nav tabs."""
-    return render(
-        request,
-        "core/app_page.html",
-        {
-            "nav_active": nav_active,
-            "page_title": page_title,
-            "message": message,
-            "show_logout": show_logout,
-        },
-    )
-
-
 @login_required
 def inicio(request):
     """Home tab: Hoy tasks + precautions, 5-day strip, Sembrá en <mes>."""
@@ -147,15 +133,3 @@ def cosecha(request):
     from apps.spaces.views import space_list
 
     return space_list(request, Space.Kind.HARVEST)
-
-
-@login_required
-def perfil(request):
-    """Profile tab — placeholder with the working sign-out form."""
-    return _app_page(
-        request,
-        nav_active="perfil",
-        page_title=_("Perfil"),
-        message=_("Muy pronto: tu nivel, tu colección y los ajustes."),
-        show_logout=True,
-    )

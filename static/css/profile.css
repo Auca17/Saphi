@@ -1,0 +1,94 @@
+/* Perfil tab styles (M5) — component classes ported from the prototype's
+   profile CSS blocks. Loaded only by gamification templates. */
+
+/* header: avatar + level name + stats + actions */
+.me { display: flex; align-items: center; gap: 14px; }
+.me .grow { flex: 1; min-width: 0; }
+.avatar { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: var(--forest); color: var(--forest-ink); flex: none; }
+.avatar .ic { width: 30px; height: 30px; }
+/* stats: three small blocks under the header — never a wrapping line */
+.stat-blocks { display: flex; gap: 10px; }
+.stat { flex: 1 1 0; min-width: 0; padding: 10px 8px; border-radius: var(--r-md); background: var(--glass); border: 1px solid var(--glass-edge); text-align: center; }
+.stat b { display: block; font-size: 20px; font-weight: 700; color: var(--ink); }
+.stat span { font-size: 12px; color: var(--ink-2); }
+.subhead { display: flex; align-items: center; gap: 12px; }
+.subhead .grow { flex: 1; min-width: 0; }
+.subhead .up { transform: rotate(90deg); } /* chevron pointing left */
+.icon-btn { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; color: var(--ink-2); flex: none; text-decoration: none; }
+.icon-btn:hover { background: var(--line); color: var(--ink); }
+.me .icon-btn { text-decoration: none; color: var(--ink-2); }
+
+/* level progress */
+.level { margin-top: 8px; }
+.bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; margin-top: 6px; }
+.bar > i { display: block; height: 100%; border-radius: 3px; background: var(--leaf); }
+.level .bar { height: 8px; }
+
+/* tiered achievements (prototype .ach/.medal/.tier) */
+.ach { display: flex; gap: 12px; align-items: center; }
+.ach .medal { width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; background: var(--line); color: var(--ink-3); flex: none; position: relative; }
+.ach .medal.t1 { background: color-mix(in srgb, #B0793F 22%, transparent); color: #A9713F; }
+.ach .medal.t2 { background: color-mix(in srgb, #9AA3B0 24%, transparent); color: #7E8994; }
+.ach .medal.t3 { background: color-mix(in srgb, #C9A227 24%, transparent); color: #9E8016; }
+.ach .num-badge { position: absolute; right: -4px; bottom: -4px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--forest); color: var(--forest-ink); font-size: 10px; font-weight: 700; display: grid; place-items: center; font-family: var(--f-mono); }
+.ach.locked h3 { color: var(--ink-2); }
+.ach-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.ach .grow p { margin-top: 2px; }
+.ach .bar { height: 5px; }
+
+/* one-time unlock celebration (prefers-reduced-motion handled globally) */
+.medal.pop { animation: ach-pop .55s var(--ease) .15s both; }
+@keyframes ach-pop {
+  0% { transform: scale(.4); opacity: 0; }
+  60% { transform: scale(1.18); opacity: 1; }
+  100% { transform: scale(1); }
+}
+.unlock-note {
+  display: flex; align-items: center; gap: 12px; padding: 14px 16px;
+  border-radius: var(--r-lg); background: var(--warn-bg); color: var(--warn);
+  animation: ach-pop .5s var(--ease) both;
+}
+.unlock-note h2 { font-size: 16px; }
+.unlock-note p { font-size: 13px; }
+.unlock-note .ic { width: 28px; height: 28px; flex: none; }
+
+/* plant collection: 2-col grid of art tiles, undiscovered as silhouettes */
+.herb { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (min-width: 24em) { .herb { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.coll-item { border-radius: var(--r-md); padding: 12px; display: flex; flex-direction: column; gap: 6px; min-width: 0; text-decoration: none; color: inherit; }
+.coll-item:hover { background: var(--line); }
+.coll-art { height: 56px; display: grid; place-items: start; }
+.coll-art svg { display: block; }
+.coll-item h3 { font-size: 14px; }
+.coll-item .sci { font-size: 12px; }
+.coll-meta { font-size: 12px; color: var(--ink-2); }
+.leafmark { width: 34px; height: 34px; border-radius: 12px; display: grid; place-items: center; background: color-mix(in srgb, var(--c) 18%, transparent); color: var(--c); }
+/* undiscovered species: soft silhouette that invites discovery */
+.coll-item.undisc { opacity: .55; }
+.coll-item.undisc .coll-art { filter: grayscale(1) opacity(.5); }
+.coll-item.undisc h3 { color: var(--ink-2); }
+
+/* 'Ver las N por descubrir' inline expander for the extra silhouettes */
+.coll-more > summary {
+  list-style: none; cursor: pointer; min-height: 44px; display: flex;
+  align-items: center; justify-content: center; gap: 6px;
+  border-radius: var(--r-md); color: var(--leaf);
+  font-weight: 600; font-size: 14px;
+}
+.coll-more > summary::-webkit-details-marker { display: none; }
+.coll-more > summary::after { content: "▾"; }
+.coll-more[open] > summary::after { content: "▴"; }
+.coll-more > summary:hover { background: var(--line); }
+.coll-more > .herb { margin-top: 10px; }
+
+/* settings rows */
+.setting { display: flex; flex-direction: column; gap: 8px; padding: 12px 10px; }
+.setting + .setting { border-top: 1px solid var(--line); }
+.setting .between { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.setting.danger-zone h3 { color: var(--crit); }
+.zone-form { display: flex; gap: 8px; }
+.zone-form select { flex: 1; min-width: 0; }
+.btn.danger { color: var(--crit); background: var(--crit-bg); }
+.danger-text { color: var(--crit); }
+.danger-list { margin: 0; padding-inline-start: 20px; }
+.form-error { color: var(--crit); font-size: 13px; }

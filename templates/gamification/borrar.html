@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% load i18n static %}
+
+{% block app_class %}has-nav{% endblock %}
+{% block title %}{% translate "Borrar mi cuenta" %} · Saphi{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/profile.css' %}">{% endblock %}
+
+{% block content %}
+<header class="subhead">
+  <a class="icon-btn glass" href="{% url "perfil" %}" aria-label="{% translate "Volver al perfil" %}"><svg class="ic up"><use href="#i-chev"/></svg></a>
+  <div class="grow"><h1>{% translate "Borrar mi cuenta" %}</h1></div>
+</header>
+
+<section class="panel glass">
+  <div class="sheet-panel">
+    <h2 class="danger-text">{% translate "Esto no tiene vuelta atrás" %}</h2>
+    <ul class="danger-list muted">
+      <li>{% translate "Tu cuenta y tu perfil" %}</li>
+      <li>{% translate "Todos tus espacios y plantas" %}</li>
+      <li>{% translate "Tus logros y tus avisos hechos" %}</li>
+      {% if has_signup %}<li>{% translate "Tu anotación en la lista de espera" %}</li>{% endif %}
+    </ul>
+    <p class="muted">{% translate "Antes podés descargar tus datos desde Ajustes en tu perfil." %}</p>
+    <form method="post" class="form">
+      {% csrf_token %}
+      <div class="field full">
+        <label for="id_email">{% blocktranslate with e=request.user.email %}Escribí {{ e }} para confirmar{% endblocktranslate %}</label>
+        <input type="email" name="email" id="id_email" required autocomplete="off"
+               autocapitalize="none" spellcheck="false" placeholder="{{ request.user.email }}">
+      </div>
+      {% if error %}<p class="form-error" role="alert">{% translate "El email no coincide. Fijate bien y escribilo igual." %}</p>{% endif %}
+      <button type="submit" class="btn danger">{% translate "Borrar todo para siempre" %}</button>
+      <a class="btn" href="{% url "perfil" %}">{% translate "Volver sin borrar" %}</a>
+    </form>
+  </div>
+</section>
+{% endblock %}
+
+{% block nav %}{% include "partials/nav.html" %}{% endblock %}
