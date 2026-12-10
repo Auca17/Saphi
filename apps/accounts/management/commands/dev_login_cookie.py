@@ -21,9 +21,7 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         if not settings.DEBUG:
             raise CommandError("dev_login_cookie only works with DEBUG=True")
-        user, _ = get_user_model().objects.get_or_create(
-            email=options["email"].strip().lower()
-        )
+        user, _ = get_user_model().objects.get_or_create(email=options["email"].strip().lower())
         session = SessionStore()
         session["_auth_user_id"] = str(user.pk)
         session["_auth_user_backend"] = "django.contrib.auth.backends.ModelBackend"

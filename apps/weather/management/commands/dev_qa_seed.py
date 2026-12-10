@@ -41,9 +41,7 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         if not settings.DEBUG:
             raise CommandError("dev_qa_seed only works with DEBUG=True")
-        user, _ = get_user_model().objects.get_or_create(
-            email=options["email"].strip().lower()
-        )
+        user, _ = get_user_model().objects.get_or_create(email=options["email"].strip().lower())
         if user.zone != Zone.CAPITAL:
             user.zone = Zone.CAPITAL
             user.save(update_fields=["zone"])
