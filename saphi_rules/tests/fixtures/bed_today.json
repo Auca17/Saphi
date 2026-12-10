@@ -1,0 +1,174 @@
+{
+  "meta": {
+    "generator": "scripts/gen_rule_fixtures.mjs",
+    "source": "prototype/saphi-prototype.html",
+    "generated_on": "2026-12-10",
+    "note": "Ground truth produced by the prototype's own JS. Regenerate with: node scripts/gen_rule_fixtures.mjs",
+    "season_label": "hoy",
+    "season": "today"
+  },
+  "space": {
+    "id": "bed",
+    "name": "Cantero elevado",
+    "kind": "harvest",
+    "width_cm": 120,
+    "length_cm": 300,
+    "depth_cm": 40,
+    "cell_size_cm": 10,
+    "irrigation": "manguera",
+    "latitude": -32.9,
+    "hemisphere": "south",
+    "soil_ph": 7.8,
+    "season": "today",
+    "today": "2026-12-10"
+  },
+  "placements": [
+    {
+      "id": "bed-1",
+      "plant": "tomato",
+      "x_cm": 35,
+      "y_cm": 40,
+      "spread_x_cm": 60,
+      "spread_y_cm": 60,
+      "height_cm": 150,
+      "pot_diameter_cm": null,
+      "count": null,
+      "planted_at": "2026-10-09"
+    },
+    {
+      "id": "bed-2",
+      "plant": "basil",
+      "x_cm": 88,
+      "y_cm": 40,
+      "spread_x_cm": 30,
+      "spread_y_cm": 30,
+      "height_cm": 40,
+      "pot_diameter_cm": null,
+      "count": null,
+      "planted_at": "2026-10-31"
+    },
+    {
+      "id": "bed-3",
+      "plant": "tomato",
+      "x_cm": 35,
+      "y_cm": 125,
+      "spread_x_cm": 60,
+      "spread_y_cm": 60,
+      "height_cm": 150,
+      "pot_diameter_cm": null,
+      "count": null,
+      "planted_at": "2026-10-09"
+    },
+    {
+      "id": "bed-4",
+      "plant": "fennel",
+      "x_cm": 95,
+      "y_cm": 140,
+      "spread_x_cm": 45,
+      "spread_y_cm": 45,
+      "height_cm": 150,
+      "pot_diameter_cm": null,
+      "count": null,
+      "planted_at": "2026-10-31"
+    },
+    {
+      "id": "bed-5",
+      "plant": "lettuce",
+      "x_cm": 30,
+      "y_cm": 215,
+      "spread_x_cm": 30,
+      "spread_y_cm": 30,
+      "height_cm": 25,
+      "pot_diameter_cm": null,
+      "count": null,
+      "planted_at": "2026-11-02"
+    },
+    {
+      "id": "bed-6",
+      "plant": "lettuce",
+      "x_cm": 90,
+      "y_cm": 215,
+      "spread_x_cm": 30,
+      "spread_y_cm": 30,
+      "height_cm": 25,
+      "pot_diameter_cm": null,
+      "count": null,
+      "planted_at": "2026-11-02"
+    },
+    {
+      "id": "bed-7",
+      "plant": "carrot",
+      "x_cm": 60,
+      "y_cm": 257,
+      "spread_x_cm": 70,
+      "spread_y_cm": 25,
+      "height_cm": 30,
+      "pot_diameter_cm": null,
+      "count": 14,
+      "planted_at": "2026-10-21"
+    },
+    {
+      "id": "bed-8",
+      "plant": "onion",
+      "x_cm": 60,
+      "y_cm": 285,
+      "spread_x_cm": 70,
+      "spread_y_cm": 20,
+      "height_cm": 40,
+      "pot_diameter_cm": null,
+      "count": 10,
+      "planted_at": "2026-10-21"
+    }
+  ],
+  "expected": {
+    "noon_elevation": 80.13979837841077,
+    "shadow_len_100cm": 17,
+    "issues": [
+      {
+        "a": "bed-1",
+        "b": "bed-2",
+        "severity": "good",
+        "type": "Buenos vecinos",
+        "confidence": "Tradicional",
+        "fix": null,
+        "text": "La albahaca es una compañera tradicional del tomate y atrae polinizadores."
+      },
+      {
+        "a": "bed-2",
+        "b": "bed-3",
+        "severity": "good",
+        "type": "Buenos vecinos",
+        "confidence": "Tradicional",
+        "fix": null,
+        "text": "La albahaca es una compañera tradicional del tomate y atrae polinizadores."
+      },
+      {
+        "a": "bed-3",
+        "b": "bed-4",
+        "severity": "warn",
+        "type": "Competencia",
+        "confidence": "Tradicional",
+        "fix": "bed-4",
+        "text": "El hinojo frena el crecimiento de las plantas cercanas, como el tomate. Dale su propio rincón o una maceta."
+      },
+      {
+        "a": "bed-7",
+        "b": "bed-8",
+        "severity": "good",
+        "type": "Buenos vecinos",
+        "confidence": "Tradicional",
+        "fix": null,
+        "text": "Se dice que el olor de la cebolla confunde a la mosca de la zanahoria, y sus raíces crecen a distinta profundidad."
+      }
+    ],
+    "free_soil": {
+      "pct": 68,
+      "m2": 2.4480000000000004
+    },
+    "probe_free_spot_60x60": {
+      "x": 60,
+      "y": 180,
+      "ok": true
+    }
+  }
+}

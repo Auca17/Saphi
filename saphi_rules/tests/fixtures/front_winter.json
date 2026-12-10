@@ -1,0 +1,207 @@
+{
+  "meta": {
+    "generator": "scripts/gen_rule_fixtures.mjs",
+    "source": "prototype/saphi-prototype.html",
+    "generated_on": "2026-12-10",
+    "note": "Ground truth produced by the prototype's own JS. Regenerate with: node scripts/gen_rule_fixtures.mjs",
+    "season_label": "en pleno invierno",
+    "season": "winter"
+  },
+  "space": {
+    "id": "front",
+    "name": "Frente de casa",
+    "kind": "garden",
+    "width_cm": 400,
+    "length_cm": 600,
+    "depth_cm": null,
+    "cell_size_cm": 10,
+    "irrigation": "manguera",
+    "latitude": -32.9,
+    "hemisphere": "south",
+    "soil_ph": 7.8,
+    "season": "winter",
+    "today": "2026-12-10"
+  },
+  "placements": [
+    {
+      "id": "front-1",
+      "plant": "hydrangea",
+      "x_cm": 90,
+      "y_cm": 100,
+      "spread_x_cm": 150,
+      "spread_y_cm": 150,
+      "height_cm": 150,
+      "pot_diameter_cm": null,
+      "count": null,
+      "planted_at": null
+    },
+    {
+      "id": "front-2",
+      "plant": "lavender",
+      "x_cm": 200,
+      "y_cm": 150,
+      "spread_x_cm": 60,
+      "spread_y_cm": 60,
+      "height_cm": 60,
+      "pot_diameter_cm": null,
+      "count": null,
+      "planted_at": null
+    },
+    {
+      "id": "front-3",
+      "plant": "rosemary",
+      "x_cm": 310,
+      "y_cm": 230,
+      "spread_x_cm": 90,
+      "spread_y_cm": 90,
+      "height_cm": 120,
+      "pot_diameter_cm": null,
+      "count": null,
+      "planted_at": null
+    },
+    {
+      "id": "front-4",
+      "plant": "agapanthus",
+      "x_cm": 90,
+      "y_cm": 250,
+      "spread_x_cm": 60,
+      "spread_y_cm": 60,
+      "height_cm": 80,
+      "pot_diameter_cm": null,
+      "count": null,
+      "planted_at": null
+    },
+    {
+      "id": "front-5",
+      "plant": "agapanthus",
+      "x_cm": 180,
+      "y_cm": 275,
+      "spread_x_cm": 60,
+      "spread_y_cm": 60,
+      "height_cm": 80,
+      "pot_diameter_cm": null,
+      "count": null,
+      "planted_at": null
+    },
+    {
+      "id": "front-6",
+      "plant": "salvia",
+      "x_cm": 285,
+      "y_cm": 295,
+      "spread_x_cm": 60,
+      "spread_y_cm": 60,
+      "height_cm": 80,
+      "pot_diameter_cm": null,
+      "count": null,
+      "planted_at": null
+    },
+    {
+      "id": "front-7",
+      "plant": "mint",
+      "x_cm": 320,
+      "y_cm": 400,
+      "spread_x_cm": 60,
+      "spread_y_cm": 60,
+      "height_cm": 40,
+      "pot_diameter_cm": null,
+      "count": null,
+      "planted_at": null
+    },
+    {
+      "id": "front-8",
+      "plant": "stipa",
+      "x_cm": 120,
+      "y_cm": 470,
+      "spread_x_cm": 45,
+      "spread_y_cm": 45,
+      "height_cm": 60,
+      "pot_diameter_cm": null,
+      "count": null,
+      "planted_at": null
+    },
+    {
+      "id": "front-9",
+      "plant": "stipa",
+      "x_cm": 190,
+      "y_cm": 500,
+      "spread_x_cm": 45,
+      "spread_y_cm": 45,
+      "height_cm": 60,
+      "pot_diameter_cm": null,
+      "count": null,
+      "planted_at": null
+    },
+    {
+      "id": "front-10",
+      "plant": "lavender",
+      "x_cm": 270,
+      "y_cm": 525,
+      "spread_x_cm": 60,
+      "spread_y_cm": 60,
+      "height_cm": 60,
+      "pot_diameter_cm": null,
+      "count": null,
+      "planted_at": null
+    }
+  ],
+  "expected": {
+    "noon_elevation": 33.660217060583705,
+    "shadow_len_100cm": 150,
+    "issues": [
+      {
+        "a": "front-1",
+        "b": "front-1",
+        "severity": "warn",
+        "type": "Suelo alcalino",
+        "confidence": "Estimado",
+        "fix": "front-1",
+        "text": "Tu suelo probable es alcalino (pH 7,8) y la hortensia prefiere pH 5–6,5. Ponela en maceta con sustrato ácido."
+      },
+      {
+        "a": "front-1",
+        "b": "front-4",
+        "severity": "warn",
+        "type": "Sombra",
+        "confidence": "Estimado",
+        "fix": null,
+        "text": "Al mediodía en pleno invierno, la hortensia (150 cm) da 225 cm de sombra sobre el agapanto, que necesita sol pleno. Corré una de las dos: las plantas altas van del lado sur."
+      },
+      {
+        "a": "front-3",
+        "b": "front-6",
+        "severity": "crit",
+        "type": "Muy juntas",
+        "confidence": "Medido",
+        "fix": null,
+        "text": "El romero y la salvia mexicana se pisan 5 cm cuando crecen del todo. Dales más espacio o achicá su tamaño."
+      },
+      {
+        "a": "front-3",
+        "b": "front-6",
+        "severity": "warn",
+        "type": "Sombra",
+        "confidence": "Estimado",
+        "fix": null,
+        "text": "Al mediodía en pleno invierno, el romero (120 cm) da 180 cm de sombra sobre la salvia mexicana, que necesita sol pleno. Corré una de las dos: las plantas altas van del lado sur."
+      },
+      {
+        "a": "front-6",
+        "b": "front-7",
+        "severity": "crit",
+        "type": "Invasora",
+        "confidence": "Documentado",
+        "fix": "front-7",
+        "text": "La menta se expande con estolones bajo tierra y puede invadir la salvia mexicana. Plantala en maceta o detrás de una barrera de raíces."
+      }
+    ],
+    "free_soil": {
+      "pct": 82,
+      "m2": 19.68
+    },
+    "probe_free_spot_60x60": {
+      "x": 170,
+      "y": 30,
+      "ok": true
+    }
+  }
+}

@@ -1,0 +1,207 @@
+{
+  "meta": {
+    "generator": "scripts/gen_rule_fixtures.mjs",
+    "source": "prototype/saphi-prototype.html",
+    "generated_on": "2026-12-10",
+    "note": "Ground truth produced by the prototype's own JS. Regenerate with: node scripts/gen_rule_fixtures.mjs",
+    "season_label": "hoy",
+    "season": "today"
+  },
+  "space": {
+    "id": "kitchen",
+    "name": "Huerta",
+    "kind": "harvest",
+    "width_cm": 300,
+    "length_cm": 400,
+    "depth_cm": null,
+    "cell_size_cm": 10,
+    "irrigation": "manguera",
+    "latitude": -32.9,
+    "hemisphere": "south",
+    "soil_ph": 7.8,
+    "season": "today",
+    "today": "2026-12-10"
+  },
+  "placements": [
+    {
+      "id": "kitchen-1",
+      "plant": "corn",
+      "x_cm": 50,
+      "y_cm": 60,
+      "spread_x_cm": 40,
+      "spread_y_cm": 40,
+      "height_cm": 200,
+      "pot_diameter_cm": null,
+      "count": null,
+      "planted_at": "2026-10-16"
+    },
+    {
+      "id": "kitchen-2",
+      "plant": "corn",
+      "x_cm": 50,
+      "y_cm": 110,
+      "spread_x_cm": 40,
+      "spread_y_cm": 40,
+      "height_cm": 200,
+      "pot_diameter_cm": null,
+      "count": null,
+      "planted_at": "2026-10-16"
+    },
+    {
+      "id": "kitchen-3",
+      "plant": "corn",
+      "x_cm": 50,
+      "y_cm": 160,
+      "spread_x_cm": 40,
+      "spread_y_cm": 40,
+      "height_cm": 200,
+      "pot_diameter_cm": null,
+      "count": null,
+      "planted_at": "2026-10-16"
+    },
+    {
+      "id": "kitchen-4",
+      "plant": "beans",
+      "x_cm": 110,
+      "y_cm": 80,
+      "spread_x_cm": 30,
+      "spread_y_cm": 30,
+      "height_cm": 180,
+      "pot_diameter_cm": null,
+      "count": null,
+      "planted_at": "2026-10-21"
+    },
+    {
+      "id": "kitchen-5",
+      "plant": "tomato",
+      "x_cm": 240,
+      "y_cm": 80,
+      "spread_x_cm": 60,
+      "spread_y_cm": 60,
+      "height_cm": 150,
+      "pot_diameter_cm": null,
+      "count": null,
+      "planted_at": "2026-11-10"
+    },
+    {
+      "id": "kitchen-6",
+      "plant": "pepper",
+      "x_cm": 130,
+      "y_cm": 290,
+      "spread_x_cm": 45,
+      "spread_y_cm": 45,
+      "height_cm": 70,
+      "pot_diameter_cm": null,
+      "count": null,
+      "planted_at": "2026-10-26"
+    },
+    {
+      "id": "kitchen-7",
+      "plant": "zucchini",
+      "x_cm": 220,
+      "y_cm": 240,
+      "spread_x_cm": 100,
+      "spread_y_cm": 100,
+      "height_cm": 60,
+      "pot_diameter_cm": null,
+      "count": null,
+      "planted_at": "2026-11-05"
+    },
+    {
+      "id": "kitchen-8",
+      "plant": "strawberry",
+      "x_cm": 200,
+      "y_cm": 360,
+      "spread_x_cm": 120,
+      "spread_y_cm": 40,
+      "height_cm": 20,
+      "pot_diameter_cm": null,
+      "count": 8,
+      "planted_at": "2026-08-12"
+    },
+    {
+      "id": "kitchen-9",
+      "plant": "basil",
+      "x_cm": 270,
+      "y_cm": 150,
+      "spread_x_cm": 30,
+      "spread_y_cm": 30,
+      "height_cm": 40,
+      "pot_diameter_cm": 25,
+      "count": null,
+      "planted_at": "2026-11-10"
+    },
+    {
+      "id": "kitchen-10",
+      "plant": "mint",
+      "x_cm": 270,
+      "y_cm": 300,
+      "spread_x_cm": 40,
+      "spread_y_cm": 40,
+      "height_cm": 40,
+      "pot_diameter_cm": 30,
+      "count": null,
+      "planted_at": null
+    }
+  ],
+  "expected": {
+    "noon_elevation": 80.13979837841077,
+    "shadow_len_100cm": 17,
+    "issues": [
+      {
+        "a": "kitchen-1",
+        "b": "kitchen-4",
+        "severity": "good",
+        "type": "Buenos vecinos",
+        "confidence": "Documentado",
+        "fix": null,
+        "text": "La chaucha trepa por el maíz y le suma nitrógeno al suelo."
+      },
+      {
+        "a": "kitchen-2",
+        "b": "kitchen-4",
+        "severity": "good",
+        "type": "Buenos vecinos",
+        "confidence": "Documentado",
+        "fix": null,
+        "text": "La chaucha trepa por el maíz y le suma nitrógeno al suelo."
+      },
+      {
+        "a": "kitchen-5",
+        "b": "kitchen-9",
+        "severity": "good",
+        "type": "Buenos vecinos",
+        "confidence": "Tradicional",
+        "fix": null,
+        "text": "La albahaca es una compañera tradicional del tomate y atrae polinizadores."
+      },
+      {
+        "a": "kitchen-5",
+        "b": "kitchen-9",
+        "severity": "warn",
+        "type": "Sombra",
+        "confidence": "Estimado",
+        "fix": null,
+        "text": "Al mediodía hoy, el tomate (150 cm) da 26 cm de sombra sobre la albahaca, que necesita sol pleno. Corré una de las dos: las plantas altas van del lado sur."
+      },
+      {
+        "a": "kitchen-7",
+        "b": "kitchen-8",
+        "severity": "warn",
+        "type": "Malos vecinos",
+        "confidence": "Documentado",
+        "fix": null,
+        "text": "Las hojas del zapallito se abren mucho y tapan a las frutillas, que son bajitas."
+      }
+    ],
+    "free_soil": {
+      "pct": 81,
+      "m2": 9.72
+    },
+    "probe_free_spot_60x60": {
+      "x": 90,
+      "y": 30,
+      "ok": true
+    }
+  }
+}
