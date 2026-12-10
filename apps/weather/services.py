@@ -207,6 +207,23 @@ ALERT_WHY = {
         "espigar y las hojas blandas, quemar."
     ),
 }
+# General advice per alert, shown when no plant-specific precaution applies
+# (e.g. the user has not added plants yet). Never "skip watering" (CR-8).
+ALERT_GENERIC = {
+    "granizo": (
+        "Si podés, cubrí las plantas con malla antigranizo o una tela liviana "
+        "y entrá las macetas bajo techo."
+    ),
+    "zonda": (
+        "Regá temprano a la mañana, entrá o reparé las macetas y evitá podar o trasplantar ese día."
+    ),
+    "helada": (
+        "A la tarde cubrí las plantas sensibles con una tela o cartón y acercá "
+        "las macetas a una pared."
+    ),
+    "lluvia": ("Fijate que las macetas drenen bien y levantá los frutos que tocan el suelo."),
+    "calor": ("Regá temprano o al atardecer y dales media sombra a las plantas de hoja."),
+}
 ALERT_LABELS = {
     "granizo": "Granizo",
     "zonda": "Zonda",

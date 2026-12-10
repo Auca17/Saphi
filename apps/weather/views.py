@@ -91,6 +91,7 @@ def day_detail(request, day):
         raise Http404
     today = timezone.localdate()
     alerts = services.alerts_for_day(forecast)
+    plants = services.user_plant_traits(request.user)
     precs = [
         p
         for p in services.precautions(
@@ -99,7 +100,7 @@ def day_detail(request, day):
                     :5
                 ]
             ),
-            services.user_plant_traits(request.user),
+            plants,
         )
         if p.date == target
     ]
@@ -112,6 +113,8 @@ def day_detail(request, day):
             {"title": services.alert_title(a), "why": services.ALERT_WHY[a]} for a in alerts
         ],
         "precautions": precs,
+        "generic_advice": [] if precs else [services.ALERT_GENERIC[a] for a in alerts],
+        "has_plants": bool(plants),
         "far_out": (target - today).days >= 3,
         "htmx": request.headers.get("HX-Request") == "true",
     }

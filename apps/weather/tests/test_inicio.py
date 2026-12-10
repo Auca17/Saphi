@@ -98,8 +98,10 @@ class TestDayDetail:
         assert "rompe hojas" in html  # ALERT_WHY copy
         assert "26°" in html and "14°" in html
         assert "Qué hacer" in html
-        # no plants yet → the generic fallback line
-        assert "no necesitan nada especial" in html
+        # no plants yet → generic hail advice, never "nothing special"
+        assert "malla antigranizo" in html
+        assert "no necesitan nada especial" not in html
+        assert "Agregá tus plantas" in html
 
     def test_zonda_day_advises_pots(self, zoned_client):
         client, _ = zoned_client

@@ -130,3 +130,10 @@ class TestNoSkipWatering:
                 assert not FORBIDDEN.search(p.title), p.title
                 assert not FORBIDDEN.search(p.text), p.text
                 assert not FORBIDDEN.search(p.short), p.short
+
+    def test_generic_alert_advice_never_says_dont_water(self):
+        from apps.weather.services import ALERT_GENERIC, ALERT_SEVERITY
+
+        assert set(ALERT_GENERIC) == set(ALERT_SEVERITY)
+        for text in ALERT_GENERIC.values():
+            assert not FORBIDDEN.search(text), text
