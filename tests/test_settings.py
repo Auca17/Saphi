@@ -28,9 +28,7 @@ class TestEmailBackend:
         assert "ImproperlyConfigured" in result.stderr
 
     def test_debug_false_with_email_url_boots(self):
-        result = manage_check(
-            DEBUG="false", EMAIL_URL="smtp+tls://user:pass@smtp.example.com:587"
-        )
+        result = manage_check(DEBUG="false", EMAIL_URL="smtp+tls://user:pass@smtp.example.com:587")
         assert result.returncode == 0
 
     def test_debug_false_with_email_backend_vars_boots(self):
@@ -53,8 +51,7 @@ def cache_backend(**env_overrides):
         [
             sys.executable,
             "-c",
-            "from django.conf import settings; "
-            "print(settings.CACHES['default']['BACKEND'])",
+            "from django.conf import settings; print(settings.CACHES['default']['BACKEND'])",
         ],
         cwd=BASE_DIR,
         env=env,

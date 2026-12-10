@@ -88,11 +88,7 @@ def codigo(request):
             result = EmailLoginCode.Result.LOCKED
         else:
             row = EmailLoginCode.objects.filter(email=email).first()
-            result = (
-                row.verify(form.cleaned_data["code"])
-                if row
-                else EmailLoginCode.Result.INVALID
-            )
+            result = row.verify(form.cleaned_data["code"]) if row else EmailLoginCode.Result.INVALID
         if result == EmailLoginCode.Result.OK:
             # create_user, not get_or_create: it sets an unusable password.
             user = User.objects.filter(email=email).first() or User.objects.create_user(email)

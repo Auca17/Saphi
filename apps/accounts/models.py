@@ -130,10 +130,7 @@ class EmailLoginCode(models.Model):
             return self.Result.LOCKED
         # Sync the counter other requests may have touched concurrently.
         self.attempts = (
-            type(self)
-            .objects.filter(pk=self.pk)
-            .values_list("attempts", flat=True)
-            .first()
+            type(self).objects.filter(pk=self.pk).values_list("attempts", flat=True).first()
             or self.MAX_ATTEMPTS
         )
         if check_password(str(candidate), self.code_hash):

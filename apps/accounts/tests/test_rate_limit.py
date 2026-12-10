@@ -57,7 +57,7 @@ class TestClientIp:
     def test_invalid_remote_addr_falls_back_to_a_constant(self, settings):
         settings.TRUSTED_PROXY_HOPS = 0
         request = make_request(remote_addr="garbage")
-        assert client_ip(request) == "0.0.0.0"
+        assert client_ip(request) == "unknown-remote"
 
     def test_ipv6_client_is_accepted(self, settings):
         settings.TRUSTED_PROXY_HOPS = 0
@@ -80,28 +80,38 @@ class TestNormalizeEmail:
 
 
 class TestCacheKeys:
-    def test_ip_is_hashed_in_the_key(self, settings, monkeypatch):
-        settings.TRUSTED_PROXY_HOPS = 0
-        keys = []
-        monkeypatch.setattr(rate_limit.cache, "incr", lambda key: keys.append(key) or 1)
-        code_request_limited("vecina@example.com", "203.0.113.9")
-        assert keys
-        assert all("203.0.113.9" not in key for key in keys)
+    """Spy on _spend to inspect the keys budgets are charged against."""
 
-    def test_gmail_variants_share_one_bucket(self, monkeypatch):
+    @pytest.fixture
+    def spent_keys(self, monkeypatch):
         keys = []
-        monkeypatch.setattr(rate_limit.cache, "incr", lambda key: keys.append(key) or 1)
+
+        def spy(key, limit, window):
+            keys.append(key)
+            return True
+
+        monkeypatch.setattr(rate_limit, "_spend", spy)
+        return keys
+
+    def test_ip_is_hashed_in_the_key(self, spent_keys):
+        code_request_limited("vecina@example.com", "203.0.113.9")
+        assert spent_keys
+        assert all("203.0.113.9" not in key for key in spent_keys)
+
+    def test_email_is_hashed_in_the_key(self, spent_keys):
+        code_request_limited("vecina@example.com", "203.0.113.9")
+        assert all("vecina@example.com" not in key for key in spent_keys)
+
+    def test_gmail_variants_share_one_bucket(self, spent_keys):
         code_request_limited("fo.o+promo@gmail.com", "203.0.113.9")
         code_request_limited("foo@gmail.com", "203.0.113.9")
-        email_keys = [k for k in keys if ":email:" in k]
+        email_keys = [k for k in spent_keys if ":email:" in k]
         assert len(set(email_keys)) == 1
 
-    def test_different_ips_get_different_keys(self, monkeypatch):
-        keys = []
-        monkeypatch.setattr(rate_limit.cache, "incr", lambda key: keys.append(key) or 1)
+    def test_different_ips_get_different_keys(self, spent_keys):
         code_request_limited("vecina@example.com", "203.0.113.9")
         code_request_limited("vecina@example.com", "198.51.100.4")
-        ip_keys = [k for k in keys if ":ip:" in k]
+        ip_keys = [k for k in spent_keys if ":ip:" in k]
         assert len(set(ip_keys)) == 2
 
 

@@ -51,7 +51,7 @@ def client_ip(request):
     try:
         return str(ipaddress.ip_address(remote))
     except ValueError:
-        return "0.0.0.0"
+        return "unknown-remote"
 
 
 def normalize_email(email):

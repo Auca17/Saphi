@@ -138,9 +138,7 @@ class TestConcurrentVerify:
     def test_attempts_never_exceed_the_max_under_contention(self):
         code, _ = issue()
         wrong = "000000" if code != "000000" else "111111"
-        EmailLoginCode.objects.filter(email=EMAIL).update(
-            attempts=EmailLoginCode.MAX_ATTEMPTS - 1
-        )
+        EmailLoginCode.objects.filter(email=EMAIL).update(attempts=EmailLoginCode.MAX_ATTEMPTS - 1)
         copies = [
             EmailLoginCode.objects.get(email=EMAIL),
             EmailLoginCode.objects.get(email=EMAIL),
