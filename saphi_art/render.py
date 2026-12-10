@@ -25,18 +25,21 @@ def _wind_style(key: str) -> tuple[int, str]:
     """(suffix, <style>) — deterministic per-species sway phase/duration."""
     h = _phase(key)
     k = h % 997
-    dur1 = 3.6 + (h % 15) / 10
-    dur2 = 2.4 + (h % 11) / 10
+    dur1 = 3.6 + (h % 15) / 10  # base sway
+    durg = 8.0 + ((h >> 6) % 61) / 10  # gust period, ~8-14 s
     d1 = -(h % 40) / 10
-    d2 = -((h >> 4) % 40) / 10
+    d2 = d1 - 0.5  # bloom head trails the stem
+    dg = -((h >> 12) % 100) / 10  # desync gusts across species
     css = (
-        f".w{k}{{transform-box:fill-box;transform-origin:50% 100%;"
-        f"animation:a{k} {dur1:.1f}s ease-in-out {d1:.1f}s infinite alternate}}"
-        f".v{k}{{transform-box:fill-box;transform-origin:50% 100%;"
-        f"animation:b{k} {dur2:.1f}s ease-in-out {d2:.1f}s infinite alternate}}"
+        f".w{k},.v{k},.g{k}{{transform-box:fill-box;transform-origin:50% 100%}}"
+        f".w{k}{{animation:a{k} {dur1:.1f}s ease-in-out {d1:.1f}s infinite alternate}}"
+        f".v{k}{{animation:b{k} {dur1:.1f}s ease-in-out {d2:.1f}s infinite alternate}}"
+        f".g{k}{{animation:g{k} {durg:.1f}s ease-in-out {dg:.1f}s infinite}}"
         f"@keyframes a{k}{{from{{transform:rotate(-1.4deg)}}to{{transform:rotate(1.6deg)}}}}"
         f"@keyframes b{k}{{from{{transform:rotate(-2.1deg)}}to{{transform:rotate(2.5deg)}}}}"
-        f"@media (prefers-reduced-motion:reduce){{.w{k},.v{k}{{animation:none}}}}"
+        f"@keyframes g{k}{{0%,72%{{transform:rotate(0)}}80%{{transform:rotate(3.2deg)}}"
+        f"88%{{transform:rotate(-1.7deg)}}96%{{transform:rotate(.8deg)}}100%{{transform:rotate(0)}}}}"
+        f"@media (prefers-reduced-motion:reduce){{.w{k},.v{k},.g{k}{{animation:none}}}}"
     )
     return k, f"<style>{css}</style>"
 
@@ -58,7 +61,7 @@ def _ground() -> str:
 
 
 def _plant_body(sp, stage: str, k: int) -> str:
-    return f'<g class="w{k}">{archetypes.draw(sp, stage, f"v{k}")}</g>'
+    return f'<g class="g{k}"><g class="w{k}">{archetypes.draw(sp, stage, f"v{k}")}</g></g>'
 
 
 @cache

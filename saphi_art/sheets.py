@@ -42,6 +42,7 @@ def growth_strip_svg(species_key: str, size: int = 520, current: str | None = No
     for i, stage in enumerate(STAGES):
         x = i * (cell + gap)
         on = stage == current
+        cells.append(f'<g class="strip-cell" style="animation-delay:{i * 90}ms">')
         if on:
             cells.append(
                 f'<rect class="strip-on" x="{x - 4}" y="-4" width="{cell + 8}" '
@@ -54,14 +55,23 @@ def growth_strip_svg(species_key: str, size: int = 520, current: str | None = No
             f'<text x="{x + cell // 2}" y="{H + 14}" text-anchor="middle" '
             f'style="font:{"600 " if on else ""}12px var(--f-body)" '
             f'fill="var(--{"leaf" if on else "ink-2"})">'
-            f"{_stage_label(sp, stage)}</text>"
+            f"{_stage_label(sp, stage)}</text></g>"
         )
     h = round(size * th / tw)
     label = f"{sp.name} — etapas de crecimiento"
+    strip_css = (
+        ".strip-cell{animation:cellIn .4s ease-out backwards}"
+        ".strip-on{transform-box:fill-box;transform-origin:center;"
+        "animation:stripOn .5s ease-out .3s backwards}"
+        "@keyframes cellIn{from{opacity:0;transform:translateY(8px)}}"
+        "@keyframes stripOn{from{opacity:0;transform:scale(.6)}}"
+        "@media (prefers-reduced-motion:reduce){.strip-cell,.strip-on{animation:none}}"
+    )
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {tw} {th}" '
         f'width="{size}" height="{h}" role="img" aria-label="{label}">'
-        f"<title>{label}</title>{style}{''.join(cells)}</svg>"
+        f"<title>{label}</title>{style}<style>{strip_css}</style>"
+        f"{''.join(cells)}</svg>"
     )
 
 

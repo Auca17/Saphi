@@ -1,0 +1,55 @@
+# Motion inventory
+
+Every animation ships as CSS (keyframes or a play-state gate); there are
+no JS animation loops. Everything below animates only `transform`,
+`opacity`, or `stroke-dashoffset` — compositor/paint properties, no
+layout — which `tests/test_motion_css.py` enforces. All motion stops
+under `prefers-reduced-motion: reduce` (global rule in `app.css`, plus a
+per-SVG guard inside the generated `<style>` blocks).
+
+Target device: a mid-range Android at 375 px — durations stay short,
+loops are few, and offscreen work is paused.
+
+## Plant SVGs (all species, everywhere art is inlined)
+
+Generated inline by `saphi_art/render.py::_wind_style`; periods/phases
+derive deterministically from `crc32(species_key)` so neighbouring plants
+never move in sync.
+
+| Name | Where | Duration / easing | Why |
+| --- | --- | --- | --- |
+| Sway `a{k}` | `.w{k}` group: the whole drawing | 3.6–5.1 s, `ease-in-out`, `alternate`, ±1.4–1.6° | Ambient life; reads as a gentle breeze |
+| Head lag `b{k}` | `.v{k}` groups: flower/umbel/fruit clusters and tree canopies | same period as `a{k}`, `ease-in-out`, `alternate`, ±2.1–2.5°, delay = sway −0.5 s | Secondary motion: heads trail the stem like real wind |
+| Gust `g{k}` | `.g{k}` group wrapping the drawing | 8–14 s per species, `ease-in-out`, brief +3.2° push then settle | An occasional gust so it feels like weather, not a metronome |
+
+## Growth strip (`growth_strip_svg`, plant sheet)
+
+| Name | Where | Duration / easing | Why |
+| --- | --- | --- | --- |
+| `cellIn` | `.strip-cell` (each stage) | .4 s `ease-out`, fade + 8 px rise, staggered `90 ms` per stage | Left-to-right reveal when the sheet opens; reads as growth over time |
+| `stripOn` | `.strip-on` (current-stage pill) | .5 s `ease-out`, 0.3 s delay, scale .6→1 + fade | Draws the eye to "where the plant is now" after the reveal |
+
+## Sandbox (`static/css/sandbox.css` + `static/js/sandbox.js`)
+
+| Name | Where | Duration / easing | Why |
+| --- | --- | --- | --- |
+| `settle` | `.pl.settle .pl-b` | .12 s `ease-out`, squash 1.06/.94→1 | Weight: the plant lands instead of teleporting (existing) |
+| `puffDot` | `.pl.settle .puff .pd` — 4 dust dots at the base | .55 s `ease-out` `forwards`, 0/.05/.1/.14 s delays, fade + 8 px drift up | A small soil puff sells the drop; emitted once per drop (`settleUid` clears after the redraw) |
+| `badgePop` | `.pl .flag-badge.pop` | .3 s `var(--ease)`, scale .3→1.18→1 + fade, `backwards` | "This plant needs attention" — pops once per new flag (JS keeps a `uid:severity` seen-set so redraws don't replay it) |
+| `follow`, `soildrop`, `rootgrow` | sheet / roots view | transform/opacity | Pre-existing sheet and roots-view entrances |
+
+## Catalog list (`app.css` + `static/js/catalog.js`)
+
+Not a keyframe — a **gate**. Row art carries the normal wind CSS but is
+paused by default (`animation-play-state: paused` on `.cat-art`). The
+sway runs only while the row is `:hover`, `:focus-within`, or in view:
+`static/js/catalog.js` toggles `.live` via IntersectionObserver
+(threshold 0.15) and re-attaches after htmx swaps `#catalogo-lista` on
+search. Scrolling a 23-species list therefore animates a handful of
+thumbs, not all of them — battery-friendly.
+
+## Press feedback and chrome (pre-existing)
+
+`:active` scale .96 on tappables, `.pl.lift` raise on drag, popover and
+scrim fades — all transform/opacity transitions, all under the global
+reduced-motion rule.

@@ -123,15 +123,17 @@ species regresses to a sparse "dot".
 - Structure (stems, soil, ground) uses the app's CSS custom properties
   (`var(--forest)`, `var(--soil)`, `var(--bed-edge)`…) so day/night tokens
   apply automatically. Species colors are botanical hex on purpose.
-- Wind is CSS-only: a ±1.5° rotate around the stem base plus a subtler
-  flutter, with a deterministic per-species phase/duration derived from
-  `crc32(key)` so plants do not sway in sync. Disabled under
+- Wind is CSS-only: a ±1.5° rotate around the stem base, a phase-shifted
+  twin animation on the bloom/crown group so heads trail the stems
+  (secondary motion), and an occasional stronger gust on a ~8–14 s
+  per-species period. All phases/durations derive deterministically from
+  `crc32(key)` so plants never sway in sync. Disabled under
   `prefers-reduced-motion`.
 - Every SVG carries `role="img"` + `<title>` in Spanish.
 - Target payload: `< 4 KB` per plant (test-enforced), no external assets.
   Species whose signature detail needs more ink are allow-listed up to
-  `6 KB` in `test_small_payload` (currently: erythrina, gleditsia,
-  mentha, phaseolus, robinia, both salvias, solanum).
+  `6 KB` in `test_small_payload` (currently: erythrina, fragaria,
+  gleditsia, mentha, ocimum, phaseolus, robinia, both salvias, solanum).
 
 ## Gallery
 
