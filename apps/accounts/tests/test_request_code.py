@@ -1,5 +1,7 @@
 """Requesting a login code: /entrar/ form, rate limits, no user enumeration."""
 
+import re
+
 import pytest
 from django.core import mail
 from django.core.cache import cache
@@ -53,11 +55,14 @@ class TestRequestCode:
         assert len(mail.outbox) == 1
         message = mail.outbox[0]
         assert message.to == ["vecina@example.com"]
-        assert "Tu código de Saphi: " in message.subject
+        # the subject carries no code — it stays out of notifications,
+        # previews and subject-line logging
+        assert message.subject == "Tu código para entrar a Saphi"
         assert "10 minutos" in message.body
         assert "Si no lo pediste vos" in message.body
-        # the code in the email verifies against the stored hash
-        digits = message.subject.rsplit(" ", 1)[1]
+        # the code in the email body verifies against the stored hash
+        digits = re.search(r"\b(\d{6})\b", message.body).group(1)
+        assert digits not in message.subject
         row = EmailLoginCode.objects.get()
         assert row.verify(digits) == EmailLoginCode.Result.OK
 
@@ -92,6 +97,25 @@ class TestRequestCode:
     def test_pending_email_goes_to_the_session(self, client):
         post_email(client)
         assert client.session["accounts_pending_email"] == "vecina@example.com"
+
+
+class TestInactiveUsers:
+    """Inactive accounts get the same public response but no code."""
+
+    def test_inactive_user_gets_same_response_and_no_email(self, client, django_user_model):
+        django_user_model.objects.create_user("baja@example.com", is_active=False)
+        response = post_email(client, "baja@example.com")
+        assert response.status_code == 302
+        assert response["Location"] == CODE_URL
+        assert len(mail.outbox) == 0
+        assert not EmailLoginCode.objects.filter(email="baja@example.com").exists()
+
+    def test_inactive_user_cannot_verify_any_code(self, client, django_user_model):
+        django_user_model.objects.create_user("baja@example.com", is_active=False)
+        post_email(client, "baja@example.com")
+        response = client.post(CODE_URL, {"code": "123456"})
+        assert response.status_code == 200
+        assert not response.wsgi_request.user.is_authenticated
 
 
 class TestCodePage:

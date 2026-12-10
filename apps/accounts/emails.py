@@ -7,7 +7,9 @@ from django.utils.translation import gettext
 def send_login_code(email, code):
     """Send the 6-digit sign-in code. Plain text, Rioplatense, short."""
     send_mail(
-        subject=gettext("Tu código de Saphi: %(code)s") % {"code": code},
+        # the code stays out of the subject — notifications and lockscreen
+        # previews shouldn't leak it
+        subject=gettext("Tu código para entrar a Saphi"),
         message=(
             gettext("Usá este código para entrar a Saphi:")
             + f"\n\n{code}\n\n"

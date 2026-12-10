@@ -25,9 +25,9 @@ def _clear_rate_limit_cache():
 
 
 def request_code(client, email="vecina@example.com"):
-    """POST /entrar/ and return the 6-digit code sent in the email subject."""
+    """POST /entrar/ and return the 6-digit code sent in the email body."""
     client.post(EMAIL_URL, {"email": email})
-    return re.search(r"Tu código de Saphi: (\d{6})", mail.outbox[-1].subject).group(1)
+    return re.search(r"\b(\d{6})\b", mail.outbox[-1].body).group(1)
 
 
 def verify(client, code):
@@ -115,6 +115,15 @@ class TestVerify:
         code = request_code(client)
         verify(client, code)
         assert "accounts_pending_email" not in client.session
+
+    def test_user_deactivated_after_issuing_cannot_log_in(self, client, django_user_model):
+        user = django_user_model.objects.create_user("baja@example.com")
+        code = request_code(client, "baja@example.com")
+        user.is_active = False
+        user.save(update_fields=["is_active"])
+        response = verify(client, code)
+        assert response.status_code == 200
+        assert not response.wsgi_request.user.is_authenticated
 
 
 class TestVerifyBudgets:

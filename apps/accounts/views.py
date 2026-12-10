@@ -62,8 +62,11 @@ def entrar(request):
         if code_request_limited(email, client_ip(request)):
             error = TOO_MANY_REQUESTS
         else:
-            code = EmailLoginCode.issue(email)
-            send_login_code(email, code)
+            # Inactive users get the identical response — but no code is
+            # issued and nothing is emailed.
+            if not User.objects.filter(email=email, is_active=False).exists():
+                code = EmailLoginCode.issue(email)
+                send_login_code(email, code)
             request.session[PENDING_EMAIL_KEY] = email
             return _redirect(request, "/entrar/codigo/")
 
@@ -93,10 +96,13 @@ def codigo(request):
         if result == EmailLoginCode.Result.OK:
             # create_user, not get_or_create: it sets an unusable password.
             user = User.objects.filter(email=email).first() or User.objects.create_user(email)
-            login(request, user)
-            request.session.pop(PENDING_EMAIL_KEY, None)
-            next_url = request.session.pop(NEXT_KEY, "")
-            return _redirect(request, next_url or "/inicio/")
+            if user.is_active:
+                login(request, user)
+                request.session.pop(PENDING_EMAIL_KEY, None)
+                next_url = request.session.pop(NEXT_KEY, "")
+                return _redirect(request, next_url or "/inicio/")
+            # deactivated after the code was issued — never log in
+            result = EmailLoginCode.Result.INVALID
         error = TOO_MANY_REQUESTS if result == EmailLoginCode.Result.LOCKED else INVALID_CODE
 
     template = "accounts/_code_form.html" if _is_htmx(request) else "accounts/codigo.html"

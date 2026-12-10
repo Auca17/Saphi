@@ -113,6 +113,20 @@ SECURE_HSTS_SECONDS=31536000
 This tells browsers to only ever use HTTPS. Enable it *after* verification —
 if something is wrong, the lock-in lasts a year.
 
+## 8. Housekeeping — expired login codes
+
+`EmailLoginCode` rows delete themselves on use but linger when a code is
+requested and never tried. Clean them with:
+
+```bash
+uv run python manage.py purge_login_codes
+```
+
+Recommended: a Render **Cron Job** running it daily, e.g. schedule
+`0 6 * * *` with command `cd /opt/render/project/src && uv run python
+manage.py purge_login_codes` (same repository, same env vars). Cron jobs
+need a paid plan — optional; the rows are harmless, just untidy.
+
 ## Notes
 
 - **No real-time:** the free Render plan sleeps after inactivity; the first
