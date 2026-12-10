@@ -1,8 +1,10 @@
 """Profile views (M5): the Perfil tab and the trophy achievements page."""
 
+from django.contrib.auth import logout
 from django.contrib.auth.decorators import login_required
-from django.shortcuts import render
-from django.views.decorators.http import require_GET
+from django.http import JsonResponse
+from django.shortcuts import redirect, render
+from django.views.decorators.http import require_GET, require_http_methods
 
 from . import services
 
@@ -25,3 +27,36 @@ def logros(request):
             "total_tiers": len(chains) * 3,
         },
     )
+
+
+@login_required
+@require_GET
+def datos(request):
+    """'Descargar mis datos': a small honest JSON export of the account."""
+    response = JsonResponse(
+        services.export_data(request.user),
+        json_dumps_params={"ensure_ascii": False, "indent": 2},
+    )
+    response["Content-Disposition"] = 'attachment; filename="saphi-datos.json"'
+    return response
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def borrar(request):
+    """'Borrar mi cuenta': GET shows the confirm screen (type your email);
+    POST with the matching email erases everything and says goodbye."""
+    if request.method == "POST":
+        typed = request.POST.get("email", "").strip().lower()
+        if typed == request.user.email.lower():
+            services.delete_account(request.user)
+            logout(request)
+            return redirect("adios")
+        return render(request, "gamification/borrar.html", {"error": True})
+    return render(request, "gamification/borrar.html")
+
+
+@require_GET
+def adios(request):
+    """Post-deletion goodbye page; public so the redirect just works."""
+    return render(request, "gamification/adios.html")

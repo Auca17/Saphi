@@ -6,6 +6,7 @@ from django.contrib.auth.decorators import login_required
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from apps.waitlist.models import Zone
@@ -22,6 +23,10 @@ def set_zone(request):
     if zone in Zone.values:
         request.user.zone = zone
         request.user.save(update_fields=["zone"])
+    next_url = request.POST.get("next", "")
+    # Local paths only — the same zone form lives on Perfil too (M5).
+    if next_url.startswith("/") and url_has_allowed_host_and_scheme(next_url, {request.get_host()}):
+        return redirect(next_url)
     return redirect("inicio")
 
 

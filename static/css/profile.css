@@ -73,3 +73,6 @@
 .zone-form { display: flex; gap: 8px; }
 .zone-form select { flex: 1; min-width: 0; }
 .btn.danger { color: var(--crit); background: var(--crit-bg); }
+.danger-text { color: var(--crit); }
+.danger-list { margin: 0; padding-inline-start: 20px; }
+.form-error { color: var(--crit); font-size: 13px; }

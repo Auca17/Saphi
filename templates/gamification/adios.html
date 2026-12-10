@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "Hasta pronto" %} · Saphi{% endblock %}
+
+{% block content %}
+<header class="brand">
+  <span class="mark" aria-hidden="true"><svg class="ic"><use href="#i-leaf"/></svg></span>
+  <b>Saphi</b>
+</header>
+
+<section class="section">
+  <h1>{% translate "Chau, y gracias" %}</h1>
+  <p class="muted">{% translate "Tu cuenta se borró por completo: perfil, espacios, plantas y logros. Nada quedó de tu lado ni del nuestro." %}</p>
+  <p class="muted">{% translate "Si alguna vez querés volver a arrancar la huerta, acá vamos a estar." %}</p>
+  <a class="btn" href="{% url "inicio" %}">{% translate "Ir al inicio" %}</a>
+</section>
+{% endblock %}

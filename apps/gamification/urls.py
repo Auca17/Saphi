@@ -6,4 +6,7 @@ from . import views
 
 urlpatterns = [
     path("perfil/logros/", views.logros, name="perfil-logros"),
+    path("perfil/datos.json", views.datos, name="perfil-datos"),
+    path("perfil/borrar/", views.borrar, name="perfil-borrar"),
+    path("cuenta-borrada/", views.adios, name="adios"),
 ]

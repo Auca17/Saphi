@@ -19,9 +19,13 @@ from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date, timedelta
 
-from django.db.models import Min
+from django.contrib.sessions.models import Session
+from django.db import transaction
+from django.db.models import Min, Q
 from django.utils import timezone
 
+from apps.accounts.models import EmailLoginCode, RateLimitCounter
+from apps.accounts.rate_limit import _digest, normalize_email
 from apps.catalog.models import Plant
 from apps.spaces import engine
 from apps.spaces.models import Placement
@@ -307,3 +311,68 @@ def record_unlocks(user, chains=None) -> list[tuple[Chain, int]]:
                 AchievementUnlock.objects.create(user=user, chain=chain.key, tier=tier)
                 new.append((chain, tier))
     return new
+
+
+def export_data(user) -> dict:
+    """Small GDPR-style JSON export: profile, spaces and placements —
+    only the rows that belong to the user."""
+    spaces = []
+    for space in user.spaces.prefetch_related("placements__plant"):
+        spaces.append(
+            {
+                "name": space.name,
+                "kind": space.kind,
+                "width_cm": space.width_cm,
+                "length_cm": space.length_cm,
+                "depth_cm": space.depth_cm,
+                "irrigation": space.irrigation,
+                "created_at": space.created_at.isoformat(),
+                "placements": [
+                    {
+                        "plant": p.plant.name,
+                        "scientific_name": p.plant.scientific_name,
+                        "x_cm": p.x_cm,
+                        "y_cm": p.y_cm,
+                        "pot_diameter_cm": p.pot_diameter_cm,
+                        "count": p.count,
+                        "planted_at": p.planted_at.isoformat() if p.planted_at else None,
+                        "notes": p.notes,
+                    }
+                    for p in space.placements.all()
+                ],
+            }
+        )
+    level = level_info(user)
+    return {
+        "exported_at": timezone.now().isoformat(),
+        "profile": {
+            "email": user.email,
+            "zone": user.zone,
+            "joined": user.date_joined.isoformat(),
+            "level": {"name": level.name, "points": level.points},
+        },
+        "spaces": spaces,
+    }
+
+
+def delete_account(user) -> None:
+    """Erase the user and everything tied to them, as the privacy page
+    promises. user.delete() cascades spaces → placements, precaution
+    dones and unlocks; codes and email rate-limit counters are keyed by
+    the email (digest) and every session is killed so no device stays
+    signed in."""
+    digest = _digest(normalize_email(user.email))
+    with transaction.atomic():
+        EmailLoginCode.objects.filter(email=user.email).delete()
+        RateLimitCounter.objects.filter(
+            Q(key__startswith=f"accounts:code:email:{digest}:")
+            | Q(key__startswith=f"accounts:verify:email:{digest}:")
+        ).delete()
+        for session in Session.objects.all():
+            try:
+                owner = session.get_decoded().get("_auth_user_id")
+            except Exception:  # noqa: S112 — skip corrupt or other-backend session data
+                continue
+            if str(owner) == str(user.pk):
+                session.delete()
+        user.delete()
