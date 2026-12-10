@@ -110,6 +110,26 @@ class TestTheming:
         assert "var(--" in plant_svg(key, "flor")
 
 
+class TestReviewFixes:
+    def test_rosemary_flowers_visible_at_64px(self):
+        """Review: romero's small pale-blue flowers were unreadable at 64 px —
+        they must be drawn big enough and often enough along the stems."""
+        sp = get_species("salvia-rosmarinus")
+        svg = plant_svg("salvia-rosmarinus", "flor", size=64)
+        flower_groups = re.findall(
+            r'<g fill="' + sp.flower_color
+            + r'" transform="translate\([^)]*\)scale\(([\d.]+)\)"',
+            svg,
+        )
+        assert len(flower_groups) >= 8, (
+            f"romero/flor: {len(flower_groups)} flowers, too sparse to read"
+        )
+        smallest = min(float(s) for s in flower_groups)
+        assert smallest >= 0.7, (
+            f"romero/flor: flower scale {smallest}, too small for 64 px"
+        )
+
+
 class TestPairwiseRenderedDifference:
     @pytest.mark.parametrize(("a", "b"), list(itertools.combinations(ALL, 2)), ids=lambda k: k)
     def test_species_render_differently(self, a, b):

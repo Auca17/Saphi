@@ -51,3 +51,40 @@ def test_adult_drawing_fills_frame(key, stage):
     ink = ink_count(mask)
     assert height >= MIN_HEIGHT_CELLS, f"{key}/{stage}: only {height} cells tall"
     assert ink >= MIN_INK_CELLS, f"{key}/{stage}: only {ink} cells inked"
+
+
+# --- Review-pin assertions -----------------------------------------------------
+#
+# Art-review feedback: lavender drew noticeably smaller than its neighbours,
+# fennel's cosecha hid the bulb it is harvested for, and rosemary's flowers
+# were invisible at 64 px. These raster checks pin the fixes.
+
+
+@pytest.mark.parametrize("stage", ["flor", "fruto"])
+def test_lavender_fills_frame_like_peers(stage):
+    """Lavanda read small next to the other adult ornamentals (h 36-56
+    cells); its mature stages must reach into the same band."""
+    mask = rasterize(plant_svg("lavandula-angustifolia", stage))
+    _, y0, _, y1 = bbox(mask)
+    height = y1 - y0
+    assert height >= 40, f"lavanda/{stage}: {height} cells tall, reads small"
+
+
+def test_fennel_harvest_shows_bulb():
+    """Cosecha is the swollen white bulb at the soil line, not just a tall
+    stalk: the base band above the ground ellipse must carry real bulb ink,
+    clearly more than the bare stems draw at flor."""
+    def base_ink(stage):
+        mask = rasterize(plant_svg("foeniculum-vulgare", stage))
+        return sum(
+            mask[y][x]
+            for y in range(48, 54)      # ~SY-15 .. just above the ground
+            for x in range(14, 35)      # ~CX-16 .. CX+16
+            if mask[y][x]
+        )
+
+    flor, fruto = base_ink("flor"), base_ink("fruto")
+    assert fruto >= 35, f"hinojo/fruto: {fruto} base cells inked — no bulb"
+    assert fruto >= flor + 10, (
+        f"hinojo/fruto adds only {fruto - flor} base cells over flor — no bulb"
+    )

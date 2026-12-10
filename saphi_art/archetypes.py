@@ -357,12 +357,16 @@ def shrub(sp, stage, sc, cls):
         pts = [
             (CX - 12, top + h * 0.34),
             (CX - 14, top + h * 0.18),
+            (CX - 15, top + h * 0.06),
+            (CX - 11, top + h * 0.5),
             (CX, top + h * 0.22),
             (CX - 1, top + h * 0.08),
+            (CX + 1, top + h * 0.44),
             (CX + 13, top + h * 0.36),
             (CX + 14, top + h * 0.2),
+            (CX + 15, top + h * 0.08),
         ]
-        out.append(_blooms(sp, stage, pts, s=0.5))
+        out.append(_blooms(sp, stage, pts, s=0.75))
     else:
         anchors = [
             (CX - blob_w * 0.7, top + blob_h * 0.35),
@@ -618,19 +622,19 @@ def aromatic(sp, stage, sc, cls):
                 CX,
                 SY,
                 -90 + (i - 6) * 14 + rng(-4, 4),
-                1.5,
+                1.7,
             )
             for i in range(13)
         ]
         tops = []
-        for dx, h in ((-18, 52), (-9, 62), (0, 70), (9, 62), (18, 52)):
-            tip_y = SY - h * sc
+        for dx, h in ((-22, 80), (-11, 92), (0, 104), (11, 92), (22, 80)):
+            tip_y = SY - h * sc * sp.height_ratio
             out.append(_stem(CX, SY - 8, CX + dx, tip_y + 8, 1.4))
             tops.append((CX + dx, tip_y + 8))
         if stage == "flor":
-            out.append("".join(flower("spike", sp.flower_color, x, y, 0.95) for x, y in tops))
+            out.append("".join(flower("spike", sp.flower_color, x, y, 1.1) for x, y in tops))
         elif stage == "fruto":
-            out.append("".join(fruit("dry-spike", sp.fruit_color, x, y, 0.9) for x, y in tops))
+            out.append("".join(fruit("dry-spike", sp.fruit_color, x, y, 1.0) for x, y in tops))
         return "".join(out)
     if sp.habit == "creeping":  # mint: runners along the soil, lilac tips
         h = 62 * sp.height_ratio * sc + 16
@@ -679,8 +683,16 @@ def aromatic(sp, stage, sc, cls):
                     )
                 )
         out.append(_blooms(sp, stage, tops, s=1.15))
-        if stage == "fruto":  # harvest: the swollen pale bulb base
-            out.append(fruit("bulb-shoulder", sp.root_color, CX, SY, 1.3))
+        if stage == "fruto":  # harvest: the swollen pale bulb at the soil line
+            out.append(fruit("bulb-shoulder", sp.root_color, CX, SY, 2.4))
+            out.append(
+                f'<path d="M{N(CX - 11)} {SY - 2}q-1 -7 2 -11M{CX} {SY - 2}v-12'
+                f'M{N(CX + 11)} {SY - 2}q1 -7 -2 -11" stroke="#B3A985" fill="none"'
+                f' stroke-width="1.1"/>'
+                + f'<path d="M{N(CX - 6)} {SY - 13}v-7M{CX} {SY - 14}v-8'
+                f'M{N(CX + 6)} {SY - 13}v-7" stroke="{STEM}" fill="none"'
+                f' stroke-width="1.8"/>'
+            )
         return "".join(out)
     # basil: upright bushy stems with big glossy opposite leaves
     h = 88 * sp.height_ratio * sc + 16
