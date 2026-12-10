@@ -39,7 +39,7 @@
           <h3>{{ chain.name }}{% if chain.tier %} · {{ chain.tier_name }}{% endif %}</h3>
           <span class="mono faint num">{% if chain.next %}{{ chain.value }}/{{ chain.next }}{% else %}{% translate "Listo" %}{% endif %}</span>
         </div>
-        <p>{% if chain.next %}{% blocktranslate with n=chain.remaining u=chain.unit %}Faltan {{ n }} {{ u }}{% endblocktranslate %}{% else %}{% blocktranslate with v=chain.value u=chain.unit %}Completo · {{ v }} {{ u }}{% endblocktranslate %}{% endif %}</p>
+        <p>{% if chain.next %}{% blocktranslate with u=chain.unit_one p=chain.unit_many count n=chain.remaining %}Falta {{ n }} {{ u }}{% plural %}Faltan {{ n }} {{ p }}{% endblocktranslate %}{% else %}{% blocktranslate with u=chain.unit_one p=chain.unit_many count n=chain.value %}Completo · {{ n }} {{ u }}{% plural %}Completo · {{ n }} {{ p }}{% endblocktranslate %}{% endif %}</p>
         <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"
              aria-valuenow="{% widthratio chain.pct 1 100 %}"
              aria-label="{% blocktranslate with n=chain.name %}Progreso de {{ n }}{% endblocktranslate %}">

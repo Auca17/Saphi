@@ -38,7 +38,8 @@ class TestLevel:
         mk_plant(space, "romero", x=200)
         html = logged_client.get("/perfil/").content.decode()
         # 1 space (10) + 2 placements (4) + 2 species (30) + 1 day (1) = 45
-        assert ">45</b> puntos" in html
+        assert ">45</b>" in html
+        assert "<span>puntos</span>" in html
 
 
 class TestCollection:

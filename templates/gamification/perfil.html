@@ -11,9 +11,9 @@
   <div class="grow">
     <h1>{{ level.name }}</h1>
     <p class="stats-line">
-      <b>{{ placed_count }}</b> {% translate "especies" %}
-      · <b>{{ level.points }}</b> {% translate "puntos" %}
-      · <b>{{ streak }}</b> {% translate "semanas" %}
+      <b>{{ placed_count }}</b> <span>{% blocktranslate count n=placed_count %}especie{% plural %}especies{% endblocktranslate %}</span>
+      · <b>{{ level.points }}</b> <span>{% blocktranslate count n=level.points %}punto{% plural %}puntos{% endblocktranslate %}</span>
+      · <b>{{ streak }}</b> <span>{% blocktranslate count n=streak %}semana{% plural %}semanas{% endblocktranslate %}</span>
     </p>
   </div>
   <a class="icon-btn glass" href="{% url "perfil-logros" %}" aria-label="{% translate "Logros" %}"><svg class="ic" aria-hidden="true"><use href="#i-trophy"/></svg></a>
@@ -23,7 +23,7 @@
 <div class="level">
   <p class="muted">
     {% blocktranslate with n=level.index|add:1 %}Nivel {{ n }}{% endblocktranslate %}{% if level.next_name %}
-    · {% blocktranslate with p=level.points_to_next name=level.next_name %}faltan {{ p }} puntos para {{ name }}{% endblocktranslate %}{% endif %}
+    · {% blocktranslate with name=level.next_name count p=level.points_to_next %}falta {{ p }} punto para {{ name }}{% plural %}faltan {{ p }} puntos para {{ name }}{% endblocktranslate %}{% endif %}
   </p>
   <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"
        aria-valuenow="{% widthratio level.pct 1 100 %}"

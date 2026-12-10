@@ -23,6 +23,7 @@ from django.contrib.sessions.models import Session
 from django.db import transaction
 from django.db.models import Min, Q
 from django.utils import timezone
+from django.utils.translation import gettext_lazy as _
 
 from apps.accounts.models import EmailLoginCode, RateLimitCounter
 from apps.accounts.rate_limit import _digest, normalize_email
@@ -185,7 +186,8 @@ class Chain:
     key: str
     name: str
     icon: str
-    unit: str  # the thing being counted, e.g. "especies plantadas"
+    unit_one: str  # thing being counted, singular: "especie plantada"
+    unit_many: str  # plural: "especies plantadas"
     tiers: tuple[int, int, int]
     value: int
     tier: int  # 0..3 tiers already reached
@@ -205,7 +207,9 @@ class Chain:
         return self.next - self.value if self.next else 0
 
 
-def _chain(key: str, name: str, icon: str, unit: str, tiers: tuple, value: int) -> Chain:
+def _chain(
+    key: str, name: str, icon: str, unit_one: str, unit_many: str, tiers: tuple, value: int
+) -> Chain:
     tier = sum(1 for t in tiers if value >= t)
     nxt = tiers[tier] if tier < len(tiers) else None
     prev = tiers[tier - 1] if tier else 0
@@ -214,7 +218,8 @@ def _chain(key: str, name: str, icon: str, unit: str, tiers: tuple, value: int) 
         key=key,
         name=name,
         icon=icon,
-        unit=unit,
+        unit_one=unit_one,
+        unit_many=unit_many,
         tiers=tiers,
         value=value,
         tier=tier,
@@ -254,7 +259,8 @@ def achievement_chains(user, *, today=None) -> list[Chain]:
             "coleccionista",
             "Coleccionista",
             "leaf",
-            "especies plantadas",
+            _("especie plantada"),
+            _("especies plantadas"),
             (5, 15, 30),
             Placement.objects.filter(space__user=user).values("plant").distinct().count(),
         ),
@@ -262,7 +268,8 @@ def achievement_chains(user, *, today=None) -> list[Chain]:
             "constancia",
             "Constancia",
             "flame",
-            "semanas seguidas",
+            _("semana seguida"),
+            _("semanas seguidas"),
             (4, 12, 26),
             activity_streak_weeks(user, today=today),
         ),
@@ -270,7 +277,8 @@ def achievement_chains(user, *, today=None) -> list[Chain]:
             "buenos-vecinos",
             "Buenos vecinos",
             "shield",
-            "espacios sin problemas",
+            _("espacio sin problemas"),
+            _("espacios sin problemas"),
             (1, 3, 5),
             _clean_spaces(user),
         ),
@@ -278,7 +286,8 @@ def achievement_chains(user, *, today=None) -> list[Chain]:
             "polinizadores",
             "Amigo de los polinizadores",
             "flower",
-            "especies polinizadoras en un espacio",
+            _("especie polinizadora en un espacio"),
+            _("especies polinizadoras en un espacio"),
             (3, 5, 8),
             _pollinator_max(user),
         ),
@@ -286,7 +295,8 @@ def achievement_chains(user, *, today=None) -> list[Chain]:
             "lector-sol",
             "Lector de sol",
             "sun",
-            "fotos del estudio de sol",
+            _("foto del estudio de sol"),
+            _("fotos del estudio de sol"),
             (1, 3, 9),
             0,  # the sun-study feature does not exist yet
         ),
@@ -294,7 +304,8 @@ def achievement_chains(user, *, today=None) -> list[Chain]:
             "previsor-clima",
             "Previsor del clima",
             "cloud",
-            "precauciones de clima tomadas",
+            _("precaución de clima tomada"),
+            _("precauciones de clima tomadas"),
             (1, 10, 25),
             PrecautionDone.objects.filter(user=user).count(),
         ),
@@ -302,7 +313,8 @@ def achievement_chains(user, *, today=None) -> list[Chain]:
             "cosechador",
             "Cosechador",
             "basket",
-            "cosechas registradas",
+            _("cosecha registrada"),
+            _("cosechas registradas"),
             (1, 10, 50),
             0,  # harvest logging does not exist yet
         ),
