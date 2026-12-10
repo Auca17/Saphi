@@ -13,6 +13,7 @@ from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, Permis
 from django.db import models
 from django.db.models import F
 from django.utils import timezone
+from django.utils.translation import gettext_lazy as _
 
 from apps.waitlist.models import Zone
 
@@ -59,6 +60,15 @@ class User(AbstractBaseUser, PermissionsMixin):
     # M4: the user's zone drives the forecast shown on Inicio. Nullable —
     # Inicio shows a "Tu zona" picker while it is unset.
     zone = models.CharField(max_length=32, choices=Zone.choices, null=True, blank=True)
+    # Guided first-run onboarding: pending until the user finishes or
+    # skips it; replaying from Perfil -> Ajustes sets it back to pending.
+    onboarding = models.CharField(
+        max_length=8,
+        choices=[("pending", _("Pendiente")), ("done", _("Hecha")), ("skipped", _("Salteada"))],
+        default="pending",
+    )
+    # One-time coach mark shown on the first sandbox after onboarding.
+    coach_mark = models.BooleanField(default=False)
 
     objects = UserManager()
 

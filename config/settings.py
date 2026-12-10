@@ -41,6 +41,7 @@ INSTALLED_APPS = [
     "apps.weather",
     "apps.spaces",
     "apps.gamification",
+    "apps.onboarding",
 ]
 
 MIDDLEWARE = [
