@@ -7,6 +7,7 @@ Public API:
     plant_svg(species_key, stage, size=96)
     growth_strip_svg(species_key)
     root_svg(species_key, stage)
+    patio_scene_svg(), scale_grid_svg(), sow_strip_svg()  (landing art)
     get_species(species_key) -> Species
     species_keys() -> tuple[str, ...]
 """
@@ -21,6 +22,7 @@ from saphi_art.descriptors import (
     stage_label,
 )
 from saphi_art.render import plant_inner_svg, plant_svg
+from saphi_art.scene import patio_scene_svg, scale_grid_svg, sow_strip_svg
 from saphi_art.sheets import growth_strip_svg, root_frag, root_svg
 
 __all__ = [
@@ -30,10 +32,13 @@ __all__ = [
     "Species",
     "get_species",
     "growth_strip_svg",
+    "patio_scene_svg",
     "plant_inner_svg",
     "plant_svg",
     "root_frag",
     "root_svg",
+    "scale_grid_svg",
+    "sow_strip_svg",
     "species_keys",
     "stage_label",
 ]

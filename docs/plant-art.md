@@ -13,6 +13,7 @@ so identity is driven by data, and a test enforces it.
 | Skeletons | `saphi_art/archetypes.py` | Body layout per archetype and growth stage |
 | SVG API | `saphi_art/render.py` | `plant_svg(key, stage, size=96)` |
 | Sheets | `saphi_art/sheets.py` | `growth_strip_svg(key)`, `root_svg(key, stage)` |
+| Scenes | `saphi_art/scene.py` | `patio_scene_svg()`, `scale_grid_svg()`, `sow_strip_svg()` (landing art) |
 | Django | `apps/art/` | Template tags + the staff gallery `/arte/` |
 
 `saphi_art/` is pure Python: it never imports Django, so it stays testable
@@ -27,6 +28,9 @@ plant_svg("lavandula-angustifolia", "flor")  # 96 px wide SVG string
 plant_svg("zea-mays", "brote", size=48)
 growth_strip_svg("solanum-lycopersicum")  # 4 stages + ES labels
 root_svg("daucus-carota", "fruto")  # root under the soil line
+patio_scene_svg()  # landing hero: 5 species, wind, roots below the soil
+scale_grid_svg()  # benefit figure: to-scale grid + plant footprints
+sow_strip_svg()  # benefit figure: brote -> cosecha in 3 cells
 ```
 
 In templates:
