@@ -28,8 +28,8 @@ def plant_art(species_key: str, stage: str, size: int = 96) -> str:
 
 
 @register.simple_tag
-def growth_strip(species_key: str, size: int = 520) -> str:
-    return _safe(growth_strip_svg(species_key, size=size))
+def growth_strip(species_key: str, size: int = 520, current: str | None = None) -> str:
+    return _safe(growth_strip_svg(species_key, size=size, current=current))
 
 
 @register.simple_tag

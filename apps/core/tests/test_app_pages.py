@@ -44,18 +44,21 @@ class TestInicio:
 
 
 class TestPlaceholders:
+    def test_muy_pronto_placeholder(self, logged_client):
+        html = logged_client.get("/perfil/").content.decode()
+        assert "<h1>Perfil</h1>" in html
+        assert "Muy pronto" in html
+        assert 'href="/perfil/" aria-current="page"' in html
+
     @pytest.mark.parametrize(
-        ("path", "title", "tab"),
-        [
-            ("/jardin/", "Jardín", "jardin"),
-            ("/cosecha/", "Cosecha", "cosecha"),
-            ("/perfil/", "Perfil", "perfil"),
-        ],
+        ("path", "title"),
+        [("/jardin/", "Jardín"), ("/cosecha/", "Cosecha")],
     )
-    def test_muy_pronto_placeholder(self, logged_client, path, title, tab):
+    def test_space_tabs_render_the_space_list(self, logged_client, path, title):
+        """M3 part C replaced the placeholders with the spaces list."""
         html = logged_client.get(path).content.decode()
         assert f"<h1>{title}</h1>" in html
-        assert "Muy pronto" in html
+        assert "Nuevo espacio" in html
         assert f'href="{path}" aria-current="page"' in html
 
 

@@ -1,0 +1,99 @@
+"""Bridge between the ORM and the pure rule engine.
+
+`apps.spaces` owns the persistence; `saphi_rules` owns the checks. This
+module converts Space/Placement rows into the engine's frozen dataclasses
+and back into JSON-ready dicts (`a`/`b`/`sev`/`type`/`conf`/`text`/`fix`
+are named exactly like the prototype's issue objects so `sandbox.js` can
+reuse its rendering).
+"""
+
+import math
+
+from django.utils import timezone
+
+import saphi_rules as rules
+from apps.catalog.rules_adapter import all_pair_specs, plant_spec
+
+from .models import Placement, Space
+
+# Likely soil pH in Mendoza (see models.MENDOZA_SOIL_PH) — duplicated here so
+# issue parity with the prototype is explicit in one place.
+
+
+def to_rules_placement(pl: Placement) -> rules.Placement:
+    return rules.Placement(
+        id=str(pl.pk),
+        plant=plant_spec(pl.plant),
+        x_cm=pl.x_cm,
+        y_cm=pl.y_cm,
+        spread_x_cm=pl.spread_x_cm,
+        spread_y_cm=pl.spread_y_cm,
+        height_cm=pl.height_cm,
+        pot_diameter_cm=pl.pot_diameter_cm,
+        count=pl.count,
+        planted_at=pl.planted_at,
+    )
+
+
+def to_rules_space(space: Space) -> rules.Space:
+    return rules.Space(
+        width_cm=space.width_cm,
+        length_cm=space.length_cm,
+        placements=tuple(to_rules_placement(p) for p in space.placements.all()),
+        cell_size_cm=space.cell_size_cm,
+        depth_cm=space.depth_cm,
+        orientation_deg=space.orientation_deg,
+        season=space.season,
+        soil_ph=float(space.soil_ph) if space.soil_ph is not None else None,
+        name=space.name,
+        kind=space.kind,
+        today=timezone.localdate(),
+    )
+
+
+def issue_dict(it: rules.Issue) -> dict:
+    """Prototype field names, so the JS renderer matches `computeIssues`."""
+    return {
+        "a": int(it.placement_ids[0]),
+        "b": int(it.placement_ids[1]),
+        "sev": it.severity,
+        "type": it.type_label,
+        "conf": it.confidence,
+        "text": it.message,
+        "fix": int(it.fix) if it.fix is not None else None,
+        "kind": it.kind,
+    }
+
+
+def compute_issues(space: Space) -> list[dict]:
+    return [issue_dict(i) for i in rules.compute_issues(to_rules_space(space), all_pair_specs())]
+
+
+def stats_dict(space: Space, issues: list[dict] | None = None) -> dict:
+    issues = issues if issues is not None else compute_issues(space)
+    fs = rules.free_soil(to_rules_space(space))
+    water = [p.plant.water for p in space.placements.all()]
+    return {
+        "free_soil_pct": fs.pct,
+        "free_soil_m2": fs.area_m2,
+        "problem_count": sum(1 for i in issues if i["sev"] != "good"),
+        "water_avg": round(sum(water) / len(water), 1) if water else None,
+    }
+
+
+def find_free_spot(space: Space, spread_x_cm: float, spread_y_cm: float) -> rules.FreeSpot:
+    return rules.find_free_spot(to_rules_space(space), spread_x_cm, spread_y_cm)
+
+
+def sun_dict(space: Space) -> dict:
+    """Sun inputs for the shadow layer (client computes shadow lengths)."""
+    rs = to_rules_space(space)
+    elev = rules.noon_elevation(rs)
+    return {
+        "noon_elevation_deg": elev,
+        "tan_elevation": math.tan(math.radians(elev)),
+        "hemisphere": rules.hemisphere(rs),
+        "season": space.season,
+        "season_label": rules.season_label(rs),
+        "orientation_deg": space.orientation_deg,
+    }

@@ -27,8 +27,12 @@ ROOT_W, ROOT_H, ROOT_SOIL_Y = 120, 96, 16
 
 
 @cache
-def growth_strip_svg(species_key: str, size: int = 520) -> str:
-    """All four stages in a row with Spanish labels, for the plant sheet."""
+def growth_strip_svg(species_key: str, size: int = 520, current: str | None = None) -> str:
+    """All four stages in a row with Spanish labels, for the plant sheet.
+
+    ``current`` marks the stage the plant is in now (a rounded highlight plus
+    a bolder label), e.g. from the planted_at growth heuristic.
+    """
     sp = get_species(species_key)
     k, style = _wind_style(species_key)
     cell, gap = W, 10
@@ -37,11 +41,19 @@ def growth_strip_svg(species_key: str, size: int = 520) -> str:
     cells = []
     for i, stage in enumerate(STAGES):
         x = i * (cell + gap)
+        on = stage == current
+        if on:
+            cells.append(
+                f'<rect class="strip-on" x="{x - 4}" y="-4" width="{cell + 8}" '
+                f'height="{th - 4}" rx="14" fill="var(--good-bg)" '
+                f'stroke="var(--leaf)" stroke-width="1.5"/>'
+            )
         cells.append(
             f'<svg x="{x}" y="0" width="{cell}" height="{H}" viewBox="0 0 {W} {H}">'
             f"{_ground()}{_plant_body(sp, stage, k)}</svg>"
             f'<text x="{x + cell // 2}" y="{H + 14}" text-anchor="middle" '
-            f'style="font:12px var(--f-body)" fill="var(--ink-2)">'
+            f'style="font:{"600 " if on else ""}12px var(--f-body)" '
+            f'fill="var(--{"leaf" if on else "ink-2"})">'
             f"{_stage_label(sp, stage)}</text>"
         )
     h = round(size * th / tw)
@@ -136,8 +148,20 @@ _ROOT_DRAW = {
 
 
 @cache
-def root_svg(species_key: str, stage: str, size: int = 96) -> str:
-    """Side view of the root system under a soil line (for the soil sheet)."""
+def root_frag(species_key: str, stage: str, color: str | None = None) -> dict:
+    """Root drawing fragment for the soil cross-section ("Ver raíces").
+
+    Returns the inner <g> markup drawn around (cx, soil_y) plus the drawn
+    metrics so a host SVG can rescale it to the catalog's centimeters::
+
+        translate(x_cm soil_y_cm) scale(spread_cm/(2*spread_px) depth_cm/depth_px)
+        translate(-cx -soil_y)  →  frag["svg"]
+
+    ``spread_px``/``depth_px`` are the drawing's natural half-width and depth
+    in px; ``cx``/``soil_y`` locate the stem base inside the fragment.
+    ``color`` overrides the species' natural root color (the cross-section
+    tints each root with the plant's marker color so they can be told apart).
+    """
     sp = get_species(species_key)
     _check_stage(stage)
     cx = ROOT_W // 2
@@ -145,10 +169,24 @@ def root_svg(species_key: str, stage: str, size: int = 96) -> str:
     depth = 8 + 60 * min(sp.root_depth, 160) / 160
     spread = 8 + 34 * min(sp.root_spread, 260) / 260
     strokes, fills = _ROOT_DRAW[sp.root_type](sp, cx, y0, depth, spread)
-    root_d = _root_frag(strokes, sp.root_color)
     scale = {"brote": 0.3, "crecimiento": 0.65}.get(stage, 1.0)
+    if color:
+        fills = [f.replace(sp.root_color, color) for f in fills]
+    svg = (
+        f'<g transform="translate({cx} {y0})scale({scale})translate({-cx} {-y0})">'
+        f"{''.join(fills)}{_root_frag(strokes, color or sp.root_color)}</g>"
+    )
+    return {"svg": svg, "cx": cx, "soil_y": y0, "depth_px": depth, "spread_px": spread}
+
+
+@cache
+def root_svg(species_key: str, stage: str, size: int = 96) -> str:
+    """Side view of the root system under a soil line (for the soil sheet)."""
+    sp = get_species(species_key)
+    frag = root_frag(species_key, stage)
     label = f"{sp.name} — raíces ({_stage_label(sp, stage)})"
     h = round(size * ROOT_H / ROOT_W)
+    y0, cx = ROOT_SOIL_Y, ROOT_W // 2
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {ROOT_W} {ROOT_H}" '
         f'width="{size}" height="{h}" role="img" aria-label="{label}">'
@@ -157,6 +195,5 @@ def root_svg(species_key: str, stage: str, size: int = 96) -> str:
         f'<path d="M{cx - 3} {y0}h6" stroke="var(--forest)" stroke-width="3"/>'
         f'<rect x="0" y="{y0 + 1}" width="{ROOT_W}" height="{ROOT_H - y0 - 1}" '
         f'fill="var(--pot-soil)"/>'
-        f'<g transform="translate({cx} {y0})scale({scale})translate({-cx} {-y0})">'
-        f"{''.join(fills)}{root_d}</g></svg>"
+        f"{frag['svg']}</svg>"
     )

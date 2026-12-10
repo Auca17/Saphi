@@ -133,24 +133,20 @@ def inicio(request):
 
 @login_required
 def jardin(request):
-    """Garden tab — the ornamental sandbox arrives in M3 part C."""
-    return _app_page(
-        request,
-        nav_active="jardin",
-        page_title=_("Jardín"),
-        message=_("Muy pronto: acá vas a dibujar tu jardín a escala."),
-    )
+    """Garden tab — the user's garden spaces + Nuevo espacio."""
+    from apps.spaces.models import Space
+    from apps.spaces.views import space_list
+
+    return space_list(request, Space.Kind.GARDEN)
 
 
 @login_required
 def cosecha(request):
-    """Harvest tab — the edible sandbox arrives in M3 part C."""
-    return _app_page(
-        request,
-        nav_active="cosecha",
-        page_title=_("Cosecha"),
-        message=_("Muy pronto: acá vas a planificar tu huerta."),
-    )
+    """Harvest tab — the user's harvest spaces + Nuevo espacio."""
+    from apps.spaces.models import Space
+    from apps.spaces.views import space_list
+
+    return space_list(request, Space.Kind.HARVEST)
 
 
 @login_required

@@ -1,0 +1,288 @@
+"""JSON endpoints consumed by static/js/sandbox.js.
+
+Every view is login-required, scoped to request.user (other users' objects
+404), and re-runs saphi_rules so the response always carries fresh issues +
+stats. JSON bodies only; CSRF enforced by Django's middleware.
+"""
+
+import json
+
+from django.contrib.auth.decorators import login_required
+from django.db import transaction
+from django.http import JsonResponse
+from django.shortcuts import get_object_or_404
+from django.utils.translation import gettext as _
+from django.views.decorators.http import require_GET, require_http_methods, require_POST
+
+from apps.catalog.models import Plant
+
+from .engine import compute_issues, find_free_spot, stats_dict
+from .models import Placement, Space
+from .serializers import (
+    placement_dict,
+    roots_payload,
+    sheet_payload,
+    space_dict,
+    space_state,
+)
+
+
+def _json(request):
+    if not request.body:
+        return {}
+    try:
+        data = json.loads(request.body)
+    except json.JSONDecodeError:
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _bad(msg, status=400):
+    return JsonResponse({"error": msg}, status=status)
+
+
+def _space(request, pk):
+    return get_object_or_404(Space, pk=pk, user=request.user)
+
+
+def _num(data, key, lo, hi, required=False):
+    """Validate data[key] as a number in [lo, hi]; return (value, error)."""
+    raw = data.get(key)
+    if raw is None:
+        return None, _("%(k)s es obligatorio.") % {"k": key} if required else None
+    if isinstance(raw, bool) or not isinstance(raw, int | float):
+        return None, _("%(k)s debe ser un número.") % {"k": key}
+    if not lo <= raw <= hi:
+        return None, _("%(k)s debe estar entre %(lo)s y %(hi)s.") % {"k": key, "lo": lo, "hi": hi}
+    return raw, None
+
+
+def _refresh(space, extra=None):
+    issues = compute_issues(space)
+    out = {"ok": True, "issues": issues, "stats": stats_dict(space, issues)}
+    if extra:
+        out.update(extra)
+    return out
+
+
+@login_required
+@require_GET
+def space_state_view(request, pk):
+    return JsonResponse(space_state(_space(request, pk)))
+
+
+@login_required
+@require_http_methods(["PATCH", "DELETE"])
+def space_view(request, pk):
+    space = _space(request, pk)
+    if request.method == "DELETE":
+        space.delete()
+        return JsonResponse({"ok": True})
+
+    data = _json(request)
+    if data is None:
+        return _bad(_("JSON inválido."))
+    errors = {}
+
+    if "name" in data:
+        name = str(data["name"]).strip()
+        if not 1 <= len(name) <= 60:
+            errors["name"] = _("Entre 1 y 60 caracteres.")
+        else:
+            space.name = name
+    for key, field in (("w", "width_cm"), ("l", "length_cm")):
+        if key in data:
+            v, err = _num(data, key, 30, 10000, required=True)
+            if err:
+                errors[key] = err
+            else:
+                setattr(space, field, int(v))
+    if "depth" in data:
+        if data["depth"] is None:
+            space.depth_cm = None
+        else:
+            v, err = _num(data, "depth", 1, 300)
+            if err:
+                errors["depth"] = err
+            else:
+                space.depth_cm = int(v)
+    if "cell" in data:
+        v, err = _num(data, "cell", 5, 50, required=True)
+        if err:
+            errors["cell"] = err
+        else:
+            space.cell_size_cm = int(v)
+    if "orientation" in data:
+        if data["orientation"] is None:
+            space.orientation_deg = None
+        else:
+            v, err = _num(data, "orientation", 0, 359)
+            if err:
+                errors["orientation"] = err
+            else:
+                space.orientation_deg = int(v)
+    if "irrigation" in data:
+        if data["irrigation"] not in dict(Space.Irrigation.choices):
+            errors["irrigation"] = _("Opción inválida.")
+        else:
+            space.irrigation = data["irrigation"]
+    if "season" in data:
+        if data["season"] not in dict(Space.Season.choices):
+            errors["season"] = _("Opción inválida.")
+        else:
+            space.season = data["season"]
+    if "soil_ph" in data:
+        if data["soil_ph"] is None:
+            space.soil_ph = None
+        else:
+            v, err = _num(data, "soil_ph", 3.5, 10)
+            if err:
+                errors["soil_ph"] = err
+            else:
+                space.soil_ph = v
+
+    if errors:
+        return JsonResponse({"error": _("Revisá los campos."), "fields": errors}, status=400)
+    space.save()
+    return JsonResponse(_refresh(space, {"space": space_dict(space)}))
+
+
+# --- placements --------------------------------------------------------
+
+
+def _bounds_error(space, x, y, sx, sy):
+    """x/y must keep the (possibly asymmetric) footprint inside the space."""
+    if not (sx / 2 <= x <= space.width_cm - sx / 2):
+        return _("La posición X debe estar entre %(a)s y %(b)s cm.") % {
+            "a": round(sx / 2),
+            "b": round(space.width_cm - sx / 2),
+        }
+    if not (sy / 2 <= y <= space.length_cm - sy / 2):
+        return _("La posición Y debe estar entre %(a)s y %(b)s cm.") % {
+            "a": round(sy / 2),
+            "b": round(space.length_cm - sy / 2),
+        }
+    return None
+
+
+def _placement_fields(space, data, plant=None, pl=None):
+    """Shared create/patch validation. Returns (values dict, errors dict)."""
+    vals, errors = {}, {}
+    for key, lo, hi in (
+        ("x", 0, space.width_cm),
+        ("y", 0, space.length_cm),
+        ("sx", 5, space.width_cm),
+        ("sy", 5, space.length_cm),
+        ("h", 5, 1500),
+        ("pot", 8, 200),
+        ("count", 1, 99),
+    ):
+        if key not in data:
+            continue
+        if key == "pot" and data[key] is None:
+            vals["pot_diameter_cm"] = None
+            continue
+        v, err = _num(data, key, lo, hi)
+        if err:
+            errors[key] = err
+        else:
+            vals[
+                {
+                    "x": "x_cm",
+                    "y": "y_cm",
+                    "sx": "spread_x_cm",
+                    "sy": "spread_y_cm",
+                    "h": "height_cm",
+                    "pot": "pot_diameter_cm",
+                    "count": "count",
+                }[key]
+            ] = int(v) if key in ("pot", "count") else v
+    if "planted_at" in data:
+        from django.utils.dateparse import parse_date
+
+        d = parse_date(str(data["planted_at"]))
+        if d is None and data["planted_at"] is not None:
+            errors["planted_at"] = _("Fecha inválida (usá AAAA-MM-DD).")
+        else:
+            vals["planted_at"] = d
+    if "notes" in data:
+        vals["notes"] = str(data["notes"])[:500]
+
+    if errors:
+        return vals, errors
+    # Bounds check against the post-update footprint. Create without a
+    # position skips it: find_free_spot places the plant inside the space.
+    base = plant if plant is not None else pl.plant
+    sx = vals.get("spread_x_cm", pl.sx if pl else base.spread_x_cm_max)
+    sy = vals.get("spread_y_cm", pl.sy if pl else base.spread_y_cm_max)
+    if any(k in vals for k in ("x_cm", "y_cm", "spread_x_cm", "spread_y_cm")):
+        x = vals.get("x_cm", pl.x_cm if pl else None)
+        y = vals.get("y_cm", pl.y_cm if pl else None)
+        if x is not None and y is not None:
+            err = _bounds_error(space, x, y, sx, sy)
+            if err:
+                errors["x"] = err
+    return vals, errors
+
+
+@login_required
+@require_POST
+def placement_create_view(request, pk):
+    space = _space(request, pk)
+    data = _json(request)
+    if data is None:
+        return _bad(_("JSON inválido."))
+
+    plant = Plant.objects.filter(slug=data.get("pid"), kind=space.kind).first()
+    if plant is None:
+        return _bad(_("Especie desconocida o de otra categoría."))
+
+    vals, errors = _placement_fields(space, data, plant=plant)
+    if errors:
+        return JsonResponse({"error": _("Revisá los campos."), "fields": errors}, status=400)
+
+    if "x_cm" not in vals or "y_cm" not in vals:
+        sx = vals.get("spread_x_cm", plant.spread_x_cm_max)
+        sy = vals.get("spread_y_cm", plant.spread_y_cm_max)
+        spot = find_free_spot(space, sx, sy)
+        vals["x_cm"] = spot.x_cm
+        vals["y_cm"] = spot.y_cm
+
+    pl = Placement.objects.create(space=space, plant=plant, **vals)
+    return JsonResponse(_refresh(space, {"placement": placement_dict(pl)}), status=201)
+
+
+@login_required
+@require_http_methods(["PATCH", "DELETE"])
+def placement_view(request, pk, pid):
+    space = _space(request, pk)
+    pl = get_object_or_404(space.placements.select_related("plant"), pk=pid)
+    if request.method == "DELETE":
+        pl.delete()
+        return JsonResponse(_refresh(space))
+
+    data = _json(request)
+    if data is None:
+        return _bad(_("JSON inválido."))
+    vals, errors = _placement_fields(space, data, pl=pl)
+    if errors:
+        return JsonResponse({"error": _("Revisá los campos."), "fields": errors}, status=400)
+    for k, v in vals.items():
+        setattr(pl, k, v)
+    with transaction.atomic():
+        pl.save()
+    return JsonResponse(_refresh(space, {"placement": placement_dict(pl)}))
+
+
+@login_required
+@require_GET
+def placement_sheet_view(request, pk, pid):
+    space = _space(request, pk)
+    pl = get_object_or_404(space.placements.select_related("plant"), pk=pid)
+    return JsonResponse(sheet_payload(pl))
+
+
+@login_required
+@require_GET
+def roots_view(request, pk):
+    return JsonResponse(roots_payload(_space(request, pk)))

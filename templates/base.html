@@ -29,6 +29,7 @@
 })();
 </script>
 <script src="{% static 'vendor/htmx.min.js' %}" defer></script>
+{% block extra_head %}{% endblock %}
 </head>
 <body>
 {% include "icons.html" %}
@@ -45,5 +46,6 @@ if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("/sw.js");
 }
 </script>
+{% block scripts %}{% endblock %}
 </body>
 </html>

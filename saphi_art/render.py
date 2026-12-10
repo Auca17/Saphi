@@ -62,6 +62,17 @@ def _plant_body(sp, stage: str, k: int) -> str:
 
 
 @cache
+def plant_inner_svg(species_key: str, stage: str) -> str:
+    """Style + ground + body, without the <svg> wrapper — for embedding in a
+    nested ``<svg viewBox="0 0 W H">`` inside a larger drawing (the sandbox's
+    top-view markers)."""
+    sp = get_species(species_key)
+    _check_stage(stage)
+    k, style = _wind_style(species_key)
+    return f"{style}{_ground()}{_plant_body(sp, stage, k)}"
+
+
+@cache
 def plant_svg(species_key: str, stage: str, size: int = 96) -> str:
     """One species at one growth stage. ``size`` is the width in px."""
     sp = get_species(species_key)
