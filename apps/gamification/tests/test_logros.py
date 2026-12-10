@@ -32,11 +32,16 @@ class TestLogrosPage:
             "Constancia",
             "Buenos vecinos",
             "Amigo de los polinizadores",
-            "Lector de sol",
             "Previsor del clima",
-            "Cosechador",
         ):
             assert name in html
+
+    def test_unearnable_chains_do_not_render(self, logged_client):
+        """'Lector de sol' and 'Cosechador' have no data source yet and
+        must not be listed (founder review, R2)."""
+        html = logged_client.get("/perfil/logros/").content.decode()
+        assert "Lector de sol" not in html
+        assert "Cosechador" not in html
 
     def test_shows_real_progress(self, logged_client, user):
         space = mk_space(user)

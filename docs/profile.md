@@ -37,10 +37,13 @@ a placement render as soft silhouettes ("Sin descubrir", family shown,
 
 ## Achievement chains
 
-Seven chains ported from the prototype; tiers always recompute live.
-`AchievementUnlock` rows are only a "was already celebrated" ledger so the
-one-time `¡Nuevo logro!` banner + medal pop never repeats (CSS-only,
-covered by the global `prefers-reduced-motion` rule).
+Five earnable chains ported from the prototype; tiers always recompute
+live. `AchievementUnlock` rows are only a "was already celebrated" ledger
+so the one-time `¡Nuevo logro!` banner + medal pop never repeats
+(CSS-only, covered by the global `prefers-reduced-motion` rule).
+
+Only chains whose counter has a real code path are listed — no
+impossible achievements (founder review, R2).
 
 | chain | key | measure | tiers |
 |---|---|---|---|
@@ -48,9 +51,19 @@ covered by the global `prefers-reduced-motion` rule).
 | Constancia | `constancia` | consecutive Mon–Sun weeks with a space/placement created or a precaution done | 4 / 12 / 26 |
 | Buenos vecinos | `buenos-vecinos` | spaces with 3+ placements and zero issues (`engine.compute_issues`) | 1 / 3 / 5 |
 | Amigo de los polinizadores | `polinizadores` | max distinct pollinator species inside one space | 3 / 5 / 8 |
-| Lector de sol | `lector-sol` | sun-study runs — **no data source yet, honestly 0** | 1 / 3 / 9 |
 | Previsor del clima | `previsor-clima` | precautions done | 1 / 10 / 25 |
-| Cosechador | `cosechador` | harvest logs — **no data source yet, honestly 0** | 1 / 10 / 50 |
+
+### Future chains (parked, not rendered)
+
+| chain | key | measure | tiers | needs |
+|---|---|---|---|---|
+| Lector de sol | `lector-sol` | sun-study photo analyses | 1 / 3 / 9 | sun-study photo analysis (PRD SU-5, P2; out of scope per BUILD.md §9) |
+| Cosechador | `cosechador` | harvest logs | 1 / 10 / 50 | a harvest logging feature (PRD CR-11 tracks a timeline but nothing is logged today) |
+
+Decision (revision 1): both were removed rather than redefined, because
+any honest replacement (e.g. "plants past their expected harvest date")
+would celebrate elapsed time the user never confirmed — fake progress.
+They return when their data source ships.
 
 Streak note: the current week only counts retroactively — if nothing
 happened yet this week, the streak may still end at last week.

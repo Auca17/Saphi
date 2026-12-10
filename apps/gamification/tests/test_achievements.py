@@ -1,8 +1,9 @@
 """Achievement chain tests (M5): every rule at its tier boundaries.
 
 Tiers are Bronce / Plata / Oro at the prototype's thresholds. Progress is
-always real server-side data — chains without a data source yet (sun-study
-photos, harvest events) sit at zero rather than faking progress.
+always real server-side data. Chains whose counter has no code path yet
+(sun-study photos, harvest logs) are not listed at all — see
+TestEveryListedChainIsEarnable.
 """
 
 import pytest
@@ -210,28 +211,41 @@ class TestPrevisorClima:
         assert c.tier == tier
 
 
-class TestChainsWithoutData:
-    """Sun study and harvest tracking do not exist yet: honest zeros."""
+class TestEveryListedChainIsEarnable:
+    """No impossible achievements: every listed chain must have at least
+    one real code path that can increase its counter. 'Lector de sol'
+    (sun-study photos) and 'Cosechador' (harvest logging) have none yet,
+    so they are not listed — see docs/profile.md 'Future chains'."""
 
-    def test_lector_sol_and_cosechador_start_at_zero(self, user):
+    def test_rich_activity_raises_every_chain(self, user):
         space = mk_space(user)
-        mk_plant(space, "tomate")
-        assert chains(user)["lector-sol"].value == 0
-        assert chains(user)["cosechador"].value == 0
+        # 5 species in one clean space, 3 of them pollinators
+        for slug, (x, y) in zip(
+            ("lavanda", "romero", "flechilla", "agapanto", "salvia-mexicana"),
+            ((100, 100), (300, 100), (200, 400), (60, 300), (340, 480)),
+            strict=True,
+        ):
+            mk_plant(space, slug, x=x, y=y)
+        PrecautionDone.objects.create(user=user, key="granizo-2026-12-10")
+        for chain in services.achievement_chains(user):
+            assert chain.value >= 1, f"{chain.key} has no way to earn progress"
 
 
 class TestChainShape:
-    def test_all_seven_prototype_chains_exist(self, user):
+    def test_only_earnable_chains_exist(self, user):
         keys = {c.key for c in services.achievement_chains(user)}
         assert keys == {
             "coleccionista",
             "constancia",
             "buenos-vecinos",
             "polinizadores",
-            "lector-sol",
             "previsor-clima",
-            "cosechador",
         }
+
+    def test_unearnable_chains_are_not_listed(self, user):
+        keys = {c.key for c in services.achievement_chains(user)}
+        assert "lector-sol" not in keys
+        assert "cosechador" not in keys
 
     def test_sorted_closest_to_next_tier_first(self, user):
         plant_n_species(user, 4)  # 4/5 collector is the closest to a tier

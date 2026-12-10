@@ -249,10 +249,12 @@ def _pollinator_max(user) -> int:
 
 
 def achievement_chains(user, *, today=None) -> list[Chain]:
-    """The prototype's seven chains, ordered closest-to-next-tier first.
+    """The earnable prototype chains, ordered closest-to-next-tier first.
 
-    'Lector de sol' and 'Cosechador' have no data source yet, so they
-    honestly sit at zero instead of pretending progress.
+    Only chains whose counter has a real code path are listed:
+    'Lector de sol' (sun-study photo analysis, out of scope per
+    docs/BUILD.md §9) and 'Cosechador' (no harvest logging feature)
+    are parked — see docs/profile.md 'Future chains'.
     """
     chains = [
         _chain(
@@ -292,15 +294,6 @@ def achievement_chains(user, *, today=None) -> list[Chain]:
             _pollinator_max(user),
         ),
         _chain(
-            "lector-sol",
-            "Lector de sol",
-            "sun",
-            _("foto del estudio de sol"),
-            _("fotos del estudio de sol"),
-            (1, 3, 9),
-            0,  # the sun-study feature does not exist yet
-        ),
-        _chain(
             "previsor-clima",
             "Previsor del clima",
             "cloud",
@@ -308,15 +301,6 @@ def achievement_chains(user, *, today=None) -> list[Chain]:
             _("precauciones de clima tomadas"),
             (1, 10, 25),
             PrecautionDone.objects.filter(user=user).count(),
-        ),
-        _chain(
-            "cosechador",
-            "Cosechador",
-            "basket",
-            _("cosecha registrada"),
-            _("cosechas registradas"),
-            (1, 10, 50),
-            0,  # harvest logging does not exist yet
         ),
     ]
     # Prototype order: unfinished chains first, closest to the next tier.
