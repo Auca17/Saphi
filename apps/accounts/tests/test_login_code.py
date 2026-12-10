@@ -23,7 +23,9 @@ class TestIssue:
         code, _ = issue()
         assert re.fullmatch(r"\d{6}", code)
 
-    def test_code_is_stored_hashed_never_in_plaintext(self):
+    def test_code_is_stored_hashed_never_in_plaintext(self, settings):
+        # conftest swaps in a fast hasher; assert the production default here.
+        settings.PASSWORD_HASHERS = ["django.contrib.auth.hashers.PBKDF2PasswordHasher"]
         code, row = issue()
         assert row.code_hash != code
         assert code not in row.code_hash
