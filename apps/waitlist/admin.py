@@ -146,14 +146,16 @@ class SignupAdmin(admin.ModelAdmin):
     list_display = (
         "name",
         "whatsapp",
+        "country",
+        "email",
         "zone",
         "space_type",
         "nursery",
         "source",
         "created_at",
     )
-    list_filter = ("zone", "nursery", "source", InterestFilter, "created_at")
-    search_fields = ("name", "whatsapp")
+    list_filter = ("country", "zone", "nursery", "source", InterestFilter, "created_at")
+    search_fields = ("name", "whatsapp", "email")
     readonly_fields = ("consent_at", "created_at")
     date_hierarchy = "created_at"
     actions = ["export_csv"]
@@ -167,6 +169,8 @@ class SignupAdmin(admin.ModelAdmin):
             [
                 "name",
                 "whatsapp",
+                "country",
+                "email",
                 "zone",
                 "space_type",
                 "irrigation",
@@ -181,7 +185,9 @@ class SignupAdmin(admin.ModelAdmin):
             writer.writerow(
                 [
                     s.name,
-                    s.whatsapp,
+                    s.whatsapp or "",
+                    s.country,
+                    s.email or "",
                     s.zone,
                     s.space_type,
                     s.irrigation,

@@ -90,9 +90,39 @@ class TestSignupAdmin:
         )
         assert response["Content-Type"] == "text/csv"
         rows = list(csv.reader(io.StringIO(response.content.decode())))
-        assert rows[0][:3] == ["name", "whatsapp", "zone"]
+        assert rows[0][:5] == ["name", "whatsapp", "country", "email", "zone"]
         assert "+5492615551234" in rows[1]
-        assert rows[1][5] == "weather sow"
+        assert rows[1][7] == "weather sow"
+
+    def test_csv_export_includes_email_and_country(self, admin_client):
+        make_signup(whatsapp=None, email="maria@example.com", country="CL")
+        response = admin_client.post(
+            "/admin/waitlist/signup/",
+            {"action": "export_csv", "_selected_action": [Signup.objects.get().pk]},
+        )
+        rows = list(csv.reader(io.StringIO(response.content.decode())))
+        header, row = rows[0], rows[1]
+        assert row[header.index("country")] == "CL"
+        assert row[header.index("email")] == "maria@example.com"
+
+    def test_signup_list_shows_email_and_country_and_filters(self, admin_client):
+        make_signup(email="maria@example.com")
+        make_signup(whatsapp="+56961234567", country="CL")
+        response = admin_client.get("/admin/waitlist/signup/")
+        html = response.content.decode()
+        assert "maria@example.com" in html
+        assert "+56961234567" in html
+
+        filtered = admin_client.get("/admin/waitlist/signup/?country=CL").content.decode()
+        assert "+56961234567" in filtered
+        assert "+5492615551234" not in filtered
+
+    def test_signup_search_matches_email(self, admin_client):
+        make_signup(email="maria@example.com")
+        make_signup(whatsapp="+56961234567")
+        html = admin_client.get("/admin/waitlist/signup/?q=maria%40example.com").content.decode()
+        assert "maria@example.com" in html
+        assert "+56961234567" not in html
 
     def test_signup_list_filters_by_interest(self, admin_client, nursery):
         make_signup(interests=["weather"])
