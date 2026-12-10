@@ -1,0 +1,16 @@
+{% load i18n %}
+<form method="post" action="{% url "login" %}" id="email-form" class="form"
+      hx-post="{% url "login" %}" hx-target="#login-box" hx-swap="innerHTML">
+  {% csrf_token %}
+  <div class="field full">
+    <label for="id_email">{% translate "Tu email" %}</label>
+    <input type="email" name="email" id="id_email" required
+           autocomplete="email" inputmode="email" placeholder="nombre@correo.com"
+           value="{{ form.email.value|default:"" }}">
+    {% for err in form.email.errors %}<p class="err" role="alert">{{ err }}</p>{% endfor %}
+    {% if error %}<p class="err" role="alert">{{ error }}</p>{% endif %}
+  </div>
+  <div class="field full actions">
+    <button type="submit" class="btn primary">{% translate "Mandame el código" %}</button>
+  </div>
+</form>

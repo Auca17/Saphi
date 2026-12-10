@@ -12,6 +12,7 @@ services:
       && uv sync --frozen --no-dev
       && uv run python manage.py collectstatic --noinput
       && uv run python manage.py migrate
+      && uv run python manage.py createcachetable
     startCommand: uv run gunicorn config.wsgi
     healthCheckPath: /healthz
     envVars:
@@ -21,6 +22,10 @@ services:
         generateValue: true
       - key: DEBUG
         value: "false"
+      # Render's proxy appends the client IP as the last X-Forwarded-For
+      # entry, so one hop is trusted for the login rate limits.
+      - key: TRUSTED_PROXY_HOPS
+        value: "1"
       # The values below depend on your Render URL and Supabase database; the
       # dashboard asks for them when you apply this blueprint.
       - key: ALLOWED_HOSTS
@@ -28,6 +33,12 @@ services:
       - key: CSRF_TRUSTED_ORIGINS
         sync: false
       - key: DATABASE_URL
+        sync: false
+      # Required to boot with DEBUG=false — the app fails closed without a
+      # real email backend. See docs/DEPLOY.md §6.
+      - key: EMAIL_URL
+        sync: false
+      - key: DEFAULT_FROM_EMAIL
         sync: false
       - key: FOUNDER_CONTACT_EMAIL
         sync: false

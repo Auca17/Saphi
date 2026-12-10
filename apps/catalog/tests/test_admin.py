@@ -11,9 +11,7 @@ pytestmark = pytest.mark.django_db
 
 @pytest.fixture
 def staff_client(client):
-    user = get_user_model().objects.create_superuser(
-        username="founder", password="x", email="f@example.com"
-    )
+    user = get_user_model().objects.create_superuser("f@example.com", password="x")
     client.force_login(user)
     return client
 

@@ -8,12 +8,8 @@ Mobile-first web app to plan and care for gardens and home harvests, starting in
 - **Decisions:** [`docs/adr/`](docs/adr/README.md)
 - **Validation guide:** [`docs/validation/interview-guide.md`](docs/validation/interview-guide.md)
 - **Product context:** [`PRODUCT.md`](PRODUCT.md)
-<<<<<<< HEAD
-- **Deploy:** [`docs/DEPLOY.md`](docs/DEPLOY.md)
-- **Procedural plant art:** [`docs/plant-art.md`](docs/plant-art.md) · staff gallery at `/arte/`
-=======
 - **Deploy:** [`docs/DEPLOY.md`](docs/DEPLOY.md) (Render + Supabase Postgres)
->>>>>>> origin/main
+- **Procedural plant art:** [`docs/plant-art.md`](docs/plant-art.md) · staff gallery at `/arte/`
 
 ## Development
 
@@ -28,6 +24,7 @@ uv run python manage.py runserver 0.0.0.0:8000
 ```
 
 - Open `http://localhost:8000` — the waitlist landing. The admin is at `/admin/`.
+- Sign-in at `/entrar/` is passwordless: in dev the 6-digit code prints to the runserver console (console email backend).
 - Phone on the same Wi-Fi: add your LAN IP to `ALLOWED_HOSTS` in `.env` and open `http://<lan-ip>:8000`. The service worker and "install app" need HTTPS (see `docs/DEPLOY.md`).
 
 ## Checks

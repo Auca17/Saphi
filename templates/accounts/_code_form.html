@@ -1,0 +1,17 @@
+{% load i18n %}
+<form method="post" action="{% url "login-code" %}" id="code-form" class="form"
+      hx-post="{% url "login-code" %}" hx-target="#code-box" hx-swap="innerHTML">
+  {% csrf_token %}
+  <div class="field full">
+    <label for="id_code">{% translate "El código" %}</label>
+    <input type="text" name="code" id="id_code" class="code-input" required
+           autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}"
+           maxlength="6" minlength="6" placeholder="123456"
+           value="{{ form.code.value|default:"" }}">
+    {% for err in form.code.errors %}<p class="err" role="alert">{{ err }}</p>{% endfor %}
+    {% if error %}<p class="err" role="alert">{{ error }}</p>{% endif %}
+  </div>
+  <div class="field full actions">
+    <button type="submit" class="btn primary">{% translate "Entrar" %}</button>
+  </div>
+</form>

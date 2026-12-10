@@ -37,10 +37,15 @@ every push to `main`.
    | `FOUNDER_CONTACT_EMAIL` | the email shown on `/privacidad/` for data requests |
 
    `DJANGO_SECRET_KEY` is generated for you. `DEBUG=false` is already set —
-   leave it.
+   leave it. `TRUSTED_PROXY_HOPS=1` is also already set: Render's proxy
+   appends the client IP as the last `X-Forwarded-For` entry, so one hop is
+   trusted when resolving client IPs for the login rate limits (any other
+   entry in the header is client-controlled and ignored).
 4. **Deploy**. The build installs dependencies with `uv`, collects static
-   files and runs migrations. Watch the logs until you see
-   `Listening at: http://0.0.0.0:...`.
+   files, runs migrations and `createcachetable`. Login rate limits are
+   database rows (`accounts.RateLimitCounter`), shared across workers and
+   restarts; the daily `purge_login_codes` cron also deletes expired ones. Watch the logs
+   until you see `Listening at: http://0.0.0.0:...`.
 
 ## 3. Create your admin user
 
@@ -72,7 +77,32 @@ uv run python manage.py createsuperuser
 - On Android Chrome, the browser offers **"Install app"** (PWA needs HTTPS,
   which Render provides).
 
-## 6. Optional hardening
+## 6. Email for login codes
+
+Saphi has no passwords: people sign in with a 6-digit code emailed to them,
+so the site needs a real email backend before accounts can be used.
+
+- **Email config is required in production.** With `DEBUG=false` and no
+  email settings the app refuses to boot (`ImproperlyConfigured` at
+  startup) — fail-closed, so login codes are never silently dropped. The
+  console backend is only used when `DEBUG=true`.
+- Set these in Render → Environment:
+
+  | Variable | Value |
+  |---|---|
+  | `EMAIL_URL` | your provider's SMTP URL, e.g. `smtp+tls://user:password@smtp.provider.com:587` |
+  | `DEFAULT_FROM_EMAIL` | `Saphi <hola@yourdomain>` — match your provider's verified sender |
+
+  (`EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` and
+  `EMAIL_USE_TLS` also work if the provider gives you fields instead of a
+  URL; `EMAIL_URL` wins when both are set.)
+
+**Open question — provider not chosen yet.** Any SMTP service with a free
+tier works (e.g. Brevo, Resend via SMTP, Amazon SES). Needs a verified
+sender address, which usually means a domain. Pick one when the domain is
+decided; deliverability for 6-digit codes is the only requirement.
+
+## 7. Optional hardening
 
 Once the site is confirmed working over HTTPS, set in the dashboard:
 
@@ -82,6 +112,20 @@ SECURE_HSTS_SECONDS=31536000
 
 This tells browsers to only ever use HTTPS. Enable it *after* verification —
 if something is wrong, the lock-in lasts a year.
+
+## 8. Housekeeping — expired login codes
+
+`EmailLoginCode` rows delete themselves on use but linger when a code is
+requested and never tried. Clean them with:
+
+```bash
+uv run python manage.py purge_login_codes
+```
+
+Recommended: a Render **Cron Job** running it daily, e.g. schedule
+`0 6 * * *` with command `cd /opt/render/project/src && uv run python
+manage.py purge_login_codes` (same repository, same env vars). Cron jobs
+need a paid plan — optional; the rows are harmless, just untidy.
 
 ## Notes
 

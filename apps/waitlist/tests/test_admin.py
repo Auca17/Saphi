@@ -4,6 +4,7 @@ import csv
 import io
 
 import pytest
+from django.contrib.auth import get_user_model
 from django.utils import timezone
 
 from apps.waitlist.models import Nursery, Signup, Visit
@@ -19,9 +20,9 @@ def nursery(db):
 
 @pytest.fixture
 def admin_client(client):
-    from django.contrib.auth.models import User
-
-    user = User.objects.create_superuser("founder", password="test-pass-123")
+    user = get_user_model().objects.create_superuser(
+        "founder@example.com", password="test-pass-123"
+    )
     client.force_login(user)
     return client
 

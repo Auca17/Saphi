@@ -35,6 +35,7 @@ PAGES = [
     ("plant-tomate", "/catalogo/tomate/", "plant-tomate-{theme}-375.png"),
     ("glossary", "/glosario/", "glossary-{theme}-375.png"),
     ("term-zonda", "/glosario/zonda/", "term-zonda-{theme}-375.png"),
+    ("m3-entrar", "/entrar/", "m3-entrar-{theme}-375.png"),
 ]
 
 MEASURE_JS = """(() => {

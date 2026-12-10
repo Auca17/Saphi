@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block app_class %}has-nav{% endblock %}
+{% block title %}{{ page_title }} · Saphi{% endblock %}
+
+{% block content %}
+<header class="brand">
+  <span class="mark" aria-hidden="true"><svg class="ic"><use href="#i-leaf"/></svg></span>
+  <b>Saphi</b>
+</header>
+
+<section class="section">
+  <h1>{{ page_title }}</h1>
+  <p class="muted">{{ message }}</p>
+</section>
+
+{% if show_logout %}
+<section class="panel glass">
+  <div class="sheet-panel">
+    <div class="kv"><span>{% translate "Email" %}</span><span>{{ request.user.email }}</span></div>
+    <form method="post" action="{% url "logout" %}">
+      {% csrf_token %}
+      <button type="submit" class="btn">{% translate "Cerrar sesión" %}</button>
+    </form>
+  </div>
+</section>
+{% endif %}
+{% endblock %}
+
+{# Sibling of .screens like the prototype: .view animates with transform, so the fixed nav must live outside it. #}
+{% block nav %}{% include "partials/nav.html" %}{% endblock %}
