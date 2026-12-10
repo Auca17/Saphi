@@ -38,6 +38,7 @@ ignore = [
 "**/tests/**" = ["S", "T20"]
 "**/migrations/**" = ["E501"]
 "scripts/**" = ["T20"]
+"apps/catalog/seed_glossary.py" = ["E501"] # prose definitions, not code
 
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "config.settings"

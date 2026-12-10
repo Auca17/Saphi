@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% load i18n catalog_extras %}
+
+{% block title %}{{ plant.name }} · Saphi{% endblock %}
+
+{% block content %}
+<header class="brand">
+  <a class="mark" href="{% url "catalog-index" %}" aria-label="{% translate "Volver al catálogo" %}"><svg class="ic"><use href="#i-leaf"/></svg></a>
+  <b>Saphi</b>
+</header>
+
+<section class="panel glass sheet-panel">
+  <div class="sh-head">
+    {% if plant.kind == "harvest" and plant.emoji %}<span class="pemo" style="--c:{{ plant.color }}" aria-hidden="true">{{ plant.emoji }}</span>{% else %}<span class="swatch" style="--c:{{ plant.color }}"></span>{% endif %}
+    <div class="grow">
+      <h1>{{ plant.name }}{% if plant.default_count %} <span class="faint mono">×{{ plant.default_count }}</span>{% endif %}</h1>
+      <p class="sci">{{ plant.scientific_name }} · {{ plant.family }}</p>
+    </div>
+    <a class="icon-btn" href="{% url "catalog-index" %}" aria-label="{% translate "Volver al catálogo" %}"><svg class="ic"><use href="#i-x"/></svg></a>
+  </div>
+
+  <div class="facts">
+    <span class="fact"><svg class="ic sm" aria-hidden="true"><use href="#i-sun"/></svg>{% gloss plant.get_sun_display %}</span>
+    <span class="fact"><svg class="ic sm" aria-hidden="true"><use href="#i-drop"/></svg>{% blocktranslate with w=plant.water %}Agua {{ w }}/10{% endblocktranslate %}</span>
+    <span class="fact mono">{% gloss ph_text %}</span>
+    <span class="fact">{% gloss plant.get_lifecycle_display %}</span>
+    {% if plant.native %}{% translate "Nativa" as t %}<span class="fact fact-good">{% gloss t %}</span>{% endif %}
+    {% if plant.invasive %}{% translate "Se expande" as t %}<span class="fact fact-crit">{% gloss t %}</span>{% endif %}
+    {% if plant.invasive_ar %}{% translate "Invasora en Argentina" as t %}<span class="fact fact-crit">{% gloss t %}</span>{% endif %}
+    {% if plant.allelopathic %}{% translate "Alelopática" as t %}<span class="fact fact-warn">{% gloss t %}</span>{% endif %}
+    {% if plant.pollinator %}{% translate "Atrae polinizadores" as t %}<span class="fact fact-good">{% gloss t %}</span>{% endif %}
+  </div>
+
+  <div class="panel">
+    <div class="kv"><span>{% translate "Tamaño adulto" %}</span><span class="mono">{{ plant.spread_x_cm_min|rng:plant.spread_x_cm_max }} × {{ plant.spread_y_cm_min|rng:plant.spread_y_cm_max }} cm · {{ plant.height_cm_min|rng:plant.height_cm_max }} cm de alto</span></div>
+    <div class="kv"><span>{% gloss "Marco de plantación" %}</span><span class="mono">{{ plant.spacing_cm }} cm</span></div>
+    <div class="kv"><span>{% translate "Suelo" %}</span><span class="mono">{% gloss ph_text %}</span></div>
+    {% if plant.root_type %}
+    <div class="kv"><span>{% translate "Raíces" %}</span><span>{% gloss plant.get_root_type_display %} · <span class="mono">{{ plant.root_depth_cm_min|rng:plant.root_depth_cm_max }} cm de profundidad · {{ plant.root_spread_cm_min|rng:plant.root_spread_cm_max }} cm de ancho</span></span></div>
+    {% endif %}
+    {% if sowing_labels %}<div class="kv"><span>{% translate "Sembrá en" %}</span><span>{{ sowing_labels|join:" " }}</span></div>{% endif %}
+    {% if plant.days_to_harvest_min %}<div class="kv"><span>{% translate "Cosechá a los" %}</span><span class="mono">{% blocktranslate with min=plant.days_to_harvest_min|rng:plant.days_to_harvest_max %}{{ min }} días{% endblocktranslate %}</span></div>{% endif %}
+  </div>
+
+  {% if relations %}
+  <div class="section">
+    <h3>{% gloss "Relación entre plantas" %}</h3>
+    <div class="issues">
+      {% for rel, other in relations %}
+      <div class="issue {% if rel.kind == "good" %}good{% else %}warn{% endif %}">
+        <svg class="ic" aria-hidden="true"><use href="{% if rel.kind == "good" %}#i-sprout{% else %}#i-alert{% endif %}"/></svg>
+        <div class="grow">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+            <b><a class="link" href="{% url "plant-detail" other.slug %}">{{ other.name }}</a></b>
+            <span class="pill plain">{{ rel.get_confidence_display }}</span>
+          </div>
+          <span>{{ rel.reason }}</span>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    <p class="faint" style="font-size:12px">{% translate "Documentado: respaldado por fuentes de horticultura. Tradicional: consejo común de jardinería, con menos evidencia." %}</p>
+  </div>
+  {% endif %}
+
+  {% if plant.sources %}
+  <p class="faint" style="font-size:12px">{% translate "Fuentes: guías de horticultura generales; datos aproximados." %}</p>
+  {% endif %}
+</section>
+
+<footer class="foot">
+  <a class="link" href="{% url "catalog-index" %}">{% translate "Catálogo" %}</a>
+  <a class="link" href="{% url "glossary-index" %}">{% translate "Glosario" %}</a>
+  <a class="link" href="/">{% translate "Inicio" %}</a>
+</footer>
+{% endblock %}
