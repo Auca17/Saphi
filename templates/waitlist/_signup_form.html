@@ -13,11 +13,26 @@
     </div>
 
     <div class="field full">
-      <label for="id_whatsapp">{% translate "Tu WhatsApp" %}</label>
-      <input type="tel" name="whatsapp" id="id_whatsapp" inputmode="tel"
-             autocomplete="tel" value="{{ form.whatsapp.value|default:"" }}" required>
+      <label for="id_whatsapp">{% translate "Tu WhatsApp" %} <span class="faint">({% translate "o tu email" %})</span></label>
+      <div class="phone-row">
+        <select name="country" id="id_country" aria-label="{% translate "País del número" %}">
+          {% for value, label in form.fields.country.choices %}
+            <option value="{{ value }}" {% if form.country.value == value or not form.country.value and value == "AR" %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+        <input type="tel" name="whatsapp" id="id_whatsapp" inputmode="tel"
+               autocomplete="tel-national" value="{{ form.whatsapp.value|default:"" }}">
+      </div>
       <span class="hint">{% translate "Ej: 261 555 1234" %}</span>
+      {% for e in form.country.errors %}<span class="err">{{ e }}</span>{% endfor %}
       {% for e in form.whatsapp.errors %}<span class="err">{{ e }}</span>{% endfor %}
+    </div>
+
+    <div class="field full">
+      <label for="id_email">{% translate "Tu email" %} <span class="faint">({% translate "o tu WhatsApp" %})</span></label>
+      <input type="email" name="email" id="id_email" autocomplete="email"
+             value="{{ form.email.value|default:"" }}">
+      {% for e in form.email.errors %}<span class="err">{{ e }}</span>{% endfor %}
     </div>
 
     <div class="field">
@@ -69,13 +84,13 @@
       <label class="consent" for="id_consent">
         <input type="checkbox" name="consent" id="id_consent"
                {% if form.consent.value %}checked{% endif %} required>
-        <span class="grow">{% translate "Acepto que Saphi me escriba por WhatsApp sobre la app y el clima. Puedo darme de baja cuando quiera." %}</span>
+        <span class="grow">{% translate "Acepto que Saphi me escriba por WhatsApp o email sobre la app y el clima. Puedo darme de baja cuando quiera." %}</span>
       </label>
       {% for e in form.consent.errors %}<span class="err">{{ e }}</span>{% endfor %}
     </div>
 
     <div class="field full">
-      <button class="btn primary" type="submit">{% translate "Avisame por WhatsApp" %}</button>
+      <button class="btn primary" type="submit">{% translate "Avisame" %}</button>
     </div>
 
   </div>

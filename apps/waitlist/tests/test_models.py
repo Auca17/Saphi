@@ -37,6 +37,25 @@ class TestSignup:
         with pytest.raises(IntegrityError):
             make_signup(name="Juan")
 
+    def test_whatsapp_is_nullable_when_email_is_present(self):
+        signup = make_signup(whatsapp=None, email="maria@example.com")
+        assert signup.whatsapp is None
+        assert signup.email == "maria@example.com"
+
+    def test_email_must_be_unique_when_present(self):
+        make_signup(email="maria@example.com")
+        with pytest.raises(IntegrityError):
+            make_signup(whatsapp="+5492615559999", email="maria@example.com")
+
+    def test_multiple_signups_may_lack_email_and_whatsapp(self):
+        make_signup()
+        make_signup(name="Juan", whatsapp="+5492615559999")
+        make_signup(name="Solo email", whatsapp=None, email="solo@example.com")
+        assert Signup.objects.count() == 3
+
+    def test_country_defaults_to_argentina(self):
+        assert make_signup().country == "AR"
+
     def test_consent_is_required(self):
         with pytest.raises(IntegrityError):
             Signup.objects.create(
