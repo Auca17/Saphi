@@ -10,4 +10,5 @@ urlpatterns = [
     path("", include("apps.waitlist.urls")),
     path("", include("apps.art.urls")),
     path("", include("apps.catalog.urls")),
+    path("", include("apps.weather.urls")),
 ]

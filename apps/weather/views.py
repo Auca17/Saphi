@@ -1,0 +1,119 @@
+"""Weather views: zone picker, precaution toggle, and the day-detail sheet."""
+
+from datetime import date
+
+from django.contrib.auth.decorators import login_required
+from django.http import Http404
+from django.shortcuts import redirect, render
+from django.utils import timezone
+from django.views.decorators.http import require_POST
+
+from apps.waitlist.models import Zone
+
+from . import services
+from .models import Forecast, PrecautionDone
+
+
+@require_POST
+@login_required
+def set_zone(request):
+    """Save the user's zone from the 'Tu zona' picker on Inicio."""
+    zone = request.POST.get("zone", "")
+    if zone in Zone.values:
+        request.user.zone = zone
+        request.user.save(update_fields=["zone"])
+    return redirect("inicio")
+
+
+def todo_items(user, days=None):
+    """The Inicio 'Hoy' list: precaution rows with their done state.
+
+    Care tasks join this list once apps/spaces lands (PR #6).
+    """
+    today = timezone.localdate()
+    if days is None:
+        days = []
+        if user.zone:
+            days = list(
+                Forecast.objects.filter(zone=user.zone, date__gte=today).order_by("date")[:5]
+            )
+    precs = services.precautions(days, services.user_plant_traits(user)) if days else []
+    done = set(PrecautionDone.objects.filter(user=user).values_list("key", flat=True))
+    by_date = {d.date: d for d in days}
+    items = []
+    for p in precs:
+        day = by_date.get(p.date)
+        alerts = services.alerts_for_day(day) if day else []
+        meta = services.day_label(p.date, today)
+        if alerts:
+            meta += " · " + ", ".join(services.ALERT_LABELS[a] for a in alerts)
+        items.append(
+            {
+                "key": p.key,
+                "kind": p.kind,
+                "icon": services.ALERT_ICONS.get(p.kind.split("-")[0], "wx-rain"),
+                "short": p.short,
+                "title": p.title,
+                "text": p.text,
+                "meta": meta,
+                "date": p.date,
+                "done": p.key in done,
+            }
+        )
+    items.sort(key=lambda i: (i["date"], i["key"]))
+    return items
+
+
+@require_POST
+@login_required
+def toggle_precaution(request, key):
+    """Flip a precaution's done checkbox; HTMX swaps the row, else redirect."""
+    done, created = PrecautionDone.objects.get_or_create(user=request.user, key=key)
+    if not created:
+        done.delete()
+    if request.headers.get("HX-Request") == "true":
+        item = next((i for i in todo_items(request.user) if i["key"] == key), None)
+        if item is None:
+            raise Http404
+        return render(request, "weather/_todo_row.html", {"item": item})
+    return redirect("inicio")
+
+
+@login_required
+def day_detail(request, day):
+    """The tappable day sheet: trio, alert explanation, plain advice."""
+    try:
+        target = date.fromisoformat(day)
+    except ValueError:
+        raise Http404 from None
+    forecast = Forecast.objects.filter(zone=request.user.zone, date=target).first()
+    if forecast is None:
+        raise Http404
+    today = timezone.localdate()
+    alerts = services.alerts_for_day(forecast)
+    precs = [
+        p
+        for p in services.precautions(
+            list(
+                Forecast.objects.filter(zone=request.user.zone, date__gte=today).order_by("date")[
+                    :5
+                ]
+            ),
+            services.user_plant_traits(request.user),
+        )
+        if p.date == target
+    ]
+    context = {
+        "day": forecast,
+        "label": services.day_label(target, today),
+        "summary": services.summary_for_day(forecast),
+        "icon": services.icon_for_day(forecast),
+        "alerts": [
+            {"title": services.alert_title(a), "why": services.ALERT_WHY[a]} for a in alerts
+        ],
+        "precautions": precs,
+        "far_out": (target - today).days >= 3,
+        "htmx": request.headers.get("HX-Request") == "true",
+    }
+    template = "weather/_day_panel.html" if context["htmx"] else "weather/day_page.html"
+    return render(request, template, context)

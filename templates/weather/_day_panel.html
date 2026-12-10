@@ -1,0 +1,44 @@
+{% load i18n %}
+<div class="panel glass day-panel" id="day-panel">
+  <div class="sh-head">
+    <span class="pemo wx-pemo" style="--c:var(--leaf)">{% include "weather/_wx_icon.html" with icon=icon %}</span>
+    <div class="grow">
+      <h2>{{ label }}</h2>
+      <p class="muted">{{ summary }}</p>
+    </div>
+    {% if htmx %}
+    <button class="icon-btn" type="button"
+            onclick="document.getElementById('day-sheet').innerHTML=''"
+            aria-label="{% translate "Cerrar" %}">
+      <svg class="ic"><use href="#i-x"/></svg>
+    </button>
+    {% endif %}
+  </div>
+  <div class="trio glass">
+    <div><b class="num">{{ day.temperature_max_c|floatformat:0 }}°</b><span>{% translate "Máxima" %}</span></div>
+    <div><b class="num">{{ day.temperature_min_c|floatformat:0 }}°</b><span>{% translate "Mínima" %}</span></div>
+    <div><b class="num">{{ day.precipitation_mm|floatformat:0 }}</b><span>{% blocktranslate with chance=day.precipitation_probability|default:"0" %}mm de lluvia · {{ chance }}%{% endblocktranslate %}</span></div>
+  </div>
+  {% for a in alerts %}
+  <div class="issue warn">
+    <svg class="ic" aria-hidden="true"><use href="#i-alert"/></svg>
+    <div class="grow"><b>{{ a.title }}</b><span>{{ a.why }}</span></div>
+  </div>
+  {% endfor %}
+  <div class="section">
+    <h3>{% translate "Qué hacer" %}</h3>
+    <div class="issues">
+      {% for p in precautions %}
+      <div class="issue good">
+        <svg class="ic" aria-hidden="true"><use href="#i-sprout"/></svg>
+        <div class="grow"><b>{{ p.title }}</b><span>{{ p.text }}</span></div>
+      </div>
+      {% empty %}
+      <p class="muted">{% translate "Ese día tus plantas no necesitan nada especial." %}</p>
+      {% endfor %}
+    </div>
+  </div>
+  {% if far_out %}
+  <p class="faint small">{% translate "Los pronósticos a tantos días cambian seguido. Saphi los vuelve a revisar todas las mañanas." %}</p>
+  {% endif %}
+</div>

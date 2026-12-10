@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block app_class %}has-nav{% endblock %}
+{% block title %}{{ label }} · {% translate "Clima" %} · Saphi{% endblock %}
+
+{% block content %}
+{% include "weather/_day_panel.html" %}
+<p><a class="link" href="{% url "inicio" %}">← {% translate "Volver a Inicio" %}</a></p>
+{% endblock %}
+
+{% block nav %}{% include "partials/nav.html" %}{% endblock %}
