@@ -1,6 +1,6 @@
-"""Profile math (M5): level points and the plant collection.
+"""Profile math (M5): level, plant collection and achievement chains.
 
-Everything here is computed from real user data — no stored progress.
+Everything here is computed from real user data — no fake progress.
 
 Level formula (points):
 
@@ -17,14 +17,17 @@ Level names and thresholds port the prototype: 0 Plantín, 60 Brote,
 
 from collections import defaultdict
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 
 from django.db.models import Min
 from django.utils import timezone
 
 from apps.catalog.models import Plant
+from apps.spaces import engine
 from apps.spaces.models import Placement
 from apps.weather.models import PrecautionDone
+
+from .models import AchievementUnlock
 
 # (threshold, name) — same ladder as the prototype's LEVELS.
 LEVELS = (
@@ -41,6 +44,10 @@ POINTS_PER_PLACEMENT = 2
 POINTS_PER_SPECIES = 15
 POINTS_PER_PRECAUTION = 5
 POINTS_PER_DAY = 1
+
+# Tier labels shown to the user (Bronce / Plata / Oro).
+TIER_NAMES = ("", "Bronce", "Plata", "Oro")
+ROMAN = ("", "I", "II", "III")
 
 
 def activity_stats(user, *, today=None) -> dict:
@@ -123,3 +130,176 @@ def collection(user) -> list[CollectionItem]:
 
     items.sort(key=lambda i: (not i.placed, -i.plant.rarity, i.plant.name))
     return items
+
+
+def _monday(d: date) -> date:
+    return d - timedelta(days=d.weekday())
+
+
+def activity_streak_weeks(user, *, today=None) -> int:
+    """Consecutive weeks (Mon–Sun) with at least one recorded activity:
+    a space or placement created, or a precaution marked done. The streak
+    stays alive during the current week until it ends."""
+    today = today or timezone.localdate()
+    days = set()
+    for qs in (
+        user.spaces.values_list("created_at", flat=True),
+        Placement.objects.filter(space__user=user).values_list("created_at", flat=True),
+        PrecautionDone.objects.filter(user=user).values_list("done_at", flat=True),
+    ):
+        days.update(timezone.localtime(dt).date() for dt in qs)
+    mondays = {_monday(d) for d in days}
+    cursor = _monday(today)
+    if cursor not in mondays:
+        cursor -= timedelta(days=7)
+    streak = 0
+    while cursor in mondays:
+        streak += 1
+        cursor -= timedelta(days=7)
+    return streak
+
+
+@dataclass(frozen=True)
+class Chain:
+    key: str
+    name: str
+    icon: str
+    unit: str  # the thing being counted, e.g. "especies plantadas"
+    tiers: tuple[int, int, int]
+    value: int
+    tier: int  # 0..3 tiers already reached
+    next: int | None  # next threshold, None when the chain is complete
+    pct: float  # progress inside the current tier, 0..1
+
+    @property
+    def tier_name(self) -> str:
+        return TIER_NAMES[self.tier]
+
+    @property
+    def tier_roman(self) -> str:
+        return ROMAN[self.tier]
+
+
+def _chain(key: str, name: str, icon: str, unit: str, tiers: tuple, value: int) -> Chain:
+    tier = sum(1 for t in tiers if value >= t)
+    nxt = tiers[tier] if tier < len(tiers) else None
+    prev = tiers[tier - 1] if tier else 0
+    pct = min(1.0, (value - prev) / (nxt - prev)) if nxt else 1.0
+    return Chain(
+        key=key,
+        name=name,
+        icon=icon,
+        unit=unit,
+        tiers=tiers,
+        value=value,
+        tier=tier,
+        next=nxt,
+        pct=pct,
+    )
+
+
+def _clean_spaces(user) -> int:
+    """Spaces with 3+ plants and no open issue (prototype 'perfect')."""
+    count = 0
+    for space in user.spaces.prefetch_related("placements"):
+        if len(space.placements.all()) < 3:
+            continue
+        if all(i["sev"] == "good" for i in engine.compute_issues(space)):
+            count += 1
+    return count
+
+
+def _pollinator_max(user) -> int:
+    """Most distinct pollinator species inside a single space."""
+    best = 0
+    for space in user.spaces.prefetch_related("placements__plant"):
+        species = {p.plant_id for p in space.placements.all() if p.plant.pollinator}
+        best = max(best, len(species))
+    return best
+
+
+def achievement_chains(user, *, today=None) -> list[Chain]:
+    """The prototype's seven chains, ordered closest-to-next-tier first.
+
+    'Lector de sol' and 'Cosechador' have no data source yet, so they
+    honestly sit at zero instead of pretending progress.
+    """
+    chains = [
+        _chain(
+            "coleccionista",
+            "Coleccionista",
+            "leaf",
+            "especies plantadas",
+            (5, 15, 30),
+            Placement.objects.filter(space__user=user).values("plant").distinct().count(),
+        ),
+        _chain(
+            "constancia",
+            "Constancia",
+            "flame",
+            "semanas seguidas",
+            (4, 12, 26),
+            activity_streak_weeks(user, today=today),
+        ),
+        _chain(
+            "buenos-vecinos",
+            "Buenos vecinos",
+            "shield",
+            "espacios sin problemas",
+            (1, 3, 5),
+            _clean_spaces(user),
+        ),
+        _chain(
+            "polinizadores",
+            "Amigo de los polinizadores",
+            "flower",
+            "especies polinizadoras en un espacio",
+            (3, 5, 8),
+            _pollinator_max(user),
+        ),
+        _chain(
+            "lector-sol",
+            "Lector de sol",
+            "sun",
+            "fotos del estudio de sol",
+            (1, 3, 9),
+            0,  # the sun-study feature does not exist yet
+        ),
+        _chain(
+            "previsor-clima",
+            "Previsor del clima",
+            "cloud",
+            "precauciones de clima tomadas",
+            (1, 10, 25),
+            PrecautionDone.objects.filter(user=user).count(),
+        ),
+        _chain(
+            "cosechador",
+            "Cosechador",
+            "basket",
+            "cosechas registradas",
+            (1, 10, 50),
+            0,  # harvest logging does not exist yet
+        ),
+    ]
+    # Prototype order: unfinished chains first, closest to the next tier.
+    return sorted(chains, key=lambda c: (c.next is None, -c.pct))
+
+
+def record_unlocks(user, chains=None) -> list[tuple[Chain, int]]:
+    """Persist newly reached tiers and return them for the one-time
+    celebration. Rows are only a 'was already celebrated' ledger — the
+    displayed tier is always recomputed live."""
+    chains = chains or achievement_chains(user)
+    new = []
+    for chain in chains:
+        seen = set(
+            AchievementUnlock.objects.filter(user=user, chain=chain.key).values_list(
+                "tier", flat=True
+            )
+        )
+        for tier in range(1, chain.tier + 1):
+            if tier not in seen:
+                AchievementUnlock.objects.create(user=user, chain=chain.key, tier=tier)
+                new.append((chain, tier))
+    return new
