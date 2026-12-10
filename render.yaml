@@ -33,5 +33,11 @@ services:
         sync: false
       - key: DATABASE_URL
         sync: false
+      # Required to boot with DEBUG=false — the app fails closed without a
+      # real email backend. See docs/DEPLOY.md §6.
+      - key: EMAIL_URL
+        sync: false
+      - key: DEFAULT_FROM_EMAIL
+        sync: false
       - key: FOUNDER_CONTACT_EMAIL
         sync: false

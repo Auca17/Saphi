@@ -80,8 +80,10 @@ uv run python manage.py createsuperuser
 Saphi has no passwords: people sign in with a 6-digit code emailed to them,
 so the site needs a real email backend before accounts can be used.
 
-- Until configured, emails fall back to the console backend (they appear in
-  the Render logs — fine for a first deploy, useless for real users).
+- **Email config is required in production.** With `DEBUG=false` and no
+  email settings the app refuses to boot (`ImproperlyConfigured` at
+  startup) — fail-closed, so login codes are never silently dropped. The
+  console backend is only used when `DEBUG=true`.
 - Set these in Render → Environment:
 
   | Variable | Value |
