@@ -44,3 +44,45 @@ class TestEmailBackend:
     def test_debug_true_defaults_to_console_backend(self):
         result = manage_check(DEBUG="true", EMAIL_URL="", EMAIL_BACKEND="")
         assert result.returncode == 0
+
+
+def cache_backend(**env_overrides):
+    """Resolve settings.CACHES['default']['BACKEND'] in a fresh process."""
+    env = {**os.environ, "DJANGO_SETTINGS_MODULE": "config.settings", **env_overrides}
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "from django.conf import settings; "
+            "print(settings.CACHES['default']['BACKEND'])",
+        ],
+        cwd=BASE_DIR,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert result.returncode == 0, result.stderr
+    return result.stdout.strip()
+
+
+class TestCacheBackend:
+    """Rate limits must be shared across workers and survive restarts."""
+
+    def test_production_uses_the_database_cache(self):
+        backend = cache_backend(
+            DEBUG="false", EMAIL_URL="smtp://u:p@smtp.example.com", CACHE_BACKEND=""
+        )
+        assert backend == "django.core.cache.backends.db.DatabaseCache"
+
+    def test_debug_uses_local_memory(self):
+        backend = cache_backend(DEBUG="true", CACHE_BACKEND="")
+        assert backend == "django.core.cache.backends.locmem.LocMemCache"
+
+    def test_cache_backend_env_overrides_the_default(self):
+        backend = cache_backend(
+            DEBUG="false",
+            EMAIL_URL="smtp://u:p@smtp.example.com",
+            CACHE_BACKEND="locmem",
+        )
+        assert backend == "django.core.cache.backends.locmem.LocMemCache"

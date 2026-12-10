@@ -127,6 +127,24 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # client IP as the last XFF entry — see docs/DEPLOY.md.
 TRUSTED_PROXY_HOPS = env.int("TRUSTED_PROXY_HOPS", default=0)
 
+# Login rate limits live in the cache: they must be shared across workers
+# and survive restarts. DatabaseCache works with Supabase Postgres — no
+# Redis needed — but requires `manage.py createcachetable` (in render.yaml's
+# build). Tests and local dev use locmem.
+_cache_backend = env("CACHE_BACKEND", default="") or ("locmem" if DEBUG else "database")
+CACHES = {
+    "default": {
+        "locmem": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "saphi-local",
+        },
+        "database": {
+            "BACKEND": "django.core.cache.backends.db.DatabaseCache",
+            "LOCATION": "saphi_cache",
+        },
+    }[_cache_backend]
+}
+
 # M3: passwordless accounts — email is the identifier, a 6-digit email code
 # starts a session; nobody has a usable password except staff for the admin.
 AUTH_USER_MODEL = "accounts.User"

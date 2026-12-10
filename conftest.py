@@ -17,6 +17,14 @@ def _dev_security(settings):
 
 
 @pytest.fixture(autouse=True)
+def _locmem_cache(settings):
+    """Tests always use the in-memory cache, whatever CACHE_BACKEND says."""
+    settings.CACHES = {
+        "default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}
+    }
+
+
+@pytest.fixture(autouse=True)
 def _plain_staticfiles(settings):
     """Use un-hashed static URLs in tests (no collectstatic needed)."""
     settings.STORAGES = {

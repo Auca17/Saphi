@@ -42,8 +42,10 @@ every push to `main`.
    trusted when resolving client IPs for the login rate limits (any other
    entry in the header is client-controlled and ignored).
 4. **Deploy**. The build installs dependencies with `uv`, collects static
-   files and runs migrations. Watch the logs until you see
-   `Listening at: http://0.0.0.0:...`.
+   files, runs migrations and `createcachetable`. The cache table backs the
+   login rate limits (`CACHES` uses the database when `DEBUG=false`, so
+   budgets are shared across workers and survive restarts). Watch the logs
+   until you see `Listening at: http://0.0.0.0:...`.
 
 ## 3. Create your admin user
 
