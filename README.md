@@ -26,6 +26,7 @@ uv run python manage.py runserver 0.0.0.0:8000
 - Open `http://localhost:8000` — the waitlist landing. The admin is at `/admin/`.
 - Sign-in at `/entrar/` is passwordless: in dev the 6-digit code prints to the runserver console (console email backend).
 - Phone on the same Wi-Fi: add your LAN IP to `ALLOWED_HOSTS` in `.env` and open `http://<lan-ip>:8000`. The service worker and "install app" need HTTPS (see `docs/DEPLOY.md`).
+- Weather on `/inicio/` needs one local fetch: `uv run python manage.py fetch_forecast` (see `docs/weather.md` for zones, alerts and the cron setup).
 
 ## Checks
 

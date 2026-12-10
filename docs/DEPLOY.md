@@ -113,19 +113,22 @@ SECURE_HSTS_SECONDS=31536000
 This tells browsers to only ever use HTTPS. Enable it *after* verification —
 if something is wrong, the lock-in lasts a year.
 
-## 8. Housekeeping — expired login codes
+## 8. Housekeeping — cron jobs
 
+Two management commands should run as Render **Cron Jobs** (same repository,
+same env vars; command prefix `cd /opt/render/project/src &&`). Render cron
+schedules are UTC — Mendoza is UTC-3 year-round.
+
+| Job | Schedule (UTC) | Local time | Command |
+|---|---|---|---|
+| Forecast refresh | `0 9 * * *` | ~06:00 ART daily | `uv run python manage.py fetch_forecast` |
+| Purge login codes | `0 6 * * *` | ~03:00 ART daily | `uv run python manage.py purge_login_codes` |
+
+`fetch_forecast` keeps Inicio's 5-day strip fresh; a zone that fails keeps
+its last good rows and the job only fails when every zone fails.
 `EmailLoginCode` rows delete themselves on use but linger when a code is
-requested and never tried. Clean them with:
-
-```bash
-uv run python manage.py purge_login_codes
-```
-
-Recommended: a Render **Cron Job** running it daily, e.g. schedule
-`0 6 * * *` with command `cd /opt/render/project/src && uv run python
-manage.py purge_login_codes` (same repository, same env vars). Cron jobs
-need a paid plan — optional; the rows are harmless, just untidy.
+requested and never tried — purging is hygiene, not correctness. Cron jobs
+need a paid plan — optional for both; the rows are harmless, just untidy.
 
 ## Notes
 

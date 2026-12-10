@@ -14,6 +14,8 @@ from django.db import models
 from django.db.models import F
 from django.utils import timezone
 
+from apps.waitlist.models import Zone
+
 
 class UserManager(BaseUserManager):
     use_in_migrations = True
@@ -54,6 +56,9 @@ class User(AbstractBaseUser, PermissionsMixin):
     is_staff = models.BooleanField(default=False)
     is_active = models.BooleanField(default=True)
     date_joined = models.DateTimeField(default=timezone.now)
+    # M4: the user's zone drives the forecast shown on Inicio. Nullable —
+    # Inicio shows a "Tu zona" picker while it is unset.
+    zone = models.CharField(max_length=32, choices=Zone.choices, null=True, blank=True)
 
     objects = UserManager()
 

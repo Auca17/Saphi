@@ -66,11 +66,14 @@ class TestNoHorizontalOverflowSources:
 
     def test_nowrap_only_allowed_on_pills(self):
         # Value cells (.kv), mono measurements and row text must wrap; only
-        # tiny status pills may stay on one line.
+        # tiny status pills may stay on one line. .sow chips are also exempt:
+        # they live inside an overflow-x:auto strip, so nowrap cannot push the
+        # page wider — it only makes the strip scroll.
+        allowed = (".pill", ".sow a")
         for css in OWNED_CSS:
             for selector, body in CSS_RULE.findall(css.read_text(encoding="utf-8")):
                 if NOWRAP.search(body):
-                    assert ".pill" in selector, (
+                    assert any(a in selector for a in allowed), (
                         f"{css.name}: white-space:nowrap not allowed on {selector.strip()}"
                     )
 
