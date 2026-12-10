@@ -39,13 +39,16 @@ def _stem(x1, y1, x2, y2, w=2.4, color=STEM):
     )
 
 
-def _blooms(sp, stage, points, s=1.0):
-    """Flowers at flor, fruit/dry markers at fruto, on the given anchors."""
+def _blooms(sp, stage, points, s=1.0, cls=""):
+    """Flowers at flor, fruit/dry markers at fruto, on the given anchors.
+    ``cls`` wraps the cluster so the head can lag the stems in the wind."""
     if stage == "flor":
-        return "".join(flower(sp.flower_shape, sp.flower_color, x, y, s) for x, y in points)
-    if stage == "fruto":
-        return "".join(fruit(sp.fruit_shape, sp.fruit_color, x, y, s) for x, y in points)
-    return ""
+        body = "".join(flower(sp.flower_shape, sp.flower_color, x, y, s) for x, y in points)
+    elif stage == "fruto":
+        body = "".join(fruit(sp.fruit_shape, sp.fruit_color, x, y, s) for x, y in points)
+    else:
+        return ""
+    return f'<g class="{cls}">{body}</g>' if cls else body
 
 
 # --- Seedlings ---------------------------------------------------------------
@@ -238,7 +241,7 @@ def _tree_spread(sp, stage, sc, cls, rng):
         (CX + 12, crown_y + 10),
     ]
     if stage == "flor":
-        out.append("".join(flower("pea", sp.flower_color, x, y, 1.0) for x, y in anchors))
+        out.append(f'<g class="{cls}">' + "".join(flower("pea", sp.flower_color, x, y, 1.0) for x, y in anchors) + "</g>")
     elif stage == "fruto":
         out.append("".join(fruit("pod", sp.fruit_color, x, y, 0.9, 150) for x, y in anchors[:4]))
     return "".join(out)
@@ -253,14 +256,16 @@ def _tree_airy(sp, stage, sc, cls, rng):
     out.append(_stem(CX, top + 52, CX - 18, top + 30, 2, WOOD))
     out.append(_stem(CX, top + 58, CX + 20, top + 34, 2, WOOD))
     cy = top + 26
+    cloud = []
     for _ in range(11):  # sparse fine pinnate cloud, no solid crown
         a = rng(0, math.tau)
         r = rng(0.3, 1.0)
         x = CX + 40 * r * math.cos(a)
         y = cy + 24 * r * math.sin(a)
-        out.append(
+        cloud.append(
             leaf("pinnate", sp.leaf_color, x, y, rng(-60, 60), rng(0.5, 0.75) + 0.35 * (sc - 1))
         )
+    out.append(f'<g class="{cls}">{"".join(cloud)}</g>')  # lacy canopy trails the trunk
     if stage == "fruto":  # long dark pods hanging under the crown
         for x, y in ((CX - 26, cy + 22), (CX - 4, cy + 30), (CX + 22, cy + 24)):
             out.append(fruit("pod", sp.fruit_color, x, y, 1.7, 165))
@@ -304,7 +309,7 @@ def _tree_round(sp, stage, sc, cls, rng):
         (CX + canopy_r * 0.6, cy + canopy_r * 0.68),
     ]
     if stage == "flor":  # white racemes hang below the crown
-        out.append("".join(flower("raceme", sp.flower_color, x, y, 1.15) for x, y in anchors))
+        out.append(f'<g class="{cls}">' + "".join(flower("raceme", sp.flower_color, x, y, 1.15) for x, y in anchors) + "</g>")
     elif stage == "fruto":  # flat brown pods hang below the crown
         out.append("".join(fruit("pod", sp.fruit_color, x, y - 2, 1.15, 168) for x, y in anchors))
     return "".join(out)
@@ -344,7 +349,7 @@ def shrub(sp, stage, sc, cls):
         )
     if sp.flower_shape == "mophead":
         anchors = [(CX - 15, top + 4), (CX + 13, top + 9), (CX, top - 2)]
-        out.append(_blooms(sp, stage, anchors, s=1.5))
+        out.append(_blooms(sp, stage, anchors, s=1.5, cls=cls))
     elif sp.flower_shape == "cup":  # azalea: cups packed over the foliage
         anchors = [
             (CX - 16, top + 12),
@@ -352,7 +357,7 @@ def shrub(sp, stage, sc, cls):
             (CX - 1, top + 4),
             (CX + rng(-18, 18), top + rng(18, 26)),
         ]
-        out.append(_blooms(sp, stage, anchors, s=1.05))
+        out.append(_blooms(sp, stage, anchors, s=1.05, cls=cls))
     elif sp.flower_shape == "star":  # rosemary: small blue stars along stems
         pts = [
             (CX - 12, top + h * 0.34),
@@ -366,14 +371,14 @@ def shrub(sp, stage, sc, cls):
             (CX + 14, top + h * 0.2),
             (CX + 15, top + h * 0.08),
         ]
-        out.append(_blooms(sp, stage, pts, s=0.75))
+        out.append(_blooms(sp, stage, pts, s=0.75, cls=cls))
     else:
         anchors = [
             (CX - blob_w * 0.7, top + blob_h * 0.35),
             (CX + blob_w * 0.7, top + blob_h * 0.4),
             (CX, top + blob_h * 0.1),
         ]
-        out.append(_blooms(sp, stage, anchors))
+        out.append(_blooms(sp, stage, anchors, cls=cls))
     return "".join(out)
 
 
@@ -382,7 +387,7 @@ def perennial(sp, stage, sc, cls):
         out = [leaf(sp.leaf_shape, sp.leaf_color, CX, SY - 2, -78 + i * 30, 2.1) for i in range(6)]
         anchors = [(CX - 16, SY - 22), (CX + 15, SY - 21), (CX + 1, SY - 29)]
         if stage == "flor":
-            out.append(_blooms(sp, stage, anchors, s=0.85))
+            out.append(_blooms(sp, stage, anchors, s=0.85, cls=cls))
         elif stage == "fruto":
             out.append("".join(fruit("berry", sp.fruit_color, x, y, 1.0) for x, y in anchors))
             out.append(fruit("runner", sp.fruit_color, CX + 5, SY - 2, 0.9))
@@ -405,7 +410,7 @@ def perennial(sp, stage, sc, cls):
             side = -1 if dx <= 0 else 1
             out.append(leaf(sp.leaf_shape, sp.leaf_color, x, y, side * 55, 1.15))
             out.append(leaf(sp.leaf_shape, sp.leaf_color, x, y, -side * 55, 0.85))
-    out.append(_blooms(sp, stage, tips, s=1.15))
+    out.append(_blooms(sp, stage, tips, s=1.15, cls=cls))
     return "".join(out)
 
 
@@ -437,7 +442,7 @@ def climber(sp, stage, sc, cls):
         )
     if stage == "flor":
         anchors = [(CX + 10, SY - h * 0.42), (CX - 12, SY - h * 0.6), (CX + 2, top + 8)]
-        out.append("".join(flower(sp.flower_shape, sp.flower_color, x, y, 1.0) for x, y in anchors))
+        out.append(f'<g class="{cls}">' + "".join(flower(sp.flower_shape, sp.flower_color, x, y, 1.0) for x, y in anchors) + "</g>")
     elif stage == "fruto":
         if sp.fruit_shape == "pod":  # bean pods hanging in a cluster
             pts = [(CX + 10, SY - h * 0.44), (CX - 12, SY - h * 0.6), (CX + 3, SY - h * 0.3)]
@@ -458,7 +463,7 @@ def grass(sp, stage, sc, cls):
     for dx in (-8, 0, 9):  # flowering culms
         out.append(_stem(CX, SY, CX + dx, SY - h, 1.4))
     anchors = [(CX - 8, SY - h), (CX, SY - h - 4), (CX + 9, SY - h)]
-    out.append(_blooms(sp, stage, anchors, s=1.1))
+    out.append(_blooms(sp, stage, anchors, s=1.1, cls=cls))
     return "".join(out)
 
 
@@ -476,7 +481,7 @@ def bulb_strap(sp, stage, sc, cls):
             out.append(leaf("strap", sp.leaf_color, CX, SY, a, (h / 22) * rng(0.7, 1)))
     if stage in ("flor", "fruto"):
         out.append(_stem(CX, SY, CX, SY - h * 1.2, 1.8))
-        out.append(_blooms(sp, stage, [(CX, SY - h * 1.2)], s=1.3))
+        out.append(_blooms(sp, stage, [(CX, SY - h * 1.2)], s=1.3, cls=cls))
     if stage == "fruto" and sp.fruit_shape == "bulb-shoulder":
         # onion harvest: swollen bulb at the soil line, leaf tips folding over
         out.append(fruit("bulb-shoulder", sp.fruit_color, CX, SY, 1.6))
@@ -498,7 +503,7 @@ def veg_leaf(sp, stage, sc, cls):
     ]
     if stage == "flor":  # bolting: a tall stalk with a small tassel
         out.append(_stem(CX, SY - 4, CX + 2, SY - 64 * sc, 1.8))
-        out.append(_blooms(sp, stage, [(CX + 2, SY - 64 * sc)], s=0.85))
+        out.append(_blooms(sp, stage, [(CX + 2, SY - 64 * sc)], s=0.85, cls=cls))
     elif stage == "fruto":  # harvest: a full dense head, not bolted
         out.append(
             f'<ellipse cx="{CX}" cy="{SY - 18}" rx="30" ry="21" '
@@ -531,7 +536,7 @@ def veg_bush(sp, stage, sc, cls):
             out.append(leaf("lobed", sp.leaf_color, x, y, a, 1.9))
         if stage == "flor":
             pts = [(CX - 19, SY - 32), (CX + 18, SY - 30), (CX, SY - 44)]
-            out.append("".join(flower("trumpet", sp.flower_color, x, y, 1.4) for x, y in pts))
+            out.append(f'<g class="{cls}">' + "".join(flower("trumpet", sp.flower_color, x, y, 1.4) for x, y in pts) + "</g>")
         elif stage == "fruto":  # green round squash resting at the base
             for x, y in ((CX - 20, SY - 7), (CX + 19, SY - 6)):
                 out.append(fruit("round", sp.fruit_color, x, y, 1.7))
@@ -558,7 +563,7 @@ def veg_bush(sp, stage, sc, cls):
     ]:
         out.append(leaf(sp.leaf_shape, sp.leaf_color, x, y, a, 0.95))
     anchors = [(CX - 14, top + h * 0.3), (CX + 14, top + h * 0.35), (CX + 3, top + h * 0.5)]
-    out.append(_blooms(sp, stage, anchors, s=0.95))
+    out.append(_blooms(sp, stage, anchors, s=0.95, cls=cls))
     return "".join(out)
 
 
@@ -586,7 +591,11 @@ def veg_vine(sp, stage, sc, cls):
         out.append(leaf(sp.leaf_shape, sp.leaf_color, x, y, a, 0.85))
     if stage == "flor":
         anchors = [(CX - 15, SY - h * 0.6), (CX + 14, SY - h * 0.78), (CX + 4, SY - h * 0.45)]
-        out.append("".join(flower(sp.flower_shape, sp.flower_color, x, y, 0.9) for x, y in anchors))
+        out.append(
+            f'<g class="{cls}">'
+            + "".join(flower(sp.flower_shape, sp.flower_color, x, y, 0.9) for x, y in anchors)
+            + "</g>"
+        )
     elif stage == "fruto":  # trusses of round red tomatoes
         for x, y, s in [
             (CX - 14, SY - h * 0.58, 0.95),
@@ -606,7 +615,7 @@ def veg_root(sp, stage, sc, cls):
         out.append(leaf(sp.leaf_shape, sp.leaf_color, CX, SY - 1, a, 1.45 * sc + 0.35))
     if stage == "flor":  # white lacy umbel on a thin stalk
         out.append(_stem(CX, SY - 4, CX, SY - 58 * sc, 1.6))
-        out.append(_blooms(sp, stage, [(CX, SY - 58 * sc)], s=0.95))
+        out.append(_blooms(sp, stage, [(CX, SY - 58 * sc)], s=0.95, cls=cls))
     elif stage == "fruto":  # harvest: orange shoulder showing at the soil line
         out.append(fruit(sp.fruit_shape, sp.fruit_color, CX, SY, 1.5))
     return "".join(out)
@@ -631,10 +640,13 @@ def aromatic(sp, stage, sc, cls):
             tip_y = SY - h * sc * sp.height_ratio
             out.append(_stem(CX, SY - 8, CX + dx, tip_y + 8, 1.4))
             tops.append((CX + dx, tip_y + 8))
+        heads = ""
         if stage == "flor":
-            out.append("".join(flower("spike", sp.flower_color, x, y, 1.1) for x, y in tops))
+            heads = "".join(flower("spike", sp.flower_color, x, y, 1.1) for x, y in tops)
         elif stage == "fruto":
-            out.append("".join(fruit("dry-spike", sp.fruit_color, x, y, 1.0) for x, y in tops))
+            heads = "".join(fruit("dry-spike", sp.fruit_color, x, y, 1.0) for x, y in tops)
+        if heads:
+            out.append(f'<g class="{cls}">{heads}</g>')
         return "".join(out)
     if sp.habit == "creeping":  # mint: runners along the soil, lilac tips
         h = 62 * sp.height_ratio * sc + 16
@@ -657,7 +669,7 @@ def aromatic(sp, stage, sc, cls):
             (CX + dx * 1.05, SY - h * up)
             for dx, up in ((-27, 0.75), (-9, 1.0), (9, 0.9), (27, 0.7))
         ]
-        out.append(_blooms(sp, stage, anchors, s=0.75))
+        out.append(_blooms(sp, stage, anchors, s=0.75, cls=cls))
         return "".join(out)
     if sp.leaf_shape == "feathery":  # fennel: tall wiry stems + flat umbels
         h = 84 * sp.height_ratio * sc
@@ -682,7 +694,7 @@ def aromatic(sp, stage, sc, cls):
                         0.7,
                     )
                 )
-        out.append(_blooms(sp, stage, tops, s=1.15))
+        out.append(_blooms(sp, stage, tops, s=1.15, cls=cls))
         if stage == "fruto":  # harvest: the swollen pale bulb at the soil line
             out.append(fruit("bulb-shoulder", sp.root_color, CX, SY, 2.4))
             out.append(
@@ -708,7 +720,7 @@ def aromatic(sp, stage, sc, cls):
             out.append(leaf(sp.leaf_shape, sp.leaf_color, x, y, -58, s))
             out.append(leaf(sp.leaf_shape, sp.leaf_color, x, y, 58, s))
     anchors = [(CX + dx + dx * 0.5, SY - h + abs(dx)) for dx in (-8, 2, 9)]
-    out.append(_blooms(sp, stage, anchors, s=0.9))
+    out.append(_blooms(sp, stage, anchors, s=0.9, cls=cls))
     return "".join(out)
 
 
@@ -721,7 +733,7 @@ def tall_crop(sp, stage, sc, cls):
         a = -90 + side * 48
         out.append(leaf(sp.leaf_shape, sp.leaf_color, CX, y, a, 1.35))
     if stage in ("flor", "fruto"):
-        out.append(flower(sp.flower_shape, sp.flower_color, CX, top, 1.2))
+        out.append(f'<g class="{cls}">{flower(sp.flower_shape, sp.flower_color, CX, top, 1.2)}</g>')
     if stage == "fruto":  # two husked ears with silk
         out.append(fruit(sp.fruit_shape, sp.fruit_color, CX + 5, SY - h * 0.5, 1.3))
         out.append(fruit(sp.fruit_shape, sp.fruit_color, CX - 5, SY - h * 0.34, 1.15))

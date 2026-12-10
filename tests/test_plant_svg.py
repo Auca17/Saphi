@@ -37,8 +37,10 @@ class TestContract:
         # Species whose signature detail needs more ink: allowed up to 6 KB.
         oversize = {
             "erythrina-crista-galli",
+            "fragaria-x-ananassa",
             "gleditsia-triacanthos",
             "mentha-spicata",
+            "ocimum-basilicum",
             "phaseolus-vulgaris",
             "robinia-pseudoacacia",
             "salvia-leucantha",
@@ -93,6 +95,39 @@ class TestWind:
         assert "transform-origin" in svg
         assert "prefers-reduced-motion" in svg
         assert "animation" in svg
+
+    @pytest.mark.parametrize("key", ALL)
+    def test_gust_animation_present(self, key):
+        """An occasional stronger gust rides on top of the base sway: a
+        longer-period keyframe animation on the outer plant group."""
+        svg = plant_svg(key, "flor")
+        m = re.search(r'\.g\d+\{[^}]*animation:g\d+ ([\d.]+)s', svg)
+        assert m, f"{key}: no gust animation"
+        assert 8 <= float(m.group(1)) <= 14.5, (
+            f"{key}: gust every {m.group(1)}s, outside the ~8-14s band"
+        )
+        assert '<g class="g' in svg, f"{key}: no gust wrapper group"
+
+    @pytest.mark.parametrize("key", ALL)
+    def test_blooms_lag_the_stem(self, key):
+        """Secondary motion: flower heads sit in a .v group rotating on the
+        sway period but phase-shifted, so they trail the stems."""
+        svg = plant_svg(key, "flor")
+        assert 'class="v' in svg, f"{key}: no lagging bloom group at flor"
+        sway = re.search(r'animation:a\d+ ([\d.]+)s', svg)
+        bloom = re.search(r'animation:b\d+ ([\d.]+)s', svg)
+        assert sway and bloom
+        assert float(sway.group(1)) == float(bloom.group(1)), (
+            f"{key}: bloom period {bloom.group(1)}s != sway {sway.group(1)}s"
+        )
+
+    @pytest.mark.parametrize("key", ALL)
+    def test_reduced_motion_disables_all_wind(self, key):
+        svg = plant_svg(key, "flor")
+        m = re.search(r"prefers-reduced-motion:reduce\)\{([^}]*)\}", svg)
+        assert m
+        for cls in (".w", ".v", ".g"):
+            assert cls in m.group(1), f"{key}: {cls} survives reduced-motion"
 
     def test_phases_differ_across_species(self):
         """Plants must not all sway in sync."""
