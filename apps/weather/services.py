@@ -1,10 +1,11 @@
-"""Weather services (M4): zones and the daily Open-Meteo fetch.
+"""Weather services (M4): zones, Open-Meteo fetch, and the user-plant seam.
 
 Coordinates: each waitlist `Zone` gets one representative point inside its
 department (rounded to 2 decimals; Open-Meteo snaps to its own ~10 km grid).
 "otra" falls back to Mendoza Capital — documented in docs/weather.md.
 """
 
+import dataclasses
 import json
 import logging
 import time
@@ -137,6 +138,22 @@ def upsert_days(zone: Zone, days: list[dict]) -> int:
     return len(days)
 
 
+def user_plant_traits(user) -> list:
+    """The plants a user grows, for trait-based precautions.
+
+    Returns [] until `apps/spaces` exists (PR #6 is not in main yet).
+    Wiring once spaces land — one line in this function:
+
+        return [
+            UserPlant(key=p.plant.slug, name=p.plant.name,
+                      traits=tuple(p.plant.traits), potted=bool(p.pot_diameter_cm),
+                      harvest_space=(p.space.kind == "harvest"))
+            for s in user.spaces.all() for p in s.placements.all()
+        ]
+    """
+    return []
+
+
 # --- Alerts (BUILD.md §6 M4 / S2) -------------------------------------------
 
 HAIL_CODES = {96, 99}  # WMO thunderstorm with hail
@@ -260,10 +277,6 @@ def summary_for_day(d) -> str:
     return ALERT_SUMMARY[alerts[0]] if alerts else _code_summary(d.weather_code or 0)
 
 
-def _weekday(d: _date) -> str:
-    return date_format(d, "l")  # es-ar locale → "viernes"
-
-
 def day_label(d: _date, today: _date) -> str:
     """'Hoy' / 'Mañana' / weekday name (capitalized), like the prototype."""
     off = (d - today).days
@@ -278,3 +291,189 @@ def alert_title(alert: str) -> str:
     """'Alerta de granizo' — lowercase, except the proper noun Zonda."""
     label = "Zonda" if alert == "zonda" else ALERT_LABELS[alert].lower()
     return f"Alerta de {label}"
+
+
+# --- Precautions (S3 — logic and copy ported from the prototype) -------------
+
+
+@dataclasses.dataclass(frozen=True)
+class UserPlant:
+    """One plant the user grows — the seam spaces will fill in (PR #6)."""
+
+    key: str
+    name: str
+    traits: tuple = ()
+    potted: bool = False
+    harvest_space: bool = False
+
+
+@dataclasses.dataclass(frozen=True)
+class Precaution:
+    """One weather precaution card for the Hoy list and the day sheet."""
+
+    key: str  # stable: "<kind>-<YYYY-MM-DD>"
+    date: _date
+    kind: str  # granizo | zonda | lluvia-frutos | lluvia-riego | calor | helada
+    short: str
+    title: str
+    text: str
+    pids: tuple = ()
+
+
+def _weekday(d: _date) -> str:
+    return date_format(d, "l")  # es-ar locale → "viernes"
+
+
+def _on_day(off: int, d: _date) -> str:
+    return "hoy" if off == 0 else "mañana" if off == 1 else f"el {_weekday(d)}"
+
+
+def _before_day(off: int, d: _date) -> str:
+    return (
+        "hoy mismo" if off == 0 else "antes de mañana" if off == 1 else f"antes del {_weekday(d)}"
+    )
+
+
+def _night_of(off: int, d: _date) -> str:
+    return (
+        "esta noche"
+        if off == 0
+        else "mañana a la noche"
+        if off == 1
+        else f"el {_weekday(d)} a la noche"
+    )
+
+
+def _plants_with(plants, trait):
+    return {p.key for p in plants if trait in p.traits}
+
+
+def precautions(days, plants) -> list[Precaution]:
+    """The prototype's precaution rules against a 5-day forecast.
+
+    `days`: forecast objects (Forecast rows or attribute-matching stubs),
+    ordered from today. `plants`: UserPlant entries from user_plant_traits().
+    Never tells the user to skip watering — no soil sensor exists (CR-8).
+    """
+    out = []
+
+    def find(pred):
+        return next((i for i, d in enumerate(days) if pred(d)), None)
+
+    hail_i = find(lambda d: d.weather_code in HAIL_CODES)
+    zonda_i = find(
+        lambda d: (
+            (d.temperature_max_c or 0) >= 32
+            and (d.wind_gusts_kmh or 0) >= 45
+            and (d.humidity_min_pct is not None and d.humidity_min_pct <= 20)
+        )
+    )
+    rain_i = find(lambda d: (d.precipitation_mm or 0) >= 20)
+    heat_i = find(lambda d: (d.temperature_max_c or 0) >= 32)
+    frost_i = find(lambda d: d.temperature_min_c is not None and d.temperature_min_c <= 2)
+
+    if hail_i is not None:
+        d = days[hail_i]
+        # every crop in a harvest space, plus soft-leaved ornamentals
+        ids = {p.key for p in plants if p.harvest_space or "softLeaf" in p.traits}
+        if ids:
+            out.append(
+                Precaution(
+                    key=f"granizo-{d.date:%Y-%m-%d}",
+                    date=d.date,
+                    kind="granizo",
+                    short="Cubrí la huerta del granizo",
+                    title=f"Cubrí la huerta y las plantas delicadas con tela antigranizo "
+                    f"o media sombra {_before_day(hail_i, d.date)}",
+                    text=f"{d.precipitation_probability or 0}% de probabilidad de tormenta "
+                    f"con granizo. Las hojas tiernas y los frutos se rompen con el golpe.",
+                    pids=tuple(sorted(ids)),
+                )
+            )
+    if zonda_i is not None:
+        d = days[zonda_i]
+        potted = {p.key for p in plants if p.potted}
+        out.append(
+            Precaution(
+                key=f"zonda-{d.date:%Y-%m-%d}",
+                date=d.date,
+                kind="zonda",
+                short="Regá temprano y protegé las macetas",
+                title="Regá temprano y protegé del viento caliente las plantas jóvenes "
+                "y las que están en maceta",
+                text=f"Zonda {_on_day(zonda_i, d.date)}, con hasta "
+                f"{d.temperature_max_c:g} °C y aire muy seco. "
+                f"La tierra de las macetas se seca en pocas horas.",
+                pids=tuple(sorted(potted)),
+            )
+        )
+    if rain_i is not None:
+        d = days[rain_i]
+        low = _plants_with(plants, "lowFruit")
+        if low:
+            out.append(
+                Precaution(
+                    key=f"lluvia-frutos-{d.date:%Y-%m-%d}",
+                    date=d.date,
+                    kind="lluvia-frutos",
+                    short="Levantá los frutos del suelo",
+                    title=f"Levantá los frutos del suelo {_before_day(rain_i, d.date)}",
+                    text=f"Se esperan {d.precipitation_mm:g} mm de lluvia. Los morrones, "
+                    f"tomates y frutillas apoyados en tierra mojada se pueden pudrir. "
+                    f"Poné paja abajo o atá las ramas bajas.",
+                    pids=tuple(sorted(low)),
+                )
+            )
+    # Only when the week brings meaningful rain; never says "skip watering"
+    # without a soil sensor — it teaches to check the soil first (CR-8).
+    total = sum(d.precipitation_mm or 0 for d in days)
+    if total >= 20:
+        wettest_i = max(range(len(days)), key=lambda i: days[i].precipitation_mm or 0)
+        d = days[wettest_i]
+        out.append(
+            Precaution(
+                key=f"lluvia-riego-{d.date:%Y-%m-%d}",
+                date=d.date,
+                kind="lluvia-riego",
+                short="Regá menos esta semana",
+                title="Regá menos esta semana",
+                text=f"Se esperan unos {total:g} mm de lluvia. Antes de regar, tocá la "
+                f"tierra: si está húmeda a 2 cm, esperá un día. Fijate que las "
+                f"macetas drenen bien.",
+            )
+        )
+    if heat_i is not None and heat_i != zonda_i:
+        # the Zonda precaution already covers heat on that day
+        d = days[heat_i]
+        hot = _plants_with(plants, "heatBolt")
+        if hot:
+            out.append(
+                Precaution(
+                    key=f"calor-{d.date:%Y-%m-%d}",
+                    date=d.date,
+                    kind="calor",
+                    short="Protegé del calor",
+                    title=f"Protegé del calor {_on_day(heat_i, d.date)}",
+                    text=f"Se esperan {d.temperature_max_c:g} °C. La lechuga se puede "
+                    f"espigar y las hojas de la hortensia, quemar. Regá temprano "
+                    f"y poné media sombra a la tarde.",
+                    pids=tuple(sorted(hot)),
+                )
+            )
+    if frost_i is not None:
+        d = days[frost_i]
+        tender = _plants_with(plants, "frostTender")
+        if tender:
+            out.append(
+                Precaution(
+                    key=f"helada-{d.date:%Y-%m-%d}",
+                    date=d.date,
+                    kind="helada",
+                    short="Tapá las plantas sensibles",
+                    title=f"Tapá las plantas sensibles {_night_of(frost_i, d.date)}",
+                    text=f"Se esperan {d.temperature_min_c:g} °C. Cubrilas con tela "
+                    f"antiheladas antes de que baje el sol.",
+                    pids=tuple(sorted(tender)),
+                )
+            )
+    return out
