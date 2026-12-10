@@ -237,25 +237,106 @@ async function drawRoots() {
   }
   const items = rootsData.items;
   const stage = $("#stage");
-  const scale = stageScale(stage);
-  const px = 1 / scale;
-  const W = space.w;
-  const depth = Math.max(40, ...items.map((i) => i.root_depth_cm));
-  const ground = 0;
-  const head = 30 * px; // two staggered label rows above the soil line
-  const vbH = depth + head + 8 * px;
-  const fs = 9.5 * px;
-  let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-2 * px} ${-head} ${W + 4 * px} ${vbH}" width="${Math.round(W * scale)}" height="${Math.round(vbH * scale)}" role="img" aria-label="Corte del suelo de ${esc(space.name)}: ${items.length} raíces a escala aproximada">`;
-  // soil bands (topsoil / subsoil / base), animated drop-in via .reveal
-  const bands = [[0, 0.35, "var(--bed)"], [0.35, 0.7, "color-mix(in srgb, var(--bed) 78%, var(--ink) 5%)"], [0.7, 1, "color-mix(in srgb, var(--bed) 60%, var(--ink) 10%)"]];
-  for (const [a, b, fill] of bands) {
-    s += `<g class="soil-band" style="animation-delay:${a * 180}ms"><rect x="0" y="${a * depth}" width="${W}" height="${(b - a) * depth}" fill="${fill}"/><line x1="0" y1="${a * depth}" x2="${W}" y2="${a * depth}" stroke="var(--bed-edge)" stroke-width="${px}"/></g>`;
-  }
-  s += `<line x1="0" y1="${ground}" x2="${W}" y2="${ground}" stroke="var(--bed-edge)" stroke-width="${2 * px}"/>`;
-  s += `<text class="ruler" x="${2 * px}" y="${-head + 10 * px}" font-size="${fs}">0</text>`;
-  for (let d = 50; d <= depth; d += 50) s += `<text class="ruler" x="${2 * px}" y="${d + 3 * px}" font-size="${fs}">${d}</text>`;
-  // overlap highlights: neighbours whose root spreads touch (competition)
+  const svgW = Math.max(240, stage.clientWidth || 300);
+
+  // fill the viewport between the header and the stats card, min ~360px
+  const top = stage.getBoundingClientRect().top;
+  const navH = ($(".nav")?.offsetHeight || 80) + 14;
+  const targetH = clamp(window.innerHeight - top - 108 - navH - 26, 360, 700);
+
+  const axisL = 34;                      // left gutter: depth labels
+  const padR = 8;                        // right gutter: nothing under the rail
+  const plotW = svgW - axisL - padR;
+  const sx = plotW / space.w;            // px per cm along the real width
+  const maxDepth = Math.max(60, ...items.map((i) => (i.pot ? 0 : i.root_depth_cm))) * 1.2;
+
+  // ---- label rows (above everything, leader lines down to each column) ----
+  const ROW_H = 16, MAX_ROWS = 4, fs = 10;
   const sorted = [...items].sort((a, b) => a.x - b.x);
+  const rowEnd = new Array(MAX_ROWS).fill(null);
+  const lbls = [];
+  for (const it of sorted) {
+    const cx = axisL + it.x * sx;
+    const lw = it.name.length * 5.9 + 12;
+    const lcx = clamp(cx, axisL - 26 + lw / 2, svgW - 4 - lw / 2);
+    let row = -1;
+    for (let r = 0; r < MAX_ROWS; r++) {
+      if (rowEnd[r] == null || lcx - lw / 2 - 4 > rowEnd[r]) { row = r; break; }
+    }
+    if (row < 0 && it.uid === selected) {
+      row = rowEnd.indexOf(Math.min(...rowEnd)); // selected always gets its name
+    }
+    if (row >= 0) {
+      rowEnd[row] = lcx + lw / 2;
+      lbls.push({ it, x: lcx, row });
+    }
+  }
+  const rowsUsed = lbls.length ? Math.max(...lbls.map((l) => l.row)) + 1 : 0;
+  const labelZone = rowsUsed * ROW_H + 8;
+
+  // ---- above-ground zone: pots sit ON the soil line, plants rise from it ----
+  const artH = 22;
+  const cols = new Map(); // uid -> {x, colTop, potW, potH, baseY}
+  let overH = artH + 6;
+  for (const it of items) {
+    const c = { x: axisL + it.x * sx, potW: 0, potH: 0 };
+    if (it.pot) {
+      c.potW = clamp(it.pot * sx, 34, 58);
+      c.potH = c.potW * 1.05;
+    }
+    c.colH = (it.pot ? c.potH : 0) + artH * 0.9;
+    cols.set(it.uid, c);
+    overH = Math.max(overH, c.colH + 4);
+  }
+  const gy = labelZone + overH;
+  const soilH = targetH - gy - 20;       // 20px bottom ruler strip
+  const sy = soilH / maxDepth;           // px per cm, vertical (exaggerated)
+  const exagger = Math.round((sy / sx) * 10) / 10;
+  const svgH = Math.round(gy + soilH + 20);
+  const yOf = (d) => gy + d * sy;
+
+  let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${svgW} ${svgH}" width="${svgW}" height="${svgH}" role="img" aria-label="Corte del suelo de ${esc(space.name)}: profundidad ${exagger > 1 ? `exagerada por ${dec(exagger)}` : "a escala"}, ${items.length} plantas">`;
+  s += `<defs>
+    <pattern id="r-dots" width="9" height="9" patternUnits="userSpaceOnUse"><circle cx="2" cy="2.5" r=".9" fill="var(--ink)" opacity=".09"/><circle cx="6.5" cy="7" r=".8" fill="var(--ink)" opacity=".07"/></pattern>
+    <pattern id="r-dash" width="13" height="11" patternUnits="userSpaceOnUse"><line x1="1" y1="3" x2="5" y2="3" stroke="var(--ink)" stroke-width=".8" opacity=".07"/><line x1="8" y1="8" x2="12" y2="8" stroke="var(--ink)" stroke-width=".8" opacity=".06"/></pattern>
+    <pattern id="r-caliche" width="11" height="10" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.2" fill="var(--ink)" opacity=".15"/><circle cx="8" cy="7.5" r=".9" fill="var(--ink)" opacity=".12"/></pattern>
+    <pattern id="r-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="var(--warn-bg)"/><line x1="0" y1="0" x2="0" y2="7" stroke="var(--warn)" stroke-width="1.4" opacity=".55"/></pattern>
+  </defs>`;
+
+  // soil bands at real depths: topsoil / subsoil / caliche / deep base
+  const bands = [
+    [0, 30, "var(--bed)", "r-dots", "tierra vegetal"],
+    [30, 60, "color-mix(in srgb, var(--bed) 80%, var(--ink) 6%)", "r-dash", "subsuelo"],
+    [60, 80, "color-mix(in srgb, var(--bed) 52%, var(--paper))", "r-caliche", "caliche"],
+    [80, maxDepth, "color-mix(in srgb, var(--bed) 62%, var(--ink) 10%)", "r-dash", "suelo profundo"],
+  ];
+  const layerNames = [];
+  for (const [a, b, fill, tex, name] of bands) {
+    if (a >= maxDepth) break;
+    const y0 = yOf(a), y1 = yOf(Math.min(b, maxDepth));
+    s += `<g class="soil-band" style="animation-delay:${a * 3}ms"><rect x="${axisL}" y="${y0}" width="${plotW}" height="${y1 - y0}" fill="${fill}"/><rect x="${axisL}" y="${y0}" width="${plotW}" height="${y1 - y0}" fill="url(#${tex})"/><line x1="${axisL}" y1="${y0}" x2="${axisL + plotW}" y2="${y0}" stroke="var(--bed-edge)" stroke-width="1" opacity=".6"/></g>`;
+    if (y1 - y0 >= 15) layerNames.push([name, (y0 + y1) / 2 + 3]);
+  }
+  if (space.depth && space.depth < maxDepth) {
+    s += `<rect x="${axisL}" y="${yOf(space.depth)}" width="${plotW}" height="3" fill="var(--ink)" opacity=".22"/>`;
+    layerNames.push(["fondo del cantero", yOf(space.depth) - 4]);
+  }
+  // depth axis: cm gridlines + ticks every 20 cm
+  for (let d = 0; d <= maxDepth; d += 20) {
+    const y = yOf(d);
+    s += `<line x1="${axisL - 5}" y1="${y}" x2="${axisL}" y2="${y}" stroke="var(--ink-3)" stroke-width="1"/>`;
+    if (d > 0) s += `<line x1="${axisL}" y1="${y}" x2="${axisL + plotW}" y2="${y}" stroke="var(--ink-3)" stroke-width="1" stroke-dasharray="2 5" opacity=".28"/>`;
+    s += `<text class="depth-tick" x="${axisL - 8}" y="${y + 3}" text-anchor="end" font-size="9">${d}</text>`;
+  }
+  s += `<line x1="${axisL}" y1="${gy}" x2="${axisL}" y2="${yOf(maxDepth)}" stroke="var(--ink-3)" stroke-width="1" opacity=".5"/>`;
+  // width ruler along the bottom edge
+  s += `<line x1="${axisL}" y1="${svgH - 14}" x2="${axisL + plotW}" y2="${svgH - 14}" stroke="var(--ink-3)" stroke-width="1" opacity=".4"/>`;
+  for (let m = 0; m * 100 <= space.w; m++) {
+    const x = axisL + m * 100 * sx;
+    s += `<line x1="${x}" y1="${svgH - 16}" x2="${x}" y2="${svgH - 12}" stroke="var(--ink-3)" stroke-width="1"/>`;
+    s += `<text class="depth-tick" x="${x}" y="${svgH - 3}" text-anchor="${m === 0 ? "start" : "middle"}" font-size="8.5">${m}${m === space.w / 100 ? " m" : ""}</text>`;
+  }
+  // competition zones: neighbour root spreads that touch (hatch = compiten por agua)
   for (let i = 0; i < sorted.length; i++) {
     for (let j = i + 1; j < sorted.length; j++) {
       const A = sorted[i], B = sorted[j];
@@ -264,38 +345,69 @@ async function drawRoots() {
       const r = Math.min(A.x + A.root_spread_cm / 2, B.x + B.root_spread_cm / 2);
       if (r - l <= 1) continue;
       const d = Math.min(A.root_depth_cm, B.root_depth_cm);
-      s += `<rect class="overlap" x="${l}" y="${2 * px}" width="${r - l}" height="${d}" rx="${4 * px}"><title>Raíces que compiten</title></rect>`;
+      s += `<rect class="overlap" x="${axisL + l * sx}" y="${gy + 2}" width="${(r - l) * sx}" height="${d * sy}" rx="6"><title>Raíces que compiten por agua</title></rect>`;
     }
   }
-  const lastLbl = [null, null]; // stagger labels into two rows to avoid collisions
-  const lblRow = (x) => {
-    if (lastLbl[0] == null || x - lastLbl[0] > 55) { lastLbl[0] = x; return 0; }
-    if (lastLbl[1] == null || x - lastLbl[1] > 55) { lastLbl[1] = x; return 1; }
-    return -1; // crowded: the root stays tappable, just unlabeled
-  };
-  for (const it of sorted) {
+  // roots + pots + plant markers
+  const [aw, ah] = [120, 150];
+  const artW = artH * aw / ah;
+  sorted.forEach((it, idx) => {
+    const c = cols.get(it.uid);
     const f = it.frag;
-    const potH = it.pot ? Math.min(it.pot * 0.9, depth * 0.9) : 0;
-    const kx = it.pot ? (it.pot * 0.8) / (2 * f.spread_px) : it.root_spread_cm / (2 * f.spread_px);
-    const ky = it.pot ? (potH * 0.85) / f.depth_px : it.root_depth_cm / f.depth_px;
-    s += `<g class="rt" data-uid="${it.uid}" tabindex="0" role="button" aria-label="Raíces de ${esc(it.name)}">`;
-    if (it.pot) { // terracotta pot, side view
-      const r0 = it.pot / 2, r1 = r0 * 0.78;
-      s += `<path d="M${it.x - r0} ${2 * px} L${it.x - r1} ${potH} L${it.x + r1} ${potH} L${it.x + r0} ${2 * px} Z" fill="var(--pot)" fill-opacity=".85" stroke="var(--pot)" stroke-width="${px}"/>`;
-      s += `<rect x="${it.x - r0 - px}" y="${-1.5 * px}" width="${it.pot + 2 * px}" height="${4 * px}" rx="${px}" fill="var(--pot)"/>`;
+    const baseY = it.pot ? gy - c.potH + 3 : gy;
+    s += `<g class="rt" data-uid="${it.uid}" tabindex="0" role="button" aria-label="Raíces de ${esc(it.name)}${it.pot ? ", en maceta" : ""}">`;
+    // invisible hit column so thin root strokes stay easy to tap (44px min)
+    const hitW = Math.max(it.pot ? c.potW : it.root_spread_cm * sx, 44);
+    s += `<rect x="${c.x - hitW / 2}" y="${baseY - artH}" width="${hitW}" height="${artH + (it.pot ? c.potH : it.root_depth_cm * sy)}" fill="transparent"/>`;
+    if (it.uid === selected) {
+      const hw = it.pot ? c.potW : it.root_spread_cm * sx;
+      s += `<rect class="rt-hl" x="${c.x - hw / 2 - 5}" y="${baseY}" width="${hw + 10}" height="${it.pot ? c.potH - 3 : it.root_depth_cm * sy}" rx="8" fill="${it.color}" opacity=".14"/>`;
     }
-    s += `<g transform="translate(${it.x} ${ground})scale(${kx} ${ky})translate(${-f.cx} ${-f.soil_y})" class="rt-frag" fill="none">${f.svg}</g>`;
-    s += `<circle cx="${it.x}" cy="${-8 * px}" r="${3.2 * px}" fill="${it.color}"/>`;
-    const row = lblRow(it.x);
-    if (row >= 0) {
-      const ly = -head + (row ? 22 : 11) * px;
-      s += `<text x="${it.x}" y="${ly}" font-size="${fs}" text-anchor="middle">${esc(it.name)}</text>`;
-      if (row) s += `<line x1="${it.x}" y1="${ly + 2 * px}" x2="${it.x}" y2="${-11 * px}" stroke="var(--ink-3)" stroke-width="${0.6 * px}" stroke-dasharray="${1.5 * px} ${1.5 * px}"/>`;
+    if (it.pot) { // terracotta pot sitting on the soil line
+      const r0 = c.potW / 2, r1 = r0 * 0.8;
+      s += `<path d="M${c.x - r0} ${gy - c.potH} L${c.x - r1} ${gy} L${c.x + r1} ${gy} L${c.x + r0} ${gy - c.potH} Z" fill="var(--pot)" fill-opacity=".85" stroke="var(--pot)" stroke-width="1"/>`;
+      s += `<rect x="${c.x - r0 - 1.5}" y="${gy - c.potH - 3}" width="${c.potW + 3}" height="5" rx="2" fill="var(--pot)"/>`;
+      s += `<rect x="${c.x - r1 + 2}" y="${gy - 6}" width="${r1 * 2 - 4}" height="5" rx="2" fill="var(--pot-soil)"/>`;
+      const kx = (c.potW * 0.7) / (2 * f.spread_px), ky = (c.potH * 0.72) / f.depth_px;
+      s += `<g class="rt-grow" style="animation-delay:${idx * 60}ms"><g transform="translate(${c.x} ${gy - c.potH + 6})scale(${kx} ${ky})translate(${-f.cx} ${-f.soil_y})" fill="none">${f.svg}</g></g>`;
+    } else {
+      const kx = (it.root_spread_cm * sx) / (2 * f.spread_px), ky = (it.root_depth_cm * sy) / f.depth_px;
+      s += `<g class="rt-grow" style="animation-delay:${idx * 60}ms"><g transform="translate(${c.x} ${gy})scale(${kx} ${ky})translate(${-f.cx} ${-f.soil_y})" fill="none">${f.svg}</g></g>`;
+      s += `<circle cx="${c.x}" cy="${gy - 1.5}" r="2.6" fill="${it.color}"/>`;
     }
+    // small plant drawing above ground as the column marker
+    const mk = CATALOG[it.pid]?.marker || "";
+    s += `<svg class="rt-art" x="${c.x - artW / 2}" y="${baseY - artH}" width="${artW}" height="${artH}" viewBox="0 0 ${aw} ${ah}">${mk}</svg>`;
     s += `</g>`;
+  });
+  // band names sit on top of the roots, right edge, with a soil halo
+  for (const [name, y] of layerNames) {
+    s += `<text class="layer-name" x="${axisL + plotW - 6}" y="${y}" text-anchor="end">${name}</text>`;
   }
+  // labels on top, leader lines down to each column
+  for (const l of lbls) {
+    const { it, x, row } = l;
+    const c = cols.get(it.uid);
+    const ly = labelZone - 6 - row * ROW_H;
+    s += `<text class="rt-lbl" x="${x}" y="${ly}" font-size="${fs}" text-anchor="middle"${it.uid === selected ? ' style="font-weight:700"' : ""}>${esc(it.name)}</text>`;
+    s += `<line class="lbl-leader" x1="${x}" y1="${ly + 3}" x2="${c.x}" y2="${gy - c.colH - 2}" stroke-width=".8"/>`;
+  }
+  s += `<line x1="${axisL}" y1="${gy}" x2="${axisL + plotW}" y2="${gy}" stroke="var(--bed-edge)" stroke-width="2"/>`;
   s += `</svg>`;
-  stage.innerHTML = `<div class="roots reveal" style="width:100%">${s}<p class="roots-note">Corte de tierra a escala aproximada: profundidad y expansión según el catálogo${space.depth ? ` · tierra de ${space.depth} cm` : ""}.</p></div>`;
+
+  const rows = sorted.map((it) => `<button class="rt-row" data-act="rt-pick" data-uid="${it.uid}" aria-pressed="${selected === it.uid}">
+      <span class="swatch" style="--c:${it.color}"></span>
+      <span class="grow"><b>${esc(it.name)}</b><span>${esc(it.root_type)} · ↓${it.root_depth_cm} cm · ↔${it.root_spread_cm} cm${it.pot ? " · en maceta" : ""}</span></span>
+    </button>`).join("")
+    || `<p class="roots-note">Todavía no hay plantas en este espacio.</p>`;
+  stage.innerHTML = `<div class="roots reveal">${s}
+    <div class="roots-legend">
+      <span><i class="lg-hatch"></i>Raíces que compiten por agua</span>
+      <span>${potGlyph()}En maceta, sobre la tierra</span>
+      <span class="mono">Profundidad en cm${exagger > 1.05 ? ` ×${dec(exagger)}` : ""} · ancho a escala de ${fmtM(space.w)} m</span>
+    </div>
+    <p class="roots-note">Corte del suelo a escala aproximada, según el catálogo. El eje vertical se estira para ver las raíces; el caliche es la capa dura típica de Mendoza.</p>
+    <section class="roots-list"><h3>Raíces en este corte</h3>${rows}</section></div>`;
   if (reduceMotion()) $(".roots", stage).classList.remove("reveal");
   stage.querySelectorAll(".rt").forEach((g) => {
     g.addEventListener("click", () => openPlant(g.dataset.uid));
@@ -652,6 +764,10 @@ document.addEventListener("click", (e) => {
       viewMode = viewMode === "roots" ? "top" : "roots";
       drawSpace();
       break;
+    case "rt-pick": // tap a row in "Raíces en este corte": highlight its root
+      selected = selected === uid ? null : uid;
+      drawSpace();
+      break;
     case "jump": {
       closeSheet(true); selected = uid; drawSpace();
       const g = document.querySelector(`.pl[data-uid="${uid}"]`);
@@ -715,5 +831,5 @@ if (!prefs.seenLegend) {
 let resizeT;
 window.addEventListener("resize", () => {
   clearTimeout(resizeT);
-  resizeT = setTimeout(() => { if (viewMode === "top") drawSpace(); }, 120);
+  resizeT = setTimeout(() => drawSpace(), 120);
 });
