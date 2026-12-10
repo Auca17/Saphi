@@ -1,6 +1,7 @@
 # Render Blueprint for the Saphi M1 web service.
-# Deploys from `main`. DATABASE_URL comes from Neon (set it in the Render
-# dashboard when creating the service — see docs/DEPLOY.md).
+# Deploys from `main`. DATABASE_URL is the Supabase *Session pooler* string
+# (IPv4 — Render has no IPv6) with ?sslmode=require appended; set it in the
+# Render dashboard when creating the service — see docs/DEPLOY.md.
 services:
   - type: web
     name: saphi
@@ -20,7 +21,7 @@ services:
         generateValue: true
       - key: DEBUG
         value: "false"
-      # The values below depend on your Render URL and Neon database; the
+      # The values below depend on your Render URL and Supabase database; the
       # dashboard asks for them when you apply this blueprint.
       - key: ALLOWED_HOSTS
         sync: false

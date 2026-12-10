@@ -1,19 +1,26 @@
-# Deploy Saphi to Render + Neon
+# Deploy Saphi to Render + Supabase
 
 Step-by-step for the founder. You create the accounts; the repo already has
 everything else. Total time: ~15 minutes.
 
 **What gets created:** a Render **Web Service** (runs Django + gunicorn,
-serves HTTPS at `https://<name>.onrender.com`) connected to a **Neon**
-Postgres database. Render redeploys automatically on every push to `main`.
+serves HTTPS at `https://<name>.onrender.com`) connected to the existing
+**Supabase** Postgres database (project `saphi`, ref `vcgehkmktbeywdgkwqor`,
+region sa-east-1 — São Paulo). Supabase is used **only as Postgres**: Django
+keeps its own auth, migrations and admin. Render redeploys automatically on
+every push to `main`.
 
-## 1. Create the Neon database
+## 1. Get the Supabase connection string
 
-1. Sign up at [neon.tech](https://neon.tech) → **New project** → name it
-   `saphi`, region closest to your users, Postgres 16+.
-2. After it is created, copy the **connection string** on the dashboard
-   (the one starting with `postgresql://`, including `?sslmode=require`).
-   Keep it — it is your `DATABASE_URL`.
+1. Open the Supabase project → **Project Settings → Database** →
+   **Reset database password** and save the new password somewhere safe.
+2. In the dashboard's **Connect** dialog, copy the **Session pooler**
+   connection string. Use the pooler — not the direct `db.*.supabase.co`
+   host — because the direct host is IPv6-only and Render has no IPv6.
+   It looks like:
+   `postgresql://postgres.vcgehkmktbeywdgkwqor:<password>@aws-1-sa-east-1.pooler.supabase.com:5432/postgres`
+3. Paste in the password from step 1 and append `?sslmode=require` to the
+   string. That is your `DATABASE_URL`.
 
 ## 2. Deploy the Render web service
 
@@ -26,7 +33,7 @@ Postgres database. Render redeploys automatically on every push to `main`.
    |---|---|
    | `ALLOWED_HOSTS` | `<your-service>.onrender.com` (no `https://`, no trailing `/`) |
    | `CSRF_TRUSTED_ORIGINS` | `https://<your-service>.onrender.com` |
-   | `DATABASE_URL` | the Neon connection string from step 1 |
+   | `DATABASE_URL` | the Supabase Session pooler string from step 1 |
    | `FOUNDER_CONTACT_EMAIL` | the email shown on `/privacidad/` for data requests |
 
    `DJANGO_SECRET_KEY` is generated for you. `DEBUG=false` is already set —
@@ -80,6 +87,12 @@ if something is wrong, the lock-in lasts a year.
 
 - **No real-time:** the free Render plan sleeps after inactivity; the first
   hit after sleep takes ~30 s. Upgrade later if it matters.
+- **Supabase free tier pauses** the project after 7 days of inactivity —
+  the site then fails until you restore it from the Supabase dashboard
+  (one click, no data loss). Hitting the site regularly keeps it awake.
+- **Connection pooling:** `DATABASES["default"]` already sets
+  `conn_max_age=600` (10-minute persistent connections), which is
+  compatible with the Session pooler — no change needed.
 - **Phone on the same Wi-Fi** (local dev): pages work over `http://`, but the
   service worker and "install app" need HTTPS — test installation on the
   Render URL.
