@@ -1,0 +1,68 @@
+{% extends "onboarding/guide_base.html" %}
+{% load i18n %}
+
+{% block guide_title %}{% translate "¿Qué espacio tenés?" %}{% endblock %}
+
+{% block inner %}
+<h2>{% translate "¿Qué espacio tenés?" %}</h2>
+<p class="muted">{% translate "Elegí el tipo y un tamaño parecido al tuyo. Después lo podés ajustar." %}</p>
+
+<div class="choices" role="radiogroup" aria-label="{% translate "Tipo de espacio" %}">
+  {% for g in groups %}
+  <label>
+    <input type="radio" name="type" value="{{ g.type }}"{% if g.type == selected_type %} checked{% endif %}>
+    <span class="opt">{{ g.label }}</span>
+  </label>
+  {% endfor %}
+</div>
+
+{% for g in groups %}
+<div class="preset-grid" data-presets="{{ g.type }}"{% if g.type != selected_type %} hidden{% endif %}>
+  <div class="choices">
+    {% for p in g.presets %}
+    <label>
+      <input type="radio" name="preset" value="{{ p.index }}"{% if g.type == selected_type %}{% if preset == p.index or not preset and forloop.first %} checked{% endif %}{% endif %}>
+      <span class="opt">{{ p.label }}</span>
+    </label>
+    {% endfor %}
+    <label>
+      <input type="radio" name="preset" value="custom"{% if g.type == selected_type and preset == "custom" %} checked{% endif %}>
+      <span class="opt">{% translate "Otras medidas" %}</span>
+    </label>
+  </div>
+  <div class="form custom-dims">
+    <div class="field">
+      <label for="id_w_m">{% translate "Ancho (m)" %}</label>
+      <input id="id_w_m" name="w_m" inputmode="decimal" autocomplete="off" value="{{ w_m }}">
+    </div>
+    <div class="field">
+      <label for="id_l_m">{% translate "Largo (m)" %}</label>
+      <input id="id_l_m" name="l_m" inputmode="decimal" autocomplete="off" value="{{ l_m }}">
+    </div>
+  </div>
+</div>
+{% endfor %}
+
+<script>
+/* Show only the preset group of the checked type; on a switch, re-check
+   that group's first preset so the form always submits a preset. */
+(function () {
+  var groups = document.querySelectorAll("[data-presets]");
+  function current() {
+    var r = document.querySelector('input[name="type"]:checked');
+    return r ? r.value : "";
+  }
+  function sync() {
+    groups.forEach(function (g) {
+      g.hidden = g.dataset.presets !== current();
+      if (!g.hidden && !g.querySelector('input[name="preset"]:checked')) {
+        g.querySelector('input[name="preset"]').checked = true;
+      }
+    });
+  }
+  document.querySelectorAll('input[name="type"]').forEach(function (r) {
+    r.addEventListener("change", sync);
+  });
+})();
+</script>
+{% endblock %}
