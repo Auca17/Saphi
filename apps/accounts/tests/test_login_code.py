@@ -104,3 +104,48 @@ class TestCheck:
         code, _ = issue("Vecina@Example.com")
         row = EmailLoginCode.objects.get(email="vecina@example.com")
         assert row.verify(code) == EmailLoginCode.Result.OK
+
+
+class TestConcurrentVerify:
+    """Two requests holding stale copies of the same row must not race."""
+
+    def two_rows(self, email=EMAIL):
+        """Two stale instances of the same database row."""
+        return (
+            EmailLoginCode.objects.get(email=email),
+            EmailLoginCode.objects.get(email=email),
+        )
+
+    def test_only_one_concurrent_success_is_accepted(self):
+        code, _ = issue()
+        first, second = self.two_rows()
+        results = [first.verify(code), second.verify(code)]
+        assert results.count(EmailLoginCode.Result.OK) == 1
+        assert not EmailLoginCode.objects.filter(email=EMAIL).exists()
+
+    def test_wrong_attempts_are_counted_atomically(self):
+        code, _ = issue()
+        wrong = "000000" if code != "000000" else "111111"
+        # attempts at 3; two stale copies each try a wrong code: the DB
+        # must record both attempts (4, then 5) — not lose one to a
+        # read-modify-write race.
+        EmailLoginCode.objects.filter(email=EMAIL).update(attempts=3)
+        first, second = self.two_rows()
+        assert first.verify(wrong) == EmailLoginCode.Result.INVALID
+        assert second.verify(wrong) == EmailLoginCode.Result.LOCKED
+        assert EmailLoginCode.objects.get(email=EMAIL).attempts == 5
+
+    def test_attempts_never_exceed_the_max_under_contention(self):
+        code, _ = issue()
+        wrong = "000000" if code != "000000" else "111111"
+        EmailLoginCode.objects.filter(email=EMAIL).update(
+            attempts=EmailLoginCode.MAX_ATTEMPTS - 1
+        )
+        copies = [
+            EmailLoginCode.objects.get(email=EMAIL),
+            EmailLoginCode.objects.get(email=EMAIL),
+            EmailLoginCode.objects.get(email=EMAIL),
+        ]
+        results = [row.verify(wrong) for row in copies]
+        assert EmailLoginCode.Result.OK not in results
+        assert EmailLoginCode.objects.get(email=EMAIL).attempts == EmailLoginCode.MAX_ATTEMPTS
