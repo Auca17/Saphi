@@ -1,0 +1,151 @@
+"""JSON payloads for the sandbox client.
+
+Field names mirror the prototype (`w`, `l`, `sx`, `sy`, `h`, `pot`, `uid`,
+`x`, `y`, `a`/`b`/`sev`/`type`/`conf`/`text`/`fix` on issues) so
+`static/js/sandbox.js` stays close to the prototype's rendering code.
+SVG art strings are generated server-side by saphi_art — inner markup the
+client nests in a <svg viewBox="0 0 120 150">.
+"""
+
+from django.utils import timezone
+
+from apps.catalog.models import Plant
+from saphi_art import get_species, growth_strip_svg, plant_inner_svg, plant_svg, root_frag
+from saphi_art.descriptors import STAGE_LABELS
+from saphi_art.render import H as ART_H
+from saphi_art.render import W as ART_W
+
+from .engine import compute_issues, stats_dict, sun_dict
+from .growth import growth_stage
+from .models import Placement, Space
+
+
+def space_dict(space: Space) -> dict:
+    return {
+        "id": space.pk,
+        "name": space.name,
+        "kind": space.kind,
+        "w": space.width_cm,
+        "l": space.length_cm,
+        "depth": space.depth_cm,
+        "cell": space.cell_size_cm,
+        "orientation_deg": space.orientation_deg,
+        "irrigation": space.irrigation,
+        "season": space.season,
+        "soil_ph": float(space.soil_ph) if space.soil_ph is not None else None,
+    }
+
+
+def plant_dict(plant, *, marker: bool = True) -> dict:
+    """Catalog entry for the client; `marker` is the mature-stage drawing."""
+    d = {
+        "slug": plant.slug,
+        "name": plant.name,
+        "sci": plant.scientific_name,
+        "g": plant.g,
+        "kind": plant.kind,
+        "family": plant.family,
+        "h": plant.height_cm_max,
+        "sx": plant.spread_x_cm_max,
+        "sy": plant.spread_y_cm_max,
+        "spacing": plant.spacing_cm,
+        "sun": plant.sun,
+        "water": plant.water,
+        "ph": [float(plant.ph_min), float(plant.ph_max)],
+        "life": plant.get_lifecycle_display(),
+        "days": (
+            [plant.days_to_harvest_min, plant.days_to_harvest_max]
+            if plant.days_to_harvest_min
+            else None
+        ),
+        "count": plant.default_count,
+        "rarity": plant.rarity,
+        "color": plant.color,
+        "native": plant.native,
+        "invasive": plant.invasive,
+        "invasive_ar": plant.invasive_ar,
+        "pollinator": plant.pollinator,
+        "root_depth_cm": plant.root_depth_cm_max,
+        "root_spread_cm": plant.root_spread_cm_max,
+        "art_key": plant.art_key,
+        "art_viewbox": [ART_W, ART_H],
+    }
+    if marker:
+        d["marker"] = plant_inner_svg(plant.art_key, "fruto")
+    return d
+
+
+def placement_dict(pl: Placement, *, today=None) -> dict:
+    return {
+        "uid": pl.pk,
+        "pid": pl.plant.slug,
+        "x": pl.x_cm,
+        "y": pl.y_cm,
+        "sx": pl.sx,
+        "sy": pl.sy,
+        "h": pl.h,
+        "pot": pl.pot_diameter_cm,
+        "count": pl.count if pl.count is not None else pl.plant.default_count,
+        "planted": pl.planted_at.isoformat() if pl.planted_at else None,
+        "stage": growth_stage(pl.plant, pl.planted_at, today=today),
+    }
+
+
+def space_state(space: Space) -> dict:
+    """Full sandbox state: embedded in the page and re-fetched on changes."""
+    issues = compute_issues(space)
+    today = timezone.localdate()
+    return {
+        "space": space_dict(space),
+        "sun": sun_dict(space),
+        "catalog": [plant_dict(p) for p in Plant.objects.filter(kind=space.kind)],
+        "plants": [
+            placement_dict(pl, today=today) for pl in space.placements.select_related("plant")
+        ],
+        "issues": issues,
+        "stats": stats_dict(space, issues),
+    }
+
+
+def sheet_payload(pl: Placement) -> dict:
+    """Plant sheet extras: stage art, the highlighted growth strip, labels."""
+    key = pl.plant.art_key
+    stage = growth_stage(pl.plant, pl.planted_at)
+    species = get_species(key)
+    return {
+        "placement": placement_dict(pl),
+        "plant": plant_dict(pl.plant, marker=False),
+        "stage": stage,
+        "stage_label": STAGE_LABELS[stage] if stage != "fruto" else species.final_stage_label,
+        "art": plant_svg(key, stage, size=120),
+        "strip": growth_strip_svg(key, current=stage),
+    }
+
+
+def roots_payload(space: Space) -> dict:
+    """Root fragments for the cross-section, scaled to catalog centimeters.
+
+    Each item carries the drawn metrics so the client can do
+    translate(x soilY) scale(catSpread/(2*spreadPx) catDepth/depthPx)
+    translate(-cx -soilY) — an approximation, flagged as such in the UI.
+    """
+    items = []
+    for pl in space.placements.select_related("plant"):
+        stage = growth_stage(pl.plant, pl.planted_at)
+        frag = root_frag(pl.plant.art_key, stage, color=pl.plant.color)
+        items.append(
+            {
+                "uid": pl.pk,
+                "pid": pl.plant.slug,
+                "name": pl.plant.name,
+                "x": pl.x_cm,
+                "pot": pl.pot_diameter_cm,
+                "root_depth_cm": pl.plant.root_depth_cm_max or 40,
+                "root_spread_cm": pl.plant.root_spread_cm_max or 40,
+                "root_type": pl.plant.get_root_type_display(),
+                "frag": frag,
+                "color": pl.plant.color,
+                "h": pl.h,
+            }
+        )
+    return {"space": space_dict(space), "items": items}

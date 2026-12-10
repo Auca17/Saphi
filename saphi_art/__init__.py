@@ -20,8 +20,8 @@ from saphi_art.descriptors import (
     species_keys,
     stage_label,
 )
-from saphi_art.render import plant_svg
-from saphi_art.sheets import growth_strip_svg, root_svg
+from saphi_art.render import plant_inner_svg, plant_svg
+from saphi_art.sheets import growth_strip_svg, root_frag, root_svg
 
 __all__ = [
     "CONFUSABLE_GROUPS",
@@ -30,7 +30,9 @@ __all__ = [
     "Species",
     "get_species",
     "growth_strip_svg",
+    "plant_inner_svg",
     "plant_svg",
+    "root_frag",
     "root_svg",
     "species_keys",
     "stage_label",

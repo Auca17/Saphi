@@ -1,0 +1,25 @@
+"""Spaces: sandbox page + the JSON API consumed by static/js/sandbox.js."""
+
+from django.urls import path
+
+from . import api, views
+
+urlpatterns = [
+    path("espacios/nuevo/", views.space_create, name="space-create"),
+    path("espacios/ejemplo/<str:kind>/", views.space_example, name="space-example"),
+    path("espacios/<int:pk>/", views.sandbox, name="sandbox"),
+    path("api/espacios/<int:pk>/", api.space_state_view, name="api-space"),
+    path("api/espacios/<int:pk>/raices/", api.roots_view, name="api-space-roots"),
+    path("api/espacios/<int:pk>/plantas/", api.placement_create_view, name="api-placement-create"),
+    path(
+        "api/espacios/<int:pk>/plantas/<int:pid>/",
+        api.placement_view,
+        name="api-placement",
+    ),
+    path(
+        "api/espacios/<int:pk>/plantas/<int:pid>/hoja/",
+        api.placement_sheet_view,
+        name="api-placement-sheet",
+    ),
+    path("api/espacios/<int:pk>/editar/", api.space_view, name="api-space-edit"),
+]

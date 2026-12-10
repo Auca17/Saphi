@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block app_class %}has-nav{% endblock %}
+{% block title %}{{ page_title }} · Saphi{% endblock %}
+
+{% block content %}
+<header class="topbar appbar">
+  <div class="title-row"><h1>{{ page_title }}</h1></div>
+</header>
+
+{% if spaces %}
+<section class="panel glass" aria-label="{{ page_title }}">
+  {% for s in spaces %}
+  <a class="row space-row" href="{% url "sandbox" s.pk %}">
+    <div class="grow">
+      <h3>{{ s.name }}</h3>
+      <p class="mono">{{ s.dims_label }} ·
+        {{ s.placements.count }} {% if s.placements.count == 1 %}{% translate "planta" %}{% else %}{% translate "plantas" %}{% endif %}</p>
+    </div>
+    <svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg>
+  </a>
+  {% endfor %}
+</section>
+{% else %}
+<section class="panel glass empty-cta">
+  <div>
+    <h3>{% if kind == "garden" %}{% translate "Todavía no dibujaste tu jardín" %}{% else %}{% translate "Todavía no dibujaste tu huerta" %}{% endif %}</h3>
+    <p class="muted">{% translate "Creá tu primer espacio en un minuto, o mirá cómo funciona con un ejemplo." %}</p>
+  </div>
+  <form method="post" action="{% url "space-example" kind %}">
+    {% csrf_token %}
+    <button class="btn" type="submit"><svg class="ic sm" aria-hidden="true"><use href="#i-sprout"/></svg>
+      {% blocktranslate %}Ver el ejemplo “{{ example_name }}”{% endblocktranslate %}
+    </button>
+  </form>
+</section>
+{% endif %}
+
+<section class="section">
+  <h2>{% translate "Nuevo espacio" %}</h2>
+  <form class="panel glass sheet-panel" method="post" action="{% url "space-create" %}">
+    {% csrf_token %}
+    <input type="hidden" name="kind" value="{{ kind }}">
+    <div class="form">
+      <div class="field full">
+        <label for="f-name">{% translate "Nombre" %}</label>
+        <input id="f-name" name="name" maxlength="60" placeholder="{% if kind == "garden" %}Frente de casa{% else %}Cantero del fondo{% endif %}" required>
+      </div>
+      <div class="field">
+        <label for="f-w">{% translate "Ancho (m)" %}</label>
+        <input id="f-w" name="w_m" inputmode="decimal" placeholder="3,5" required>
+      </div>
+      <div class="field">
+        <label for="f-l">{% translate "Largo (m)" %}</label>
+        <input id="f-l" name="l_m" inputmode="decimal" placeholder="6" required>
+      </div>
+      <div class="field full">
+        <label for="f-d">{% translate "Profundidad de tierra (cm, opcional)" %}</label>
+        <input id="f-d" name="depth_cm" inputmode="numeric" placeholder="40">
+        <span class="hint">{% translate "Sirve para canteros elevados y macetas." %}</span>
+      </div>
+      <div class="field full">
+        <label for="f-o">{% translate "Orientación (opcional)" %}</label>
+        <select class="input" id="f-o" name="orientation">
+          <option value="">{% translate "No sé / no importa" %}</option>
+          <option value="0">{% translate "El borde de arriba mira al norte" %}</option>
+          <option value="90">{% translate "El borde de arriba mira al este" %}</option>
+          <option value="180">{% translate "El borde de arriba mira al sur" %}</option>
+          <option value="270">{% translate "El borde de arriba mira al oeste" %}</option>
+        </select>
+        <span class="hint">{% translate "Con la orientación Saphi calcula mejor las sombras." %}</span>
+      </div>
+    </div>
+    <button class="btn primary" type="submit"><svg class="ic sm" aria-hidden="true"><use href="#i-plus"/></svg>{% translate "Crear espacio" %}</button>
+  </form>
+</section>
+{% endblock %}
+
+{% block nav %}{% include "partials/nav.html" %}{% endblock %}

@@ -113,6 +113,14 @@ class Plant(models.Model):
         return f"{self.name} ({self.scientific_name})"
 
     @property
+    def art_key(self):
+        """Species key in saphi_art: slug of the scientific name without the
+        subspecies tail ("Daucus carota subsp. sativus" -> "daucus-carota").
+        The "×" hybrid marker becomes "x" ("Fragaria × ananassa" ->
+        "fragaria-x-ananassa")."""
+        return slugify(self.scientific_name.replace("×", "x")).split("-subsp-")[0]
+
+    @property
     def flags(self):
         return {
             "invasive": self.invasive,
