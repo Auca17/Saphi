@@ -13,4 +13,5 @@ urlpatterns = [
     path("", include("apps.weather.urls")),
     path("", include("apps.spaces.urls")),
     path("", include("apps.gamification.urls")),
+    path("", include("apps.onboarding.urls")),
 ]
