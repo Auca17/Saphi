@@ -159,6 +159,7 @@ function sandboxSVG(scale) {
   }
   // larger first so small ones stay on top
   const order = [...space.plants].sort((a, b) => b.sx * b.sy - a.sx * a.sy);
+  const labels = [];
   for (const p of order) {
     const c = cat(p);
     const flag = flags[p.uid];
@@ -171,30 +172,64 @@ function sandboxSVG(scale) {
     }
     s += `<ellipse class="body" rx="${p.sx / 2}" ry="${p.sy / 2}" fill="${c.color}" stroke="${c.color}" stroke-width="${1.5 * px}"/>`;
     if (selected === p.uid) s += `<ellipse class="sel-ring" rx="${p.sx / 2 + 5 * px}" ry="${p.sy / 2 + 5 * px}" stroke-width="${2 * px}"/>`;
-    // species illustration, kept legible: only when big enough on screen
+    // species illustration as the marker; initial letter when it can't fit
     const mw = Math.min(p.sx, p.sy * 0.8) * 0.9;
-    if (mw * scale >= 26 && c.marker) {
+    if (mw * scale >= 15 && c.marker) {
       const [aw, ah] = c.art_viewbox;
       const w = mw, h = w * ah / aw;
       s += `<svg class="art" x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" viewBox="0 0 ${aw} ${ah}">${c.marker}</svg>`;
     } else {
-      s += `<circle r="${Math.max(2.5 * px, Math.min(p.sx, p.sy) * 0.07)}" fill="${c.color}"/>`;
+      const r = Math.max(4.5 * px, Math.min(p.sx, p.sy) * 0.12);
+      s += `<circle r="${r}" fill="${c.color}"/>`;
+      s += `<text class="pl-init" y="${2.6 * px}" font-size="${8 * px}" text-anchor="middle">${esc(c.name[0])}${p.count > 1 ? p.count : ""}</text>`;
     }
     const wpx = Math.min(p.sx, p.sy) * scale;
-    if (wpx >= 30) {
-      const label = c.name.length > 11 && wpx < 80 ? c.name.split(" ")[0] : c.name;
-      s += `<text y="${Math.min(p.sy / 2 - 5 * px, p.sy * 0.42)}" font-size="${10.5 * px}" stroke-width="${3 * px}" text-anchor="middle">${esc(label)}${p.count > 1 ? ` ×${p.count}` : ""}</text>`;
-    }
+    const label = c.name.length > 11 && wpx < 80 ? c.name.split(" ")[0] : c.name;
+    labels.push({ p, label, flag, inside: !flag && wpx >= 30 });
     if (flag) {
       const bx = (p.sx / 2) * 0.72, by = -(p.sy / 2) * 0.72;
       s += `<g transform="translate(${bx} ${by})"><circle r="${7 * px}" fill="var(--${flag})" stroke="var(--bed)" stroke-width="${1.5 * px}"/><path d="M0 ${-3.6 * px}V${0.8 * px}M0 ${3.2 * px}v${0.1 * px}" stroke="var(--paper)" stroke-width="${1.8 * px}" stroke-linecap="round"/></g>`;
     }
     s += `</g></g>`;
   }
+  // name labels: inside the footprint when it fits, else above the plant in
+  // staggered rows with collision avoidance (flagged plants go a row up so
+  // the attention badge stays clear); text never crosses the rail gutter.
+  s += `<g class="lbl-layer" font-size="${10.5 * px}">`;
+  const rowEnd = [null, null, null, null];
+  const rowY = (p, r) => p.y - p.sy / 2 - (7 + r * 13) * px;
+  for (const l of labels.sort((a, b) => a.p.x - b.p.x)) {
+    const { p, label, flag } = l;
+    if (l.inside) {
+      s += `<text class="pl-lbl" x="${p.x}" y="${p.y + Math.min(p.sy / 2 - 5 * px, p.sy * 0.42)}" stroke-width="${3 * px}" text-anchor="middle">${esc(label)}${p.count > 1 ? ` ×${p.count}` : ""}</text>`;
+      continue;
+    }
+    const lw = (label.length * 5.9 + 10 + (p.count > 1 ? 14 : 0)) * px;
+    const cx0 = clamp(p.x - (flag ? 6 * px : 0), -pad.l + lw / 2 + px, W + pad.r - lw / 2 - px);
+    let row = flag ? 1 : 0;
+    for (; row < rowEnd.length; row++) {
+      if (rowEnd[row] == null || cx0 - lw / 2 - 3 * px > rowEnd[row]) break;
+    }
+    if (row >= rowEnd.length) { // all rows busy: reuse the emptiest one
+      row = 0;
+      for (let r = 1; r < rowEnd.length; r++) if ((rowEnd[r] ?? -1e9) < (rowEnd[row] ?? -1e9)) row = r;
+    }
+    rowEnd[row] = cx0 + lw / 2;
+    const ly = rowY(p, row);
+    s += `<text class="pl-lbl" x="${cx0}" y="${ly}" stroke-width="${3 * px}" text-anchor="middle">${esc(label)}${p.count > 1 ? ` ×${p.count}` : ""}</text>`;
+    if (row > 0 || Math.abs(cx0 - p.x) > 2 * px) {
+      s += `<line class="lbl-leader" x1="${cx0}" y1="${ly + 3 * px}" x2="${p.x}" y2="${p.y - p.sy / 2 - px}" stroke-width="${0.7 * px}"/>`;
+    }
+  }
+  s += `</g>`;
   return s + `</svg>`;
 }
 
 /* ---------- roots cross-section (Ver raíces, S5) ---------- */
+/* Layout is computed in pixels (the viewBox is 1 unit = 1 px): the x axis
+   keeps the space's real width while the depth axis is stretched to fill
+   the space between the header and the stats card. The exaggeration is
+   labeled ("profundidad ×N") and the cm axis stays truthful. */
 async function drawRoots() {
   if (!rootsData) {
     try { rootsData = await api(`/raices/`); }
