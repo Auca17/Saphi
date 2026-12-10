@@ -1,5 +1,6 @@
 """growth_strip_svg and root_svg: labels, root types, stage scaling."""
 
+import re
 import xml.etree.ElementTree as ET
 
 import pytest
@@ -27,6 +28,23 @@ class TestGrowthStrip:
     def test_deterministic_and_self_contained(self):
         assert growth_strip_svg("zea-mays") == growth_strip_svg("zea-mays")
         assert "https://" not in growth_strip_svg("zea-mays")
+
+    def test_cells_reveal_left_to_right(self):
+        """Each stage cell fades in on open, staggered left-to-right."""
+        svg = growth_strip_svg("zea-mays")
+        assert svg.count('class="strip-cell"') == len(STAGES)
+        delays = [
+            float(d) for d in re.findall(r"animation-delay:([\d.]+)ms", svg)
+        ]
+        assert len(delays) == len(STAGES)
+        assert all(a < b for a, b in zip(delays, delays[1:]))
+
+    def test_current_stage_highlight_grows_in(self):
+        """The current-stage pill animates in, transform/opacity only."""
+        svg = growth_strip_svg("zea-mays", current="flor")
+        assert "strip-on" in svg
+        assert "@keyframes" in svg
+        assert "prefers-reduced-motion" in svg
 
 
 class TestRoots:

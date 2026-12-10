@@ -44,6 +44,17 @@
 .pl.lift .pl-b { transform: scale(1.04); filter: drop-shadow(0 5px 6px rgba(0,0,0,.2)); }
 .pl.settle .pl-b { animation: settle .12s ease-out; }
 @keyframes settle { 0% { transform: scale(1.06, .94); } 100% { transform: none; } }
+/* drop landing: dust puff of dots fading at the plant's base (emitted once) */
+.pl.settle .puff { pointer-events: none; }
+.pl.settle .puff .pd { fill: var(--bed-line); opacity: 0; animation: puffDot .55s ease-out forwards; }
+.pl.settle .puff .pd:nth-child(2) { animation-delay: .05s; }
+.pl.settle .puff .pd:nth-child(3) { animation-delay: .1s; }
+.pl.settle .puff .pd:nth-child(4) { animation-delay: .14s; }
+@keyframes puffDot { 0% { opacity: .6; transform: translateY(0); } 100% { opacity: 0; transform: translateY(-8px); } }
+/* attention badge pops in once when a new issue flags a plant */
+.pl .flag-badge { transform-box: fill-box; transform-origin: center; }
+.pl .flag-badge.pop { animation: badgePop .3s var(--ease) backwards; }
+@keyframes badgePop { 0% { transform: scale(.3); opacity: 0; } 60% { transform: scale(1.18); opacity: 1; } 100% { transform: scale(1); } }
 
 /* map key popover */
 .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--ink-2); }

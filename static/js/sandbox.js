@@ -16,6 +16,7 @@ let issues = state.issues;
 let stats = state.stats;
 let selected = null;
 let settleUid = null;
+let seenBadges = new Set(); // flag badges already popped, keyed uid:severity
 let rootsData = null; // cached /raices/ payload
 let viewMode = "top"; // "top" | "roots"
 
@@ -160,6 +161,7 @@ function sandboxSVG(scale) {
   // larger first so small ones stay on top
   const order = [...space.plants].sort((a, b) => b.sx * b.sy - a.sx * a.sy);
   const labels = [];
+  const flaggedNow = new Set();
   for (const p of order) {
     const c = cat(p);
     const flag = flags[p.uid];
@@ -187,11 +189,21 @@ function sandboxSVG(scale) {
     const label = c.name.length > 11 && wpx < 80 ? c.name.split(" ")[0] : c.name;
     labels.push({ p, label, flag, inside: !flag && wpx >= 30 });
     if (flag) {
+      const fkey = `${p.uid}:${flag}`;
+      flaggedNow.add(fkey);
+      const popCls = seenBadges.has(fkey) ? "" : " pop";
       const bx = (p.sx / 2) * 0.72, by = -(p.sy / 2) * 0.72;
-      s += `<g transform="translate(${bx} ${by})"><circle r="${7 * px}" fill="var(--${flag})" stroke="var(--bed)" stroke-width="${1.5 * px}"/><path d="M0 ${-3.6 * px}V${0.8 * px}M0 ${3.2 * px}v${0.1 * px}" stroke="var(--paper)" stroke-width="${1.8 * px}" stroke-linecap="round"/></g>`;
+      s += `<g class="flag-badge${popCls}" transform="translate(${bx} ${by})"><circle r="${7 * px}" fill="var(--${flag})" stroke="var(--bed)" stroke-width="${1.5 * px}"/><path d="M0 ${-3.6 * px}V${0.8 * px}M0 ${3.2 * px}v${0.1 * px}" stroke="var(--paper)" stroke-width="${1.8 * px}" stroke-linecap="round"/></g>`;
     }
-    s += `</g></g>`;
+    s += `</g>`;
+    if (settleUid === p.uid) {
+      // dust puff at the drop point: a few dots drifting up and fading
+      const pr = Math.max(p.sx, p.sy) * 0.3;
+      s += `<g class="puff">${[-1, -0.35, 0.3, 0.85].map((t) => `<circle class="pd" cx="${(t * pr).toFixed(1)}" cy="${(p.sy * 0.45).toFixed(1)}" r="${(1.6 + Math.abs(t)).toFixed(1)}"/>`).join("")}</g>`;
+    }
+    s += `</g>`;
   }
+  seenBadges = flaggedNow;
   // name labels: inside the footprint when it fits, else above the plant in
   // staggered rows with collision avoidance (flagged plants go a row up so
   // the attention badge stays clear); text never crosses the rail gutter.
