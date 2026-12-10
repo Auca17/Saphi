@@ -72,7 +72,30 @@ uv run python manage.py createsuperuser
 - On Android Chrome, the browser offers **"Install app"** (PWA needs HTTPS,
   which Render provides).
 
-## 6. Optional hardening
+## 6. Email for login codes
+
+Saphi has no passwords: people sign in with a 6-digit code emailed to them,
+so the site needs a real email backend before accounts can be used.
+
+- Until configured, emails fall back to the console backend (they appear in
+  the Render logs — fine for a first deploy, useless for real users).
+- Set these in Render → Environment:
+
+  | Variable | Value |
+  |---|---|
+  | `EMAIL_URL` | your provider's SMTP URL, e.g. `smtp+tls://user:password@smtp.provider.com:587` |
+  | `DEFAULT_FROM_EMAIL` | `Saphi <hola@yourdomain>` — match your provider's verified sender |
+
+  (`EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` and
+  `EMAIL_USE_TLS` also work if the provider gives you fields instead of a
+  URL; `EMAIL_URL` wins when both are set.)
+
+**Open question — provider not chosen yet.** Any SMTP service with a free
+tier works (e.g. Brevo, Resend via SMTP, Amazon SES). Needs a verified
+sender address, which usually means a domain. Pick one when the domain is
+decided; deliverability for 6-digit codes is the only requirement.
+
+## 7. Optional hardening
 
 Once the site is confirmed working over HTTPS, set in the dashboard:
 

@@ -5,21 +5,25 @@ Two screens, /entrar/ and /entrar/codigo/. The pending email and a validated
 flow reveals whether an email already has an account.
 """
 
+from django.contrib.auth import get_user_model, login, logout
 from django.http import HttpResponse
 from django.shortcuts import redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
-from django.views.decorators.http import require_GET, require_http_methods
+from django.views.decorators.http import require_http_methods, require_POST
 
 from .emails import send_login_code
 from .forms import CodeForm, EmailForm
 from .models import EmailLoginCode
 from .rate_limit import client_ip, code_request_limited
 
+User = get_user_model()
+
 PENDING_EMAIL_KEY = "accounts_pending_email"
 NEXT_KEY = "accounts_next"
 
 TOO_MANY_REQUESTS = _("Demasiados intentos. Esperá unos minutos y probá de nuevo.")
+INVALID_CODE = _("Ese código no es válido o ya venció. Pedí uno nuevo.")
 
 
 def _is_htmx(request):
@@ -67,10 +71,33 @@ def entrar(request):
     return render(request, template, {"form": form, "error": error})
 
 
-@require_GET
+@require_http_methods(["GET", "POST"])
 def codigo(request):
-    """Code-entry screen; needs a pending email from the previous step."""
+    """Verify the code; on success start the session (creating the account)."""
     email = request.session.get(PENDING_EMAIL_KEY)
     if not email:
         return redirect("/entrar/")
-    return render(request, "accounts/codigo.html", {"email": email, "form": CodeForm()})
+
+    form = CodeForm(request.POST or None)
+    error = None
+    if request.method == "POST" and form.is_valid():
+        row = EmailLoginCode.objects.filter(email=email).first()
+        result = row.verify(form.cleaned_data["code"]) if row else EmailLoginCode.Result.INVALID
+        if result == EmailLoginCode.Result.OK:
+            # create_user, not get_or_create: it sets an unusable password.
+            user = User.objects.filter(email=email).first() or User.objects.create_user(email)
+            login(request, user)
+            request.session.pop(PENDING_EMAIL_KEY, None)
+            next_url = request.session.pop(NEXT_KEY, "")
+            return _redirect(request, next_url or "/inicio/")
+        error = TOO_MANY_REQUESTS if result == EmailLoginCode.Result.LOCKED else INVALID_CODE
+
+    template = "accounts/_code_form.html" if _is_htmx(request) else "accounts/codigo.html"
+    return render(request, template, {"email": email, "form": form, "error": error})
+
+
+@require_POST
+def salir(request):
+    """Log out — POST only, so it can never be triggered by a link."""
+    logout(request)
+    return _redirect(request, "/")
