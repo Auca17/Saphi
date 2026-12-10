@@ -305,7 +305,9 @@ def day_label(d: _date, today: _date, short: bool = False) -> str:
     if off <= 0:
         return "Hoy"
     if short:
-        return date_format(d, "D").capitalize()  # es-ar locale → "dom"
+        # es-ar locale → "dom"; Django drops the accents the prototype has.
+        label = date_format(d, "D").capitalize()
+        return {"Sab": "Sáb", "Mie": "Mié"}.get(label, label)
     if off == 1:
         return "Mañana"
     return _weekday(d).capitalize()
