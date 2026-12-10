@@ -1,0 +1,8 @@
+{% load i18n %}
+{# Bottom tab bar from the prototype: Inicio · Jardín · Cosecha · Perfil. #}
+<nav class="nav glass" aria-label="{% translate "Principal" %}">
+  <a href="{% url "inicio" %}" {% if nav_active == "inicio" %}aria-current="page"{% endif %}><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg>{% translate "Inicio" %}</a>
+  <a href="{% url "jardin" %}" {% if nav_active == "jardin" %}aria-current="page"{% endif %}><svg class="ic" aria-hidden="true"><use href="#i-leaf"/></svg>{% translate "Jardín" %}</a>
+  <a href="{% url "cosecha" %}" {% if nav_active == "cosecha" %}aria-current="page"{% endif %}><svg class="ic" aria-hidden="true"><use href="#i-basket"/></svg>{% translate "Cosecha" %}</a>
+  <a href="{% url "perfil" %}" {% if nav_active == "perfil" %}aria-current="page"{% endif %}><svg class="ic" aria-hidden="true"><use href="#i-user"/></svg>{% translate "Perfil" %}</a>
+</nav>

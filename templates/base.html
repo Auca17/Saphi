@@ -32,7 +32,7 @@
 </head>
 <body>
 {% include "icons.html" %}
-<div class="app">
+<div class="app {% block app_class %}{% endblock %}">
   <main class="screens">
     <div class="view">
       {% block content %}{% endblock %}

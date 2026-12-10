@@ -1,0 +1,68 @@
+"""App shell: /inicio/ placeholder and the four-tab bottom navigation."""
+
+import pytest
+
+pytestmark = pytest.mark.django_db
+
+
+@pytest.fixture
+def logged_client(client, django_user_model):
+    client.force_login(django_user_model.objects.create_user("vecina@example.com"))
+    return client
+
+
+class TestRequiresLogin:
+    @pytest.mark.parametrize("path", ["/inicio/", "/jardin/", "/cosecha/", "/perfil/"])
+    def test_anonymous_is_sent_to_entrar_with_next(self, client, path):
+        response = client.get(path)
+        assert response.status_code == 302
+        assert response["Location"] == f"/entrar/?next={path}"
+
+
+class TestInicio:
+    def test_renders_the_placeholder(self, logged_client):
+        response = logged_client.get("/inicio/")
+        html = response.content.decode()
+        assert response.status_code == 200
+        assert "<h1>Inicio</h1>" in html
+
+    def test_bottom_nav_has_the_four_tabs(self, logged_client):
+        html = logged_client.get("/inicio/").content.decode()
+        assert 'class="nav glass"' in html
+        assert 'href="/inicio/"' in html
+        assert 'href="/jardin/"' in html
+        assert 'href="/cosecha/"' in html
+        assert 'href="/perfil/"' in html
+        for label in ("Inicio", "Jardín", "Cosecha", "Perfil"):
+            assert label in html
+
+    def test_nav_marks_the_current_tab(self, logged_client):
+        html = logged_client.get("/inicio/").content.decode()
+        assert 'href="/inicio/" aria-current="page"' in html
+        assert 'href="/jardin/" aria-current="page"' not in html
+
+
+class TestPlaceholders:
+    @pytest.mark.parametrize(
+        ("path", "title", "tab"),
+        [
+            ("/jardin/", "Jardín", "jardin"),
+            ("/cosecha/", "Cosecha", "cosecha"),
+            ("/perfil/", "Perfil", "perfil"),
+        ],
+    )
+    def test_muy_pronto_placeholder(self, logged_client, path, title, tab):
+        html = logged_client.get(path).content.decode()
+        assert f"<h1>{title}</h1>" in html
+        assert "Muy pronto" in html
+        assert f'href="{path}" aria-current="page"' in html
+
+
+class TestPerfil:
+    def test_perfil_shows_email_and_logout_form(self, logged_client):
+        html = logged_client.get("/perfil/").content.decode()
+        assert "vecina@example.com" in html
+        assert 'action="/salir/"' in html
+        assert 'method="post"' in html
+        assert "csrfmiddlewaretoken" in html
+        assert "Cerrar sesión" in html
