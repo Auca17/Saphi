@@ -117,6 +117,39 @@ class TestVerify:
         assert "accounts_pending_email" not in client.session
 
 
+class TestVerifyBudgets:
+    """Guessing is bounded across re-issued codes, not just per code."""
+
+    MESSAGE = "Demasiados intentos. Esperá unos minutos y probá de nuevo."
+
+    def test_email_verify_budget_survives_reissued_codes(self, client):
+        # Ten wrong guesses across re-issued codes exhaust the per-email
+        # verify budget; a fresh code — and even a correct guess — is then
+        # rejected until the window passes.
+        codes = [request_code(client) for _ in range(4)]
+        wrong = "000000" if "000000" not in codes else "111111"
+        for _ in range(10):
+            verify(client, wrong)
+        fresh = request_code(client)  # 5th issue still fits the request budget
+        response = verify(client, fresh)
+        assert self.MESSAGE in response.content.decode()
+        assert not response.wsgi_request.user.is_authenticated
+
+    def test_ip_verify_budget_is_shared_across_emails(self):
+        from django.test import Client
+
+        clients = [Client() for _ in range(4)]
+        for index, c in enumerate(clients):
+            code = request_code(c, f"vecina{index}@example.com")
+            wrong = "000000" if code != "000000" else "111111"
+            for _ in range(8):
+                c.post(CODE_URL, {"code": wrong})
+        # 32 verify posts from one IP > the 30/hour budget.
+        response = clients[0].post(CODE_URL, {"code": "123456"})
+        assert self.MESSAGE in response.content.decode()
+        assert not response.wsgi_request.user.is_authenticated
+
+
 class TestNextRedirect:
     def test_safe_next_is_used_after_login(self, client):
         client.get(EMAIL_URL, {"next": "/catalogo/"})

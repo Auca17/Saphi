@@ -18,6 +18,13 @@ EMAIL_WINDOW_SECONDS = 15 * 60
 IP_LIMIT = 20
 IP_WINDOW_SECONDS = 60 * 60
 
+# Code-verification budgets. These live in the cache (not on the
+# EmailLoginCode row), so issuing a fresh code does NOT reset them — that
+# is what bounds guessing across re-issued codes.
+VERIFY_EMAIL_LIMIT = 10
+VERIFY_IP_LIMIT = 30
+VERIFY_WINDOW_SECONDS = 60 * 60
+
 GMAIL_DOMAINS = {"gmail.com", "googlemail.com"}
 
 
@@ -83,4 +90,20 @@ def code_request_limited(email, ip):
     ip_key = f"accounts:code:ip:{_digest(ip)}"
     spent_email = _spend(email_key, EMAIL_LIMIT, EMAIL_WINDOW_SECONDS)
     spent_ip = _spend(ip_key, IP_LIMIT, IP_WINDOW_SECONDS)
+    return spent_email or spent_ip
+
+
+def verify_attempt_limited(email, ip):
+    """Spend the per-email and per-IP verify budgets; True when spent.
+
+    Per code row, verification is already capped at MAX_ATTEMPTS — but an
+    attacker can keep requesting new codes to reset that counter. These
+    counters bound verify submissions per email (10/hour) and per client
+    IP (30/hour) across code re-issues. A legitimate user who burned the
+    budget with typos waits out the hour — see docs/accounts.md.
+    """
+    email_key = f"accounts:verify:email:{_digest(normalize_email(email))}"
+    ip_key = f"accounts:verify:ip:{_digest(ip)}"
+    spent_email = _spend(email_key, VERIFY_EMAIL_LIMIT, VERIFY_WINDOW_SECONDS)
+    spent_ip = _spend(ip_key, VERIFY_IP_LIMIT, VERIFY_WINDOW_SECONDS)
     return spent_email or spent_ip

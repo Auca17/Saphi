@@ -15,7 +15,7 @@ from django.views.decorators.http import require_http_methods, require_POST
 from .emails import send_login_code
 from .forms import CodeForm, EmailForm
 from .models import EmailLoginCode
-from .rate_limit import client_ip, code_request_limited
+from .rate_limit import client_ip, code_request_limited, verify_attempt_limited
 
 User = get_user_model()
 
@@ -81,8 +81,15 @@ def codigo(request):
     form = CodeForm(request.POST or None)
     error = None
     if request.method == "POST" and form.is_valid():
-        row = EmailLoginCode.objects.filter(email=email).first()
-        result = row.verify(form.cleaned_data["code"]) if row else EmailLoginCode.Result.INVALID
+        if verify_attempt_limited(email, client_ip(request)):
+            result = EmailLoginCode.Result.LOCKED
+        else:
+            row = EmailLoginCode.objects.filter(email=email).first()
+            result = (
+                row.verify(form.cleaned_data["code"])
+                if row
+                else EmailLoginCode.Result.INVALID
+            )
         if result == EmailLoginCode.Result.OK:
             # create_user, not get_or_create: it sets an unusable password.
             user = User.objects.filter(email=email).first() or User.objects.create_user(email)
