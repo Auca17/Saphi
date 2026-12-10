@@ -74,12 +74,13 @@ def test_fennel_harvest_shows_bulb():
     """Cosecha is the swollen white bulb at the soil line, not just a tall
     stalk: the base band above the ground ellipse must carry real bulb ink,
     clearly more than the bare stems draw at flor."""
+
     def base_ink(stage):
         mask = rasterize(plant_svg("foeniculum-vulgare", stage))
         return sum(
             mask[y][x]
-            for y in range(48, 54)      # ~SY-15 .. just above the ground
-            for x in range(14, 35)      # ~CX-16 .. CX+16
+            for y in range(48, 54)  # ~SY-15 .. just above the ground
+            for x in range(14, 35)  # ~CX-16 .. CX+16
             if mask[y][x]
         )
 

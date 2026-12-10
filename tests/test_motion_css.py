@@ -22,9 +22,23 @@ CSS_FILES = (
 # transform/opacity are compositor-cheap; stroke-dashoffset is paint-only.
 ALLOWED = {"transform", "opacity", "stroke-dashoffset"}
 LAYOUT_PROPS = {
-    "width", "height", "top", "left", "right", "bottom", "inset",
-    "margin", "padding", "border", "font-size", "line-height", "display",
-    "position", "gap", "flex", "grid",
+    "width",
+    "height",
+    "top",
+    "left",
+    "right",
+    "bottom",
+    "inset",
+    "margin",
+    "padding",
+    "border",
+    "font-size",
+    "line-height",
+    "display",
+    "position",
+    "gap",
+    "flex",
+    "grid",
 }
 
 
@@ -38,7 +52,7 @@ def keyframes(css: str):
             elif css[i] == "}":
                 depth -= 1
             i += 1
-        yield m.group(1), css[m.end():i - 1]
+        yield m.group(1), css[m.end() : i - 1]
 
 
 def animated_props(body: str) -> set[str]:
@@ -49,9 +63,7 @@ def css_sources() -> dict[str, str]:
     srcs = {p: (ROOT / p).read_text(encoding="utf-8") for p in CSS_FILES}
     for key in species_keys():
         srcs[f"saphi_art:{key}"] = plant_svg(key, "flor")
-    srcs["saphi_art:growth-strip"] = growth_strip_svg(
-        "lavandula-angustifolia", current="flor"
-    )
+    srcs["saphi_art:growth-strip"] = growth_strip_svg("lavandula-angustifolia", current="flor")
     return srcs
 
 
@@ -62,10 +74,7 @@ def test_keyframes_animate_only_cheap_props():
             extra = animated_props(body) - ALLOWED
             if extra:
                 bad[f"{src} :: {name}"] = sorted(extra)
-    assert not bad, (
-        "keyframes animate non-compositor properties (jank on low-end "
-        f"phones): {bad}"
-    )
+    assert not bad, f"keyframes animate non-compositor properties (jank on low-end phones): {bad}"
 
 
 def test_no_layout_property_is_ever_animated():

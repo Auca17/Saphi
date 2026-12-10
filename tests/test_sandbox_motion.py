@@ -34,9 +34,7 @@ class TestSettlePuff:
 
     def test_puff_animates_once(self):
         m = re.search(r"animation:\s*puffDot[^;}]*", CSS)
-        assert m and "forwards" in m.group(0), (
-            "puff must end invisible (forwards), not loop"
-        )
+        assert m and "forwards" in m.group(0), "puff must end invisible (forwards), not loop"
 
 
 class TestBadgePopOnce:

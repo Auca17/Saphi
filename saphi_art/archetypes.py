@@ -241,7 +241,11 @@ def _tree_spread(sp, stage, sc, cls, rng):
         (CX + 12, crown_y + 10),
     ]
     if stage == "flor":
-        out.append(f'<g class="{cls}">' + "".join(flower("pea", sp.flower_color, x, y, 1.0) for x, y in anchors) + "</g>")
+        out.append(
+            f'<g class="{cls}">'
+            + "".join(flower("pea", sp.flower_color, x, y, 1.0) for x, y in anchors)
+            + "</g>"
+        )
     elif stage == "fruto":
         out.append("".join(fruit("pod", sp.fruit_color, x, y, 0.9, 150) for x, y in anchors[:4]))
     return "".join(out)
@@ -309,7 +313,11 @@ def _tree_round(sp, stage, sc, cls, rng):
         (CX + canopy_r * 0.6, cy + canopy_r * 0.68),
     ]
     if stage == "flor":  # white racemes hang below the crown
-        out.append(f'<g class="{cls}">' + "".join(flower("raceme", sp.flower_color, x, y, 1.15) for x, y in anchors) + "</g>")
+        out.append(
+            f'<g class="{cls}">'
+            + "".join(flower("raceme", sp.flower_color, x, y, 1.15) for x, y in anchors)
+            + "</g>"
+        )
     elif stage == "fruto":  # flat brown pods hang below the crown
         out.append("".join(fruit("pod", sp.fruit_color, x, y - 2, 1.15, 168) for x, y in anchors))
     return "".join(out)
@@ -442,7 +450,11 @@ def climber(sp, stage, sc, cls):
         )
     if stage == "flor":
         anchors = [(CX + 10, SY - h * 0.42), (CX - 12, SY - h * 0.6), (CX + 2, top + 8)]
-        out.append(f'<g class="{cls}">' + "".join(flower(sp.flower_shape, sp.flower_color, x, y, 1.0) for x, y in anchors) + "</g>")
+        out.append(
+            f'<g class="{cls}">'
+            + "".join(flower(sp.flower_shape, sp.flower_color, x, y, 1.0) for x, y in anchors)
+            + "</g>"
+        )
     elif stage == "fruto":
         if sp.fruit_shape == "pod":  # bean pods hanging in a cluster
             pts = [(CX + 10, SY - h * 0.44), (CX - 12, SY - h * 0.6), (CX + 3, SY - h * 0.3)]
@@ -536,7 +548,11 @@ def veg_bush(sp, stage, sc, cls):
             out.append(leaf("lobed", sp.leaf_color, x, y, a, 1.9))
         if stage == "flor":
             pts = [(CX - 19, SY - 32), (CX + 18, SY - 30), (CX, SY - 44)]
-            out.append(f'<g class="{cls}">' + "".join(flower("trumpet", sp.flower_color, x, y, 1.4) for x, y in pts) + "</g>")
+            out.append(
+                f'<g class="{cls}">'
+                + "".join(flower("trumpet", sp.flower_color, x, y, 1.4) for x, y in pts)
+                + "</g>"
+            )
         elif stage == "fruto":  # green round squash resting at the base
             for x, y in ((CX - 20, SY - 7), (CX + 19, SY - 6)):
                 out.append(fruit("round", sp.fruit_color, x, y, 1.7))
@@ -700,8 +716,7 @@ def aromatic(sp, stage, sc, cls):
             out.append(
                 f'<path d="M{N(CX - 11)} {SY - 2}q-1 -7 2 -11M{CX} {SY - 2}v-12'
                 f'M{N(CX + 11)} {SY - 2}q1 -7 -2 -11" stroke="#B3A985" fill="none"'
-                f' stroke-width="1.1"/>'
-                + f'<path d="M{N(CX - 6)} {SY - 13}v-7M{CX} {SY - 14}v-8'
+                f' stroke-width="1.1"/>' + f'<path d="M{N(CX - 6)} {SY - 13}v-7M{CX} {SY - 14}v-8'
                 f'M{N(CX + 6)} {SY - 13}v-7" stroke="{STEM}" fill="none"'
                 f' stroke-width="1.8"/>'
             )

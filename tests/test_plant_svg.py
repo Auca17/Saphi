@@ -101,7 +101,7 @@ class TestWind:
         """An occasional stronger gust rides on top of the base sway: a
         longer-period keyframe animation on the outer plant group."""
         svg = plant_svg(key, "flor")
-        m = re.search(r'\.g\d+\{[^}]*animation:g\d+ ([\d.]+)s', svg)
+        m = re.search(r"\.g\d+\{[^}]*animation:g\d+ ([\d.]+)s", svg)
         assert m, f"{key}: no gust animation"
         assert 8 <= float(m.group(1)) <= 14.5, (
             f"{key}: gust every {m.group(1)}s, outside the ~8-14s band"
@@ -114,8 +114,8 @@ class TestWind:
         sway period but phase-shifted, so they trail the stems."""
         svg = plant_svg(key, "flor")
         assert 'class="v' in svg, f"{key}: no lagging bloom group at flor"
-        sway = re.search(r'animation:a\d+ ([\d.]+)s', svg)
-        bloom = re.search(r'animation:b\d+ ([\d.]+)s', svg)
+        sway = re.search(r"animation:a\d+ ([\d.]+)s", svg)
+        bloom = re.search(r"animation:b\d+ ([\d.]+)s", svg)
         assert sway and bloom
         assert float(sway.group(1)) == float(bloom.group(1)), (
             f"{key}: bloom period {bloom.group(1)}s != sway {sway.group(1)}s"
@@ -152,17 +152,14 @@ class TestReviewFixes:
         sp = get_species("salvia-rosmarinus")
         svg = plant_svg("salvia-rosmarinus", "flor", size=64)
         flower_groups = re.findall(
-            r'<g fill="' + sp.flower_color
-            + r'" transform="translate\([^)]*\)scale\(([\d.]+)\)"',
+            r'<g fill="' + sp.flower_color + r'" transform="translate\([^)]*\)scale\(([\d.]+)\)"',
             svg,
         )
         assert len(flower_groups) >= 8, (
             f"romero/flor: {len(flower_groups)} flowers, too sparse to read"
         )
         smallest = min(float(s) for s in flower_groups)
-        assert smallest >= 0.7, (
-            f"romero/flor: flower scale {smallest}, too small for 64 px"
-        )
+        assert smallest >= 0.7, f"romero/flor: flower scale {smallest}, too small for 64 px"
 
 
 class TestPairwiseRenderedDifference:

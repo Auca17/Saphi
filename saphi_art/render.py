@@ -25,11 +25,11 @@ def _wind_style(key: str) -> tuple[int, str]:
     """(suffix, <style>) — deterministic per-species sway phase/duration."""
     h = _phase(key)
     k = h % 997
-    dur1 = 3.6 + (h % 15) / 10        # base sway
+    dur1 = 3.6 + (h % 15) / 10  # base sway
     durg = 8.0 + ((h >> 6) % 61) / 10  # gust period, ~8-14 s
     d1 = -(h % 40) / 10
-    d2 = d1 - 0.5                      # bloom head trails the stem
-    dg = -((h >> 12) % 100) / 10       # desync gusts across species
+    d2 = d1 - 0.5  # bloom head trails the stem
+    dg = -((h >> 12) % 100) / 10  # desync gusts across species
     css = (
         f".w{k},.v{k},.g{k}{{transform-box:fill-box;transform-origin:50% 100%}}"
         f".w{k}{{animation:a{k} {dur1:.1f}s ease-in-out {d1:.1f}s infinite alternate}}"
@@ -61,10 +61,7 @@ def _ground() -> str:
 
 
 def _plant_body(sp, stage: str, k: int) -> str:
-    return (
-        f'<g class="g{k}"><g class="w{k}">'
-        f'{archetypes.draw(sp, stage, f"v{k}")}</g></g>'
-    )
+    return f'<g class="g{k}"><g class="w{k}">{archetypes.draw(sp, stage, f"v{k}")}</g></g>'
 
 
 @cache

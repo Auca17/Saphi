@@ -33,11 +33,9 @@ class TestGrowthStrip:
         """Each stage cell fades in on open, staggered left-to-right."""
         svg = growth_strip_svg("zea-mays")
         assert svg.count('class="strip-cell"') == len(STAGES)
-        delays = [
-            float(d) for d in re.findall(r"animation-delay:([\d.]+)ms", svg)
-        ]
+        delays = [float(d) for d in re.findall(r"animation-delay:([\d.]+)ms", svg)]
         assert len(delays) == len(STAGES)
-        assert all(a < b for a, b in zip(delays, delays[1:]))
+        assert all(a < b for a, b in zip(delays, delays[1:], strict=False))
 
     def test_current_stage_highlight_grows_in(self):
         """The current-stage pill animates in, transform/opacity only."""
