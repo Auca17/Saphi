@@ -1,0 +1,87 @@
+{% load static i18n art_tags %}<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% translate "Saphi — galería de arte" %}</title>
+<link rel="stylesheet" href="{% static 'css/tokens.css' %}">
+<link rel="stylesheet" href="{% static 'css/fonts.css' %}">
+<script>
+(function () {
+  var m = null;
+  try { m = localStorage.getItem("saphi-mode"); } catch (e) {}
+  if (m !== "day" && m !== "night") {
+    var h = new Date().getHours();
+    m = h >= 7 && h < 19 ? "day" : "night";
+  }
+  document.documentElement.dataset.mode = m;
+})();
+</script>
+<style>
+  body { margin: 0; background: var(--paper); color: var(--ink);
+         font-family: var(--f-body); }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 16px; }
+  h1 { font-family: var(--f-display); font-size: 1.4rem; margin: 8px 0; }
+  h2 { font-family: var(--f-display); font-size: 1.05rem; margin: 20px 0 6px; }
+  .hint { color: var(--ink-2); font-size: .85rem; }
+  .card { display: grid; grid-template-columns: 110px repeat(4, 1fr); gap: 4px;
+          align-items: end; padding: 10px 0; border-top: 1px solid var(--line); }
+  .who b { display: block; font-size: .85rem; }
+  .who i { color: var(--ink-3); font-size: .7rem; font-style: italic; }
+  .cell { text-align: center; }
+  .cell svg { max-width: 100%; height: auto; }
+  .cell span { display: block; color: var(--ink-3); font-size: .65rem; margin-top: 2px; }
+  .roots { display: grid; grid-template-columns: repeat(auto-fill, 88px); gap: 6px; }
+  .roots .cell { border: 1px solid var(--line); border-radius: var(--r-sm);
+                 padding: 4px; }
+  .roots .cell span { font-size: .6rem; }
+  .theme { position: fixed; top: 10px; right: 12px; background: var(--glass-strong);
+           border: 1px solid var(--line); border-radius: 999px; color: var(--ink);
+           padding: 8px 14px; font: inherit; cursor: pointer; }
+  @media (max-width: 560px) {
+    .card { grid-template-columns: 1fr 1fr; }
+    .who { grid-column: 1 / -1; }
+  }
+</style>
+</head>
+<body>
+<button class="theme" id="theme-toggle" type="button">{% translate "Día / Noche" %}</button>
+<div class="wrap">
+  <h1>{% translate "Ilustraciones de plantas" %}</h1>
+  <p class="hint">{% translate "Las 23 especies del catálogo × 4 etapas (brote, crecimiento, flor, cosecha/madurez), con viento leve y raíces." %}</p>
+
+  {% for item in species %}
+  <section class="card" id="{{ item.key }}">
+    <div class="who">
+      <b>{{ item.sp.name }}</b>
+      <i>{{ item.sp.sci }}</i>
+      <span>{{ item.key }}</span>
+    </div>
+    {% for stage in stages %}
+    <div class="cell">
+      {% plant_art item.key stage %}
+      <span>{{ stage }}</span>
+    </div>
+    {% endfor %}
+  </section>
+  {% endfor %}
+
+  <h2>{% translate "Raíces" %}</h2>
+  <div class="roots">
+    {% for item in species %}
+    <div class="cell">
+      {% plant_roots item.key %}
+      <span>{{ item.sp.name }}</span>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+<script>
+document.getElementById("theme-toggle").addEventListener("click", function () {
+  var el = document.documentElement;
+  el.dataset.mode = el.dataset.mode === "night" ? "day" : "night";
+  try { localStorage.setItem("saphi-mode", el.dataset.mode); } catch (e) {}
+});
+</script>
+</body>
+</html>
