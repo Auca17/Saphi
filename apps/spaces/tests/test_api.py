@@ -250,4 +250,8 @@ class TestSheetAndRoots:
         item = res.json()["items"][0]
         assert item["uid"] == pl.pk
         assert item["root_depth_cm"] == pl.plant.root_depth_cm_max
+        assert item["root_type"] == pl.plant.get_root_type_display()
+        assert item["color"] == pl.plant.color
+        # roots are tinted with the species color so they match the sandbox marker
+        assert pl.plant.color in item["frag"]["svg"]
         assert {"svg", "cx", "soil_y", "depth_px", "spread_px"} <= set(item["frag"])

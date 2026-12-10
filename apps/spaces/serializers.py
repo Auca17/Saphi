@@ -132,7 +132,7 @@ def roots_payload(space: Space) -> dict:
     items = []
     for pl in space.placements.select_related("plant"):
         stage = growth_stage(pl.plant, pl.planted_at)
-        frag = root_frag(pl.plant.art_key, stage)
+        frag = root_frag(pl.plant.art_key, stage, color=pl.plant.color)
         items.append(
             {
                 "uid": pl.pk,
@@ -142,6 +142,7 @@ def roots_payload(space: Space) -> dict:
                 "pot": pl.pot_diameter_cm,
                 "root_depth_cm": pl.plant.root_depth_cm_max or 40,
                 "root_spread_cm": pl.plant.root_spread_cm_max or 40,
+                "root_type": pl.plant.get_root_type_display(),
                 "frag": frag,
                 "color": pl.plant.color,
                 "h": pl.h,

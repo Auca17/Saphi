@@ -148,7 +148,7 @@ _ROOT_DRAW = {
 
 
 @cache
-def root_frag(species_key: str, stage: str) -> dict:
+def root_frag(species_key: str, stage: str, color: str | None = None) -> dict:
     """Root drawing fragment for the soil cross-section ("Ver raíces").
 
     Returns the inner <g> markup drawn around (cx, soil_y) plus the drawn
@@ -159,6 +159,8 @@ def root_frag(species_key: str, stage: str) -> dict:
 
     ``spread_px``/``depth_px`` are the drawing's natural half-width and depth
     in px; ``cx``/``soil_y`` locate the stem base inside the fragment.
+    ``color`` overrides the species' natural root color (the cross-section
+    tints each root with the plant's marker color so they can be told apart).
     """
     sp = get_species(species_key)
     _check_stage(stage)
@@ -168,9 +170,11 @@ def root_frag(species_key: str, stage: str) -> dict:
     spread = 8 + 34 * min(sp.root_spread, 260) / 260
     strokes, fills = _ROOT_DRAW[sp.root_type](sp, cx, y0, depth, spread)
     scale = {"brote": 0.3, "crecimiento": 0.65}.get(stage, 1.0)
+    if color:
+        fills = [f.replace(sp.root_color, color) for f in fills]
     svg = (
         f'<g transform="translate({cx} {y0})scale({scale})translate({-cx} {-y0})">'
-        f"{''.join(fills)}{_root_frag(strokes, sp.root_color)}</g>"
+        f"{''.join(fills)}{_root_frag(strokes, color or sp.root_color)}</g>"
     )
     return {"svg": svg, "cx": cx, "soil_y": y0, "depth_px": depth, "spread_px": spread}
 
