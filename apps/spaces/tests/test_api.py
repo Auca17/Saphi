@@ -8,6 +8,7 @@ from django.test import Client
 from django.urls import reverse
 
 import saphi_rules as rules
+from apps.catalog.glosslink import GlossLinker
 from apps.catalog.rules_adapter import all_pair_specs
 from apps.spaces.engine import issue_dict, to_rules_space
 from apps.spaces.example import seed_example
@@ -113,8 +114,11 @@ class TestSpaceState:
     def test_seeded_example_issues_match_engine(self, auth, user):
         space = seed_example(user, "garden")
         data = auth.get(api_url(space)).json()
+        # One shared linker, as the server builds it: each term links once.
+        linker = GlossLinker()
         expected = [
-            issue_dict(i) for i in rules.compute_issues(to_rules_space(space), all_pair_specs())
+            issue_dict(i, linker)
+            for i in rules.compute_issues(to_rules_space(space), all_pair_specs())
         ]
         assert data["issues"] == expected
         assert len(data["issues"]) > 0  # the example is designed to show issues

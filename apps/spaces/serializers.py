@@ -9,6 +9,7 @@ client nests in a <svg viewBox="0 0 120 150">.
 
 from django.utils import timezone
 
+from apps.catalog.glosslink import GlossLinker
 from apps.catalog.models import Plant
 from saphi_art import get_species, growth_strip_svg, plant_inner_svg, plant_svg, root_frag
 from saphi_art.descriptors import STAGE_LABELS
@@ -108,13 +109,26 @@ def space_state(space: Space) -> dict:
 
 
 def sheet_payload(pl: Placement) -> dict:
-    """Plant sheet extras: stage art, the highlighted growth strip, labels."""
+    """Plant sheet extras: stage art, the highlighted growth strip, labels.
+
+    `facts_html` carries the sheet's key facts with glossary terms linked
+    (one GlossLinker for the sheet, like the `gloss` tag does per page).
+    It lives only here — not on `plant_dict`, which is also embedded in
+    the sandbox catalog rows.
+    """
     key = pl.plant.art_key
     stage = growth_stage(pl.plant, pl.planted_at)
     species = get_species(key)
+    plant = plant_dict(pl.plant, marker=False)
+    linker = GlossLinker()
+    plant["facts_html"] = {
+        "sun": str(linker.link(pl.plant.get_sun_display())),
+        "ph": str(linker.link("pH")),
+        "life": str(linker.link(plant["life"])),
+    }
     return {
         "placement": placement_dict(pl),
-        "plant": plant_dict(pl.plant, marker=False),
+        "plant": plant,
         "stage": stage,
         "stage_label": STAGE_LABELS[stage] if stage != "fruto" else species.final_stage_label,
         "art": plant_svg(key, stage, size=120),
