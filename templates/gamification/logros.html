@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% load i18n static %}
+
+{% block app_class %}has-nav{% endblock %}
+{% block title %}{% translate "Logros" %} · Saphi{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/profile.css' %}">{% endblock %}
+
+{% block content %}
+<header class="subhead">
+  <a class="icon-btn glass" href="{% url "perfil" %}" aria-label="{% translate "Volver al perfil" %}"><svg class="ic up"><use href="#i-chev"/></svg></a>
+  <div class="grow">
+    <h1>{% translate "Logros" %}</h1>
+    <p class="muted">{% blocktranslate with e=earned t=total_tiers %}{{ e }} de {{ t }} niveles ganados{% endblocktranslate %}</p>
+  </div>
+</header>
+
+{% if new %}
+<section class="unlock-note" role="status" aria-live="polite">
+  <svg class="ic" aria-hidden="true"><use href="#i-trophy"/></svg>
+  <div>
+    <h2>{% translate "¡Nuevo logro!" %}</h2>
+    {% for chain, tier in new %}
+      <p>{{ chain.name }} · {{ chain.tier_name }}</p>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<section class="panel glass" aria-label="{% translate "Logros" %}">
+  <div class="stg">
+    {% for chain in chains %}
+    <div class="row ach{% if not chain.tier %} locked{% endif %}">
+      <span class="medal t{{ chain.tier }}{% if chain.key in new_keys %} pop{% endif %}" aria-hidden="true">
+        <svg class="ic"><use href="#i-{% if chain.tier %}{{ chain.icon }}{% else %}lock{% endif %}"/></svg>
+        {% if chain.tier %}<span class="num-badge">{{ chain.tier_roman }}</span>{% endif %}
+      </span>
+      <div class="grow">
+        <div class="ach-head">
+          <h3>{{ chain.name }}{% if chain.tier %} · {{ chain.tier_name }}{% endif %}</h3>
+          <span class="mono faint num">{% if chain.next %}{{ chain.value }}/{{ chain.next }}{% else %}{% translate "Listo" %}{% endif %}</span>
+        </div>
+        <p>{% if chain.next %}{% blocktranslate with n=chain.remaining u=chain.unit %}Faltan {{ n }} {{ u }}{% endblocktranslate %}{% else %}{% blocktranslate with v=chain.value u=chain.unit %}Completo · {{ v }} {{ u }}{% endblocktranslate %}{% endif %}</p>
+        <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"
+             aria-valuenow="{% widthratio chain.pct 1 100 %}"
+             aria-label="{% blocktranslate with n=chain.name %}Progreso de {{ n }}{% endblocktranslate %}">
+          <i style="width:{% widthratio chain.pct 1 100 %}%"></i>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+<p class="note">{% translate "Los logros se calculan con tu actividad real; no se pueden inflar." %}</p>
+{% endblock %}
+
+{% block nav %}{% include "partials/nav.html" %}{% endblock %}

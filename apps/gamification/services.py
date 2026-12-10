@@ -179,6 +179,10 @@ class Chain:
     def tier_roman(self) -> str:
         return ROMAN[self.tier]
 
+    @property
+    def remaining(self) -> int:
+        return self.next - self.value if self.next else 0
+
 
 def _chain(key: str, name: str, icon: str, unit: str, tiers: tuple, value: int) -> Chain:
     tier = sum(1 for t in tiers if value >= t)
