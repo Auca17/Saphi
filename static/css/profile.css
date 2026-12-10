@@ -51,7 +51,7 @@
 
 /* plant collection: 2-col grid of art tiles, undiscovered as silhouettes */
 .herb { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-@media (min-width: 380px) { .herb { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 24em) { .herb { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .coll-item { border-radius: var(--r-md); padding: 12px; display: flex; flex-direction: column; gap: 6px; min-width: 0; text-decoration: none; color: inherit; }
 .coll-item:hover { background: var(--line); }
 .coll-art { height: 56px; display: grid; place-items: start; }
