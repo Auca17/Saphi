@@ -3,7 +3,7 @@
   <div class="sh-head">
     <span class="pemo wx-pemo" style="--c:var(--leaf)">{% include "weather/_wx_icon.html" with icon=icon %}</span>
     <div class="grow">
-      <h2>{{ label }}</h2>
+      {% if htmx %}<h2>{{ label }}</h2>{% else %}<h1>{{ label }}</h1>{% endif %}
       <p class="muted">{{ summary }}</p>
     </div>
     {% if htmx %}
@@ -26,7 +26,7 @@
   </div>
   {% endfor %}
   <div class="section">
-    <h3>{% translate "Qué hacer" %}</h3>
+    <h2>{% translate "Qué hacer" %}</h2>
     <div class="issues">
       {% for p in precautions %}
       <div class="issue good">

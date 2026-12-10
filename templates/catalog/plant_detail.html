@@ -44,7 +44,7 @@
 
   {% if relations %}
   <div class="section">
-    <h3>{% gloss "Relación entre plantas" %}</h3>
+    <h2>{% gloss "Relación entre plantas" %}</h2>
     <div class="issues">
       {% for rel, other in relations %}
       <div class="issue {% if rel.kind == "good" %}good{% else %}warn{% endif %}">

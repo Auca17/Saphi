@@ -35,3 +35,19 @@ uv run ruff check .
 uv run ruff format --check .
 uv run pytest
 ```
+
+### Quality checks
+
+Browser QA (overflow, tap targets ≥ 44 px, axe-core on every page at 320/375/414 px, light and dark):
+
+```bash
+uv run python manage.py runserver 8008          # dev server must be running
+uv run python manage.py dev_qa_seed --email qa-mobile@saphi.test   # demo space + hail/Zonda forecast
+uv run --with websocket-client python scripts/measure_viewport.py
+```
+
+The script drives headless Chrome against the running server, logs in through the
+DEBUG-only `dev_login_cookie` command, and exits non-zero on any finding. Useful
+flags: `--widths 375`, `--no-axe`, `--only inicio sandbox`, `--shots` (PNG per page
+under `qa-shots/`). axe-core loads from a pinned cdnjs URL inside the script only —
+never shipped to users.

@@ -11,7 +11,9 @@
 /* nowrap is reserved for .pill (mobile-layout rule); the chip clips instead. */
 .chip-btn span { overflow: hidden; text-overflow: ellipsis; max-height: 2.9em; }
 .dims { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; color: var(--ink-2); }
-.dchip { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 999px; background: var(--line); color: var(--ink); font-weight: 600; font-size: 13px; }
+.dchip { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border-radius: 999px; background: var(--line); color: var(--ink); font-weight: 600; font-size: 13px; }
+/* Headings inside JS-rendered sheets/lists are h2 for heading order but keep the compact h3 look. */
+#sheet-body h2, .roots-list h2 { font-family: var(--f-body); font-size: 15px; font-weight: 600; letter-spacing: 0; }
 
 /* sandbox */
 .sandbox-row { position: relative; display: grid; grid-template-columns: minmax(0,1fr) 52px; gap: 10px; align-items: start; }

@@ -14,7 +14,7 @@
   {% for s in spaces %}
   <a class="row space-row" href="{% url "sandbox" s.pk %}">
     <div class="grow">
-      <h3>{{ s.name }}</h3>
+      <h2>{{ s.name }}</h2>
       <p class="mono">{{ s.dims_label }} ·
         {{ s.placements.count }} {% if s.placements.count == 1 %}{% translate "planta" %}{% else %}{% translate "plantas" %}{% endif %}</p>
     </div>
@@ -25,7 +25,7 @@
 {% else %}
 <section class="panel glass empty-cta">
   <div>
-    <h3>{% if kind == "garden" %}{% translate "Todavía no dibujaste tu jardín" %}{% else %}{% translate "Todavía no dibujaste tu huerta" %}{% endif %}</h3>
+    <h2>{% if kind == "garden" %}{% translate "Todavía no dibujaste tu jardín" %}{% else %}{% translate "Todavía no dibujaste tu huerta" %}{% endif %}</h2>
     <p class="muted">{% translate "Creá tu primer espacio en un minuto, o mirá cómo funciona con un ejemplo." %}</p>
   </div>
   <form method="post" action="{% url "space-example" kind %}">
