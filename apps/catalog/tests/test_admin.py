@@ -73,16 +73,8 @@ class TestGlossaryAdmin:
         assert response.status_code == 200
 
     def test_filters_by_category(self, staff_client):
-        from apps.catalog.models import GlossaryTerm
-
-        GlossaryTerm.objects.create(
-            term="Acequia",
-            slug="acequia",
-            short_definition="s",
-            explanation="e",
-            category="riego",
-        )
         html = staff_client.get(
             reverse("admin:catalog_glossaryterm_changelist"), {"category__exact": "riego"}
         ).content.decode()
         assert "Acequia" in html
+        assert "Zonda" not in html

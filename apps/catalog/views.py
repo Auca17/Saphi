@@ -92,7 +92,7 @@ def glossary_index(request):
         "groups": sorted(groups.items()),
         "q": q,
         "category": category,
-        "categories": GlossaryTerm.Category,
+        "categories": GlossaryTerm.Category.choices,
         "letters": sorted(groups),
     }
     if _is_htmx(request):

@@ -120,14 +120,14 @@ class TestPairRelation:
 class TestGlossaryTerm:
     def test_creates_with_required_fields(self):
         term = GlossaryTerm.objects.create(
-            term="Zonda",
-            slug="zonda",
+            term="Zonda test",
+            slug="zonda-test",
             short_definition="Viento caliente y seco que baja de la cordillera.",
             explanation="En Mendoza puede aparecer en cualquier época...",
             category=GlossaryTerm.Category.CLIMA,
         )
         assert term.category == "clima"
-        assert str(term) == "Zonda"
+        assert str(term) == "Zonda test"
 
     def test_short_definition_is_limited_to_200_chars(self):
         term = GlossaryTerm(
@@ -142,15 +142,15 @@ class TestGlossaryTerm:
 
     def test_related_terms_and_plants(self):
         a = GlossaryTerm.objects.create(
-            term="Suelo alcalino",
-            slug="suelo-alcalino",
+            term="Suelo alcalino test",
+            slug="suelo-alcalino-test",
             short_definition="s",
             explanation="e",
             category="suelo",
         )
         b = GlossaryTerm.objects.create(
-            term="pH",
-            slug="ph",
+            term="pH test",
+            slug="ph-test",
             short_definition="s",
             explanation="e",
             category="suelo",

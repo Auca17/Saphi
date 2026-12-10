@@ -82,35 +82,17 @@ class TestPlantDetail:
 
 class TestGlossaryAutoLink:
     def test_first_occurrence_of_a_term_is_linked(self, client):
-        GlossaryTerm.objects.create(
-            term="Perenne",
-            slug="perenne",
-            short_definition="Planta que vive varios años.",
-            explanation="...",
-            category="plantas",
-        )
         html = client.get("/catalogo/lavanda/").content.decode()
         assert html.count('href="/glosario/perenne/"') == 1
         assert "Perenne</a>" in html
 
     def test_alias_matches(self, client):
-        GlossaryTerm.objects.create(
-            term="Especie invasora",
-            slug="especie-invasora",
-            short_definition="s",
-            explanation="e",
-            category="plantas",
-            aliases=["invasora en Argentina"],
-        )
         html = client.get("/catalogo/acacia-negra/").content.decode()
         assert 'href="/glosario/especie-invasora/"' in html
 
-    def test_text_is_escaped(self, client):
+    def test_text_is_escaped(self):
         from apps.catalog.glosslink import GlossLinker
 
-        GlossaryTerm.objects.create(
-            term="pH", slug="ph", short_definition="s", explanation="e", category="suelo"
-        )
         linker = GlossLinker()
         out = str(linker.link('<img src=x onerror="x"> pH 7'))
         assert "<img" not in out
