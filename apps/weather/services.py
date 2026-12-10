@@ -10,6 +10,9 @@ import logging
 import time
 import urllib.parse
 import urllib.request
+from datetime import date as _date
+
+from django.utils.formats import date_format
 
 from apps.waitlist.models import Zone
 
@@ -132,3 +135,146 @@ def upsert_days(zone: Zone, days: list[dict]) -> int:
     for day in days:
         Forecast.objects.update_or_create(zone=zone.value, date=day.pop("date"), defaults=day)
     return len(days)
+
+
+# --- Alerts (BUILD.md §6 M4 / S2) -------------------------------------------
+
+HAIL_CODES = {96, 99}  # WMO thunderstorm with hail
+# Display order: most destructive first (the strip shows alerts[0]).
+ALERT_SEVERITY = ("granizo", "zonda", "helada", "lluvia", "calor")
+
+
+def alerts_for_day(d) -> list[str]:
+    """The alert ids for one forecast day, ordered by severity."""
+    found = set()
+    if d.weather_code in HAIL_CODES:
+        found.add("granizo")
+    if d.temperature_min_c is not None and d.temperature_min_c <= 2:
+        found.add("helada")
+    # Zonda heuristic (docs/weather.md): hot + gusty + very dry.
+    zonda = (
+        (d.temperature_max_c or 0) >= 32
+        and (d.wind_gusts_kmh or 0) >= 45
+        and (d.humidity_min_pct is not None and d.humidity_min_pct <= 20)
+    )
+    if zonda:
+        found.add("zonda")
+    elif (d.temperature_max_c or 0) >= 32:
+        found.add("calor")
+    if (d.precipitation_mm or 0) >= 20:
+        found.add("lluvia")
+    return [a for a in ALERT_SEVERITY if a in found]
+
+
+# Why each alert is amber — prototype copy, shown on the day detail sheet.
+ALERT_WHY = {
+    "granizo": (
+        "Está en ámbar porque hay chance de tormenta con granizo, que en pocos "
+        "minutos rompe hojas, flores y frutos."
+    ),
+    "zonda": (
+        "Está en ámbar porque se espera viento Zonda, caliente y muy seco, que "
+        "deshidrata las plantas en pocas horas."
+    ),
+    "helada": (
+        "Está en ámbar porque la mínima baja a 2 °C o menos, y las plantas "
+        "sensibles al frío pueden morir en una noche."
+    ),
+    "lluvia": (
+        "Está en ámbar porque se esperan más de 20 mm de lluvia: los frutos "
+        "bajos se pueden pudrir y las macetas, inundar."
+    ),
+    "calor": (
+        "Está en ámbar porque pasa los 32 °C: los cultivos de hoja se pueden "
+        "espigar y las hojas blandas, quemar."
+    ),
+}
+ALERT_LABELS = {
+    "granizo": "Granizo",
+    "zonda": "Zonda",
+    "helada": "Helada",
+    "lluvia": "Lluvia",
+    "calor": "Calor",
+}
+ALERT_ICONS = {
+    "granizo": "wx-hail",
+    "zonda": "wx-zonda",
+    "helada": "wx-frost",
+    "lluvia": "wx-rain",
+    "calor": "wx-heat",
+}
+
+
+def icon_for_day(d) -> str:
+    """Weather icon id for a day: primary alert, else the WMO code."""
+    alerts = alerts_for_day(d)
+    if alerts:
+        return ALERT_ICONS[alerts[0]]
+    code = d.weather_code or 0
+    if code in (0, 1):
+        return "wx-sun"
+    if code in (95, 96, 99):
+        return "wx-storm"
+    if code in (71, 73, 75, 77, 85, 86):
+        return "wx-frost"
+    if code >= 51:
+        return "wx-rain"
+    return "wx-cloud"
+
+
+ALERT_SUMMARY = {
+    "granizo": "Posible tormenta con granizo",
+    "zonda": "Viento Zonda: caliente y muy seco",
+    "helada": "Soleado, noche muy fría",
+    "lluvia": "Lluvia fuerte",
+    "calor": "Calor fuerte",
+}
+
+
+def _code_summary(code: int) -> str:
+    """Short Rioplatense summary for a WMO weather code."""
+    if code in (0, 1):
+        return "Despejado"
+    if code == 2:
+        return "Algo de nubes"
+    if code == 3:
+        return "Nublado"
+    if code in (45, 48):
+        return "Neblina"
+    if code in (51, 53, 55, 56, 57):
+        return "Llovizna"
+    if code in (61, 63, 65, 66, 67, 80, 81, 82):
+        return "Lluvia"
+    if code in (71, 73, 75, 77, 85, 86):
+        return "Nieve"
+    if code == 95:
+        return "Tormenta"
+    if code in HAIL_CODES:
+        return "Tormenta con granizo"
+    return "Variable"
+
+
+def summary_for_day(d) -> str:
+    """One-line summary shown under the day name (alert beats WMO code)."""
+    alerts = alerts_for_day(d)
+    return ALERT_SUMMARY[alerts[0]] if alerts else _code_summary(d.weather_code or 0)
+
+
+def _weekday(d: _date) -> str:
+    return date_format(d, "l")  # es-ar locale → "viernes"
+
+
+def day_label(d: _date, today: _date) -> str:
+    """'Hoy' / 'Mañana' / weekday name (capitalized), like the prototype."""
+    off = (d - today).days
+    if off <= 0:
+        return "Hoy"
+    if off == 1:
+        return "Mañana"
+    return _weekday(d).capitalize()
+
+
+def alert_title(alert: str) -> str:
+    """'Alerta de granizo' — lowercase, except the proper noun Zonda."""
+    label = "Zonda" if alert == "zonda" else ALERT_LABELS[alert].lower()
+    return f"Alerta de {label}"
