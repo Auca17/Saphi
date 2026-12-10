@@ -127,10 +127,10 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # client IP as the last XFF entry — see docs/DEPLOY.md.
 TRUSTED_PROXY_HOPS = env.int("TRUSTED_PROXY_HOPS", default=0)
 
-# Login rate limits live in the cache: they must be shared across workers
-# and survive restarts. DatabaseCache works with Supabase Postgres — no
-# Redis needed — but requires `manage.py createcachetable` (in render.yaml's
-# build). Tests and local dev use locmem.
+# Shared cache for production: DatabaseCache works with Supabase Postgres —
+# no Redis needed — but requires `manage.py createcachetable` (in render.yaml's
+# build). Tests and local dev use locmem. Login rate limits do NOT use the
+# cache: they are atomic fixed-window rows (accounts.RateLimitCounter).
 _cache_backend = env("CACHE_BACKEND", default="") or ("locmem" if DEBUG else "database")
 CACHES = {
     "default": {

@@ -1,17 +1,23 @@
-"""Rate limiting for login-code requests, backed by Django's cache.
+"""Rate limiting for login-code requests, backed by database counters.
 
 Two budgets are consumed on every request that passes validation:
-per email (5 per 15 min) and per client IP (20 per hour). The default
-locmem cache is enough for a single-instance deployment; production uses
-the database cache (see CACHES in settings) so budgets are shared across
-workers and survive restarts.
+per email (5 per 15 min) and per client IP (20 per hour). Counters are
+fixed-window rows in RateLimitCounter, incremented atomically with F(),
+so budgets are shared across workers, survive restarts, and keep their
+window on every database. (Django's DatabaseCache was not usable: its
+incr re-arms the default timeout and is not atomic.) A fixed window
+allows up to twice the limit across a window boundary; accepted.
 """
 
 import hashlib
 import ipaddress
+import time
+from datetime import UTC, datetime
 
 from django.conf import settings
-from django.core.cache import cache
+from django.db.models import F
+
+from .models import RateLimitCounter
 
 EMAIL_LIMIT = 5
 EMAIL_WINDOW_SECONDS = 15 * 60
@@ -75,12 +81,13 @@ def _digest(value):
 
 
 def _spend(key, limit, window):
-    """Count one hit against key; True when the budget is already spent."""
-    try:
-        count = cache.incr(key)
-    except ValueError:
-        cache.set(key, 1, timeout=window)
-        count = 1
+    """Count one hit against key's current window; True when already spent."""
+    bucket = int(time.time() // window)
+    bucket_key = f"{key}:{bucket}"
+    expires_at = datetime.fromtimestamp((bucket + 1) * window, tz=UTC)
+    RateLimitCounter.objects.get_or_create(key=bucket_key, defaults={"expires_at": expires_at})
+    RateLimitCounter.objects.filter(key=bucket_key).update(count=F("count") + 1)
+    count = RateLimitCounter.objects.values_list("count", flat=True).get(key=bucket_key)
     return count > limit
 
 

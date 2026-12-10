@@ -35,8 +35,12 @@ up to `TRUSTED_PROXY_HOPS` trusted entries (env, default 0 = ignore XFF;
 Render = 1). Entries are validated with `ipaddress`; anything invalid
 falls back to `REMOTE_ADDR`.
 
-Counters live in Django's cache — `DatabaseCache` in production (shared
-across workers, survives restarts), locmem in dev/tests.
+Counters are fixed-window rows in `RateLimitCounter`, incremented
+atomically with `F()` (shared across workers, survive restarts, same code
+in tests and production). Django's `DatabaseCache` was rejected: its `incr`
+re-arms the default timeout on every hit (a 300 s pause reset the budget)
+and is not atomic. A fixed window allows up to 2× the limit across a
+window boundary; accepted. `purge_login_codes` deletes expired counters.
 
 ## Threat model
 

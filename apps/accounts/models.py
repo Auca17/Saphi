@@ -140,3 +140,18 @@ class EmailLoginCode(models.Model):
 
     def __str__(self):
         return f"login code for {self.email}"
+
+
+class RateLimitCounter(models.Model):
+    """One fixed-window rate-limit bucket; incremented atomically with F().
+
+    Lives in the database instead of the cache: Django's DatabaseCache
+    re-arms the default timeout on every incr, which shortened windows.
+    """
+
+    key = models.CharField(max_length=128, unique=True)
+    count = models.PositiveIntegerField(default=0)
+    expires_at = models.DateTimeField(db_index=True)
+
+    def __str__(self):
+        return f"{self.key}={self.count}"
