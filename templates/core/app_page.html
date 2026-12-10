@@ -26,6 +26,7 @@
   </div>
 </section>
 {% endif %}
-
-{% include "partials/nav.html" %}
 {% endblock %}
+
+{# Sibling of .screens like the prototype: .view animates with transform, so the fixed nav must live outside it. #}
+{% block nav %}{% include "partials/nav.html" %}{% endblock %}
