@@ -9,6 +9,7 @@ Mobile-first web app to plan and care for gardens and home harvests, starting in
 - **Validation guide:** [`docs/validation/interview-guide.md`](docs/validation/interview-guide.md)
 - **Product context:** [`PRODUCT.md`](PRODUCT.md)
 - **Deploy:** [`docs/DEPLOY.md`](docs/DEPLOY.md)
+- **Procedural plant art:** [`docs/plant-art.md`](docs/plant-art.md) · staff gallery at `/arte/`
 
 ## Development
 
