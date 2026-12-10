@@ -14,7 +14,7 @@ User = get_user_model()
 
 @pytest.fixture
 def user():
-    return User.objects.create_user("ana@example.com")
+    return User.objects.create_user("ana@example.com", onboarding="done")
 
 
 @pytest.fixture
