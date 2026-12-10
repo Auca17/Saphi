@@ -1,0 +1,839 @@
+{
+  "meta": {
+    "generator": "scripts/gen_rule_fixtures.mjs",
+    "source": "prototype/saphi-prototype.html",
+    "generated_on": "2026-12-10",
+    "note": "Ground truth produced by the prototype's own JS. Regenerate with: node scripts/gen_rule_fixtures.mjs"
+  },
+  "plants": {
+    "lavender": {
+      "name": "Lavanda",
+      "g": "f",
+      "sci": "Lavandula angustifolia",
+      "kind": "garden",
+      "family": "Lamiaceae",
+      "h": 60,
+      "sx": 60,
+      "sy": 60,
+      "sun": "full",
+      "water": 2,
+      "ph": [
+        6.5,
+        8
+      ],
+      "life": "Perenne",
+      "rarity": 1,
+      "color": "#8A78B8",
+      "emoji": "💜",
+      "traits": [],
+      "days": null,
+      "count": null,
+      "sow_south": [],
+      "invasive": false,
+      "invasive_ar": false,
+      "allelopathic": false,
+      "pollinator": true,
+      "native": false
+    },
+    "rosemary": {
+      "name": "Romero",
+      "g": "m",
+      "sci": "Salvia rosmarinus",
+      "kind": "garden",
+      "family": "Lamiaceae",
+      "h": 120,
+      "sx": 90,
+      "sy": 90,
+      "sun": "full",
+      "water": 2,
+      "ph": [
+        6,
+        7.5
+      ],
+      "life": "Perenne",
+      "rarity": 1,
+      "color": "#5E8C6A",
+      "emoji": "🌿",
+      "traits": [],
+      "days": null,
+      "count": null,
+      "sow_south": [],
+      "invasive": false,
+      "invasive_ar": false,
+      "allelopathic": false,
+      "pollinator": false,
+      "native": false
+    },
+    "hydrangea": {
+      "name": "Hortensia",
+      "g": "f",
+      "sci": "Hydrangea macrophylla",
+      "kind": "garden",
+      "family": "Hydrangeaceae",
+      "h": 150,
+      "sx": 150,
+      "sy": 150,
+      "sun": "partial",
+      "water": 8,
+      "ph": [
+        5,
+        6.5
+      ],
+      "life": "Arbusto",
+      "rarity": 3,
+      "color": "#6C8EC4",
+      "emoji": "💐",
+      "traits": [
+        "heatBolt",
+        "softLeaf"
+      ],
+      "days": null,
+      "count": null,
+      "sow_south": [],
+      "invasive": false,
+      "invasive_ar": false,
+      "allelopathic": false,
+      "pollinator": false,
+      "native": false
+    },
+    "agapanthus": {
+      "name": "Agapanto",
+      "g": "m",
+      "sci": "Agapanthus praecox",
+      "kind": "garden",
+      "family": "Amaryllidaceae",
+      "h": 80,
+      "sx": 60,
+      "sy": 60,
+      "sun": "full",
+      "water": 4,
+      "ph": [
+        6,
+        7.5
+      ],
+      "life": "Perenne",
+      "rarity": 1,
+      "color": "#4F6FB0",
+      "emoji": "🌼",
+      "traits": [],
+      "days": null,
+      "count": null,
+      "sow_south": [],
+      "invasive": false,
+      "invasive_ar": false,
+      "allelopathic": false,
+      "pollinator": true,
+      "native": false
+    },
+    "salvia": {
+      "name": "Salvia mexicana",
+      "g": "f",
+      "sci": "Salvia leucantha",
+      "kind": "garden",
+      "family": "Lamiaceae",
+      "h": 80,
+      "sx": 60,
+      "sy": 60,
+      "sun": "full",
+      "water": 3,
+      "ph": [
+        6,
+        7.5
+      ],
+      "life": "Perenne",
+      "rarity": 3,
+      "color": "#9A4F86",
+      "emoji": "🌸",
+      "traits": [],
+      "days": null,
+      "count": null,
+      "sow_south": [],
+      "invasive": false,
+      "invasive_ar": false,
+      "allelopathic": false,
+      "pollinator": true,
+      "native": false
+    },
+    "mint": {
+      "name": "Menta",
+      "g": "f",
+      "sci": "Mentha spicata",
+      "kind": "garden",
+      "family": "Lamiaceae",
+      "h": 40,
+      "sx": 60,
+      "sy": 60,
+      "sun": "partial",
+      "water": 7,
+      "ph": [
+        6,
+        7.5
+      ],
+      "life": "Perenne",
+      "rarity": 1,
+      "color": "#3E9A6E",
+      "emoji": "☘️",
+      "traits": [],
+      "days": null,
+      "count": null,
+      "sow_south": [],
+      "invasive": true,
+      "invasive_ar": false,
+      "allelopathic": false,
+      "pollinator": false,
+      "native": false
+    },
+    "stipa": {
+      "name": "Flechilla",
+      "g": "f",
+      "sci": "Nassella tenuissima",
+      "kind": "garden",
+      "family": "Poaceae",
+      "h": 60,
+      "sx": 45,
+      "sy": 45,
+      "sun": "full",
+      "water": 2,
+      "ph": [
+        6,
+        8
+      ],
+      "life": "Gramínea",
+      "rarity": 3,
+      "color": "#B79B5C",
+      "emoji": "🌾",
+      "traits": [],
+      "days": null,
+      "count": null,
+      "sow_south": [],
+      "invasive": false,
+      "invasive_ar": false,
+      "allelopathic": false,
+      "pollinator": false,
+      "native": true
+    },
+    "azalea": {
+      "name": "Azalea",
+      "g": "f",
+      "sci": "Rhododendron simsii",
+      "kind": "garden",
+      "family": "Ericaceae",
+      "h": 100,
+      "sx": 90,
+      "sy": 90,
+      "sun": "partial",
+      "water": 7,
+      "ph": [
+        4.5,
+        6
+      ],
+      "life": "Arbusto",
+      "rarity": 3,
+      "color": "#C9607F",
+      "emoji": "🌺",
+      "traits": [
+        "heatBolt",
+        "softLeaf"
+      ],
+      "days": null,
+      "count": null,
+      "sow_south": [],
+      "invasive": false,
+      "invasive_ar": false,
+      "allelopathic": false,
+      "pollinator": false,
+      "native": false
+    },
+    "passion": {
+      "name": "Mburucuyá",
+      "g": "m",
+      "sci": "Passiflora caerulea",
+      "kind": "garden",
+      "family": "Passifloraceae",
+      "h": 300,
+      "sx": 60,
+      "sy": 40,
+      "sun": "full",
+      "water": 5,
+      "ph": [
+        6,
+        7.5
+      ],
+      "life": "Trepadora",
+      "rarity": 3,
+      "color": "#5B7FB5",
+      "emoji": "🏵️",
+      "traits": [],
+      "days": null,
+      "count": null,
+      "sow_south": [],
+      "invasive": false,
+      "invasive_ar": false,
+      "allelopathic": false,
+      "pollinator": true,
+      "native": true
+    },
+    "ceibo": {
+      "name": "Ceibo",
+      "g": "m",
+      "sci": "Erythrina crista-galli",
+      "kind": "garden",
+      "family": "Fabaceae",
+      "h": 500,
+      "sx": 400,
+      "sy": 400,
+      "sun": "full",
+      "water": 5,
+      "ph": [
+        5.5,
+        7.5
+      ],
+      "life": "Árbol",
+      "rarity": 8,
+      "color": "#B5452F",
+      "emoji": "🌳",
+      "traits": [],
+      "days": null,
+      "count": null,
+      "sow_south": [],
+      "invasive": false,
+      "invasive_ar": false,
+      "allelopathic": false,
+      "pollinator": true,
+      "native": true
+    },
+    "acacianegra": {
+      "name": "Acacia negra",
+      "g": "f",
+      "sci": "Gleditsia triacanthos",
+      "kind": "garden",
+      "family": "Fabaceae",
+      "h": 1200,
+      "sx": 800,
+      "sy": 800,
+      "sun": "full",
+      "water": 3,
+      "ph": [
+        6,
+        8
+      ],
+      "life": "Árbol",
+      "rarity": 1,
+      "color": "#4A5638",
+      "emoji": "🌳",
+      "traits": [],
+      "days": null,
+      "count": null,
+      "sow_south": [],
+      "invasive": false,
+      "invasive_ar": true,
+      "allelopathic": false,
+      "pollinator": false,
+      "native": false
+    },
+    "acaciablanca": {
+      "name": "Acacia blanca",
+      "g": "f",
+      "sci": "Robinia pseudoacacia",
+      "kind": "garden",
+      "family": "Fabaceae",
+      "h": 1500,
+      "sx": 800,
+      "sy": 800,
+      "sun": "full",
+      "water": 3,
+      "ph": [
+        6,
+        8
+      ],
+      "life": "Árbol",
+      "rarity": 1,
+      "color": "#8E9E6A",
+      "emoji": "🌳",
+      "traits": [],
+      "days": null,
+      "count": null,
+      "sow_south": [],
+      "invasive": false,
+      "invasive_ar": true,
+      "allelopathic": false,
+      "pollinator": false,
+      "native": false
+    },
+    "tomato": {
+      "name": "Tomate",
+      "g": "m",
+      "sci": "Solanum lycopersicum",
+      "kind": "harvest",
+      "family": "Solanaceae",
+      "h": 150,
+      "sx": 60,
+      "sy": 60,
+      "sun": "full",
+      "water": 7,
+      "ph": [
+        6,
+        6.8
+      ],
+      "life": "Anual",
+      "rarity": 1,
+      "color": "#C8553D",
+      "emoji": "🍅",
+      "traits": [
+        "lowFruit",
+        "frostTender"
+      ],
+      "days": [
+        70,
+        85
+      ],
+      "count": null,
+      "sow_south": [
+        8,
+        9,
+        10,
+        11
+      ],
+      "invasive": false,
+      "invasive_ar": false,
+      "allelopathic": false,
+      "pollinator": false,
+      "native": false
+    },
+    "basil": {
+      "name": "Albahaca",
+      "g": "f",
+      "sci": "Ocimum basilicum",
+      "kind": "harvest",
+      "family": "Lamiaceae",
+      "h": 40,
+      "sx": 30,
+      "sy": 30,
+      "sun": "full",
+      "water": 5,
+      "ph": [
+        6,
+        7.5
+      ],
+      "life": "Anual",
+      "rarity": 1,
+      "color": "#4E9A5B",
+      "emoji": "🍃",
+      "traits": [
+        "frostTender",
+        "heatBolt"
+      ],
+      "days": [
+        50,
+        60
+      ],
+      "count": null,
+      "sow_south": [
+        9,
+        10,
+        11,
+        12
+      ],
+      "invasive": false,
+      "invasive_ar": false,
+      "allelopathic": false,
+      "pollinator": false,
+      "native": false
+    },
+    "lettuce": {
+      "name": "Lechuga",
+      "g": "f",
+      "sci": "Lactuca sativa",
+      "kind": "harvest",
+      "family": "Asteraceae",
+      "h": 25,
+      "sx": 30,
+      "sy": 30,
+      "sun": "partial",
+      "water": 6,
+      "ph": [
+        6,
+        7
+      ],
+      "life": "Anual",
+      "rarity": 1,
+      "color": "#86B852",
+      "emoji": "🥬",
+      "traits": [
+        "heatBolt"
+      ],
+      "days": [
+        45,
+        55
+      ],
+      "count": null,
+      "sow_south": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        8,
+        9,
+        10,
+        11,
+        12
+      ],
+      "invasive": false,
+      "invasive_ar": false,
+      "allelopathic": false,
+      "pollinator": false,
+      "native": false
+    },
+    "carrot": {
+      "name": "Zanahoria",
+      "g": "f",
+      "sci": "Daucus carota subsp. sativus",
+      "kind": "harvest",
+      "family": "Apiaceae",
+      "h": 30,
+      "sx": 70,
+      "sy": 25,
+      "sun": "full",
+      "water": 5,
+      "ph": [
+        6,
+        7
+      ],
+      "life": "Anual",
+      "rarity": 1,
+      "color": "#D98236",
+      "emoji": "🥕",
+      "traits": [],
+      "days": [
+        70,
+        80
+      ],
+      "count": 14,
+      "sow_south": [
+        2,
+        3,
+        4,
+        8,
+        9,
+        10,
+        11
+      ],
+      "invasive": false,
+      "invasive_ar": false,
+      "allelopathic": false,
+      "pollinator": false,
+      "native": false
+    },
+    "onion": {
+      "name": "Cebolla",
+      "g": "f",
+      "sci": "Allium cepa",
+      "kind": "harvest",
+      "family": "Amaryllidaceae",
+      "h": 40,
+      "sx": 70,
+      "sy": 20,
+      "sun": "full",
+      "water": 4,
+      "ph": [
+        6,
+        7
+      ],
+      "life": "Bienal",
+      "rarity": 1,
+      "color": "#B49A6E",
+      "emoji": "🧅",
+      "traits": [],
+      "days": [
+        100,
+        120
+      ],
+      "count": 10,
+      "sow_south": [
+        3,
+        4,
+        5,
+        6
+      ],
+      "invasive": false,
+      "invasive_ar": false,
+      "allelopathic": false,
+      "pollinator": false,
+      "native": false
+    },
+    "pepper": {
+      "name": "Morrón",
+      "g": "m",
+      "sci": "Capsicum annuum",
+      "kind": "harvest",
+      "family": "Solanaceae",
+      "h": 70,
+      "sx": 45,
+      "sy": 45,
+      "sun": "full",
+      "water": 6,
+      "ph": [
+        6,
+        6.8
+      ],
+      "life": "Anual",
+      "rarity": 1,
+      "color": "#D29A2E",
+      "emoji": "🫑",
+      "traits": [
+        "lowFruit",
+        "frostTender"
+      ],
+      "days": [
+        70,
+        90
+      ],
+      "count": null,
+      "sow_south": [
+        8,
+        9,
+        10
+      ],
+      "invasive": false,
+      "invasive_ar": false,
+      "allelopathic": false,
+      "pollinator": false,
+      "native": false
+    },
+    "zucchini": {
+      "name": "Zapallito",
+      "g": "m",
+      "sci": "Cucurbita pepo",
+      "kind": "harvest",
+      "family": "Cucurbitaceae",
+      "h": 60,
+      "sx": 100,
+      "sy": 100,
+      "sun": "full",
+      "water": 7,
+      "ph": [
+        6,
+        7.5
+      ],
+      "life": "Anual",
+      "rarity": 1,
+      "color": "#3E7A45",
+      "emoji": "🥒",
+      "traits": [
+        "lowFruit",
+        "frostTender"
+      ],
+      "days": [
+        45,
+        60
+      ],
+      "count": null,
+      "sow_south": [
+        9,
+        10,
+        11,
+        12
+      ],
+      "invasive": false,
+      "invasive_ar": false,
+      "allelopathic": false,
+      "pollinator": false,
+      "native": false
+    },
+    "corn": {
+      "name": "Maíz",
+      "g": "m",
+      "sci": "Zea mays",
+      "kind": "harvest",
+      "family": "Poaceae",
+      "h": 200,
+      "sx": 40,
+      "sy": 40,
+      "sun": "full",
+      "water": 6,
+      "ph": [
+        5.8,
+        7
+      ],
+      "life": "Anual",
+      "rarity": 1,
+      "color": "#D8B640",
+      "emoji": "🌽",
+      "traits": [],
+      "days": [
+        80,
+        100
+      ],
+      "count": null,
+      "sow_south": [
+        9,
+        10,
+        11,
+        12
+      ],
+      "invasive": false,
+      "invasive_ar": false,
+      "allelopathic": false,
+      "pollinator": false,
+      "native": false
+    },
+    "beans": {
+      "name": "Chaucha",
+      "g": "f",
+      "sci": "Phaseolus vulgaris",
+      "kind": "harvest",
+      "family": "Fabaceae",
+      "h": 180,
+      "sx": 30,
+      "sy": 30,
+      "sun": "full",
+      "water": 5,
+      "ph": [
+        6,
+        7
+      ],
+      "life": "Anual",
+      "rarity": 1,
+      "color": "#6E9A4A",
+      "emoji": "🌱",
+      "traits": [],
+      "days": [
+        55,
+        65
+      ],
+      "count": null,
+      "sow_south": [
+        9,
+        10,
+        11,
+        12,
+        1
+      ],
+      "invasive": false,
+      "invasive_ar": false,
+      "allelopathic": false,
+      "pollinator": false,
+      "native": false
+    },
+    "fennel": {
+      "name": "Hinojo",
+      "g": "m",
+      "sci": "Foeniculum vulgare",
+      "kind": "harvest",
+      "family": "Apiaceae",
+      "h": 150,
+      "sx": 45,
+      "sy": 45,
+      "sun": "full",
+      "water": 4,
+      "ph": [
+        6,
+        7
+      ],
+      "life": "Perenne",
+      "rarity": 3,
+      "color": "#93B86E",
+      "emoji": "🌿",
+      "traits": [],
+      "days": [
+        80,
+        90
+      ],
+      "count": null,
+      "sow_south": [
+        2,
+        3,
+        8,
+        9
+      ],
+      "invasive": false,
+      "invasive_ar": false,
+      "allelopathic": true,
+      "pollinator": false,
+      "native": false
+    },
+    "strawberry": {
+      "name": "Frutilla",
+      "g": "f",
+      "sci": "Fragaria × ananassa",
+      "kind": "harvest",
+      "family": "Rosaceae",
+      "h": 20,
+      "sx": 120,
+      "sy": 40,
+      "sun": "full",
+      "water": 6,
+      "ph": [
+        5.5,
+        6.8
+      ],
+      "life": "Perenne",
+      "rarity": 3,
+      "color": "#D2475A",
+      "emoji": "🍓",
+      "traits": [
+        "lowFruit"
+      ],
+      "days": [
+        90,
+        120
+      ],
+      "count": 8,
+      "sow_south": [
+        3,
+        4,
+        5
+      ],
+      "invasive": false,
+      "invasive_ar": false,
+      "allelopathic": false,
+      "pollinator": false,
+      "native": false
+    }
+  },
+  "relations": [
+    [
+      "tomato",
+      "basil",
+      "good",
+      "La albahaca es una compañera tradicional del tomate y atrae polinizadores.",
+      "traditional"
+    ],
+    [
+      "carrot",
+      "onion",
+      "good",
+      "Se dice que el olor de la cebolla confunde a la mosca de la zanahoria, y sus raíces crecen a distinta profundidad.",
+      "traditional"
+    ],
+    [
+      "corn",
+      "beans",
+      "good",
+      "La chaucha trepa por el maíz y le suma nitrógeno al suelo.",
+      "documented"
+    ],
+    [
+      "tomato",
+      "corn",
+      "bad",
+      "Comparten una plaga: la isoca del maíz también come los frutos del tomate.",
+      "documented"
+    ],
+    [
+      "onion",
+      "beans",
+      "bad",
+      "Se dice que la cebolla frena el crecimiento de la chaucha.",
+      "traditional"
+    ],
+    [
+      "zucchini",
+      "strawberry",
+      "bad",
+      "Las hojas del zapallito se abren mucho y tapan a las frutillas, que son bajitas.",
+      "documented"
+    ]
+  ]
+}
