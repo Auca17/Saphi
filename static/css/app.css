@@ -150,7 +150,8 @@ p { margin: 0; }
 .search { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px; border-radius: 999px; background: var(--line); }
 .search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; }
 .search input::placeholder { color: var(--ink-3); }
-.cat-row { width: 100%; text-align: left; text-decoration: none; color: inherit; }
+.cat-row { width: 100%; box-sizing: border-box; text-align: left; text-decoration: none; color: inherit; }
+.cat-row .fact { flex: none; }
 .cat-row:hover { background: var(--line); }
 .cat-art { flex: none; width: 52px; align-self: center; }
 .cat-art svg { display: block; }

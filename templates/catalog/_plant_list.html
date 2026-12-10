@@ -2,7 +2,6 @@
 {% for plant in plants %}
 <a class="row cat-row" href="{% url "plant-detail" plant.slug %}">
   <span class="cat-art" aria-hidden="true">{% plant_art plant.art_key "flor" 52 %}</span>
-  <span class="swatch" style="--c:{{ plant.color }}"></span>
   <div class="grow">
     <h3>{{ plant.name }}
       {% if plant.native %}<span class="pill good">{% translate "Nativa" %}</span>{% endif %}
