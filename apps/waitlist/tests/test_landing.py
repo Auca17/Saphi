@@ -21,8 +21,8 @@ class TestLandingShell:
         assert "Tu espacio a escala" in html
         assert "Avisos de granizo, Zonda y helada" in html
         assert "Qué sembrar cada mes" in html
-        assert "Avisame por WhatsApp" in html
-        assert "Acepto que Saphi me escriba por WhatsApp" in html
+        assert "Avisame" in html
+        assert "Acepto que Saphi me escriba por WhatsApp o email" in html
 
     def test_landing_references_manifest_and_theme(self, client):
         html = client.get("/").content.decode()
