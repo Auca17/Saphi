@@ -1,0 +1,16 @@
+{% load i18n catalog_extras %}
+{% for plant in plants %}
+<a class="row cat-row" href="{% url "plant-detail" plant.slug %}">
+  <span class="swatch" style="--c:{{ plant.color }}"></span>
+  <div class="grow">
+    <h3>{{ plant.name }}
+      {% if plant.native %}<span class="pill good">{% translate "Nativa" %}</span>{% endif %}
+      {% if plant.invasive_ar %}<span class="pill crit">{% translate "Invasora" %}</span>{% endif %}
+    </h3>
+    <p class="mono">Ø {{ plant.spread_x_cm_min|rng:plant.spread_x_cm_max }}{% if plant.spread_x_cm_min != plant.spread_y_cm_min or plant.spread_x_cm_max != plant.spread_y_cm_max %}×{{ plant.spread_y_cm_min|rng:plant.spread_y_cm_max }}{% endif %} cm · {{ plant.height_cm_min|rng:plant.height_cm_max }} cm de alto</p>
+  </div>
+  <span class="fact" style="height:26px"><svg class="ic sm" aria-hidden="true"><use href="{% if plant.sun == "full" %}#i-sun{% else %}#i-leaf{% endif %}"/></svg>{{ plant.get_sun_display }}</span>
+</a>
+{% empty %}
+<p class="muted" style="padding:12px">{% translate "Ninguna planta coincide. Probá con el nombre común o el científico." %}</p>
+{% endfor %}

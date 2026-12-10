@@ -126,6 +126,51 @@ p { margin: 0; }
 @keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 .foot { display: flex; justify-content: center; gap: 16px; padding: 8px 0 16px; font-size: 13px; }
 
+/* catalog & glossary (ported component classes from the prototype) */
+.swatch { width: 12px; height: 12px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 22%, transparent); flex: none; }
+.sci { font-style: italic; color: var(--ink-2); }
+.sh-head { display: flex; align-items: flex-start; gap: 12px; }
+.sh-head .grow { flex: 1; min-width: 0; }
+.sh-head .swatch, .sh-head .pemo { margin-top: 8px; }
+.pemo { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--c) 18%, transparent); flex: none; font-size: 16px; }
+.facts { display: flex; flex-wrap: wrap; gap: 6px; }
+.fact { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 10px; border-radius: 999px; background: var(--line); font-size: 13px; color: var(--ink-2); }
+.fact-good { background: var(--good-bg); color: var(--good); }
+.fact-crit { background: var(--crit-bg); color: var(--crit); }
+.fact-warn { background: var(--warn-bg); color: var(--warn); }
+.search { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px; border-radius: 999px; background: var(--line); }
+.search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; }
+.search input::placeholder { color: var(--ink-3); }
+.cat-row { width: 100%; text-align: left; text-decoration: none; color: inherit; }
+.cat-row:hover { background: var(--line); }
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); padding: 4px; border-radius: 999px; gap: 4px; }
+.seg a { height: 44px; border-radius: 999px; font-weight: 600; font-size: 14px; color: var(--ink-2); display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none; }
+.seg a[aria-pressed="true"] { background: var(--forest); color: var(--forest-ink); }
+.icon-btn { width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; color: var(--ink-2); flex: none; }
+.icon-btn:hover { background: var(--line); color: var(--ink); }
+.kv { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 11px 10px; }
+.kv + .kv { border-top: 1px solid var(--line); }
+.kv > span:first-child { color: var(--ink-2); font-size: 14px; }
+.kv > span:last-child { text-align: right; }
+.sheet-panel { display: flex; flex-direction: column; gap: 16px; padding: 16px 12px; }
+.sheet-panel .sh-head h1 { font-size: 24px; }
+.issues { display: flex; flex-direction: column; gap: 8px; }
+.issue { display: flex; gap: 10px; padding: 10px 12px; border-radius: 14px; font-size: 14px; }
+.issue.crit { background: var(--crit-bg); } .issue.crit > .ic { color: var(--crit); }
+.issue.warn { background: var(--warn-bg); } .issue.warn > .ic { color: var(--warn); }
+.issue.good { background: var(--good-bg); } .issue.good > .ic { color: var(--good); }
+.issue .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+a.gloss { color: inherit; text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 3px; text-decoration-color: var(--ink-3); }
+a.gloss:hover { color: var(--leaf); }
+.letters { display: flex; flex-wrap: wrap; gap: 4px; }
+.letters a { min-width: 32px; height: 32px; padding: 0 6px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; font-weight: 600; font-size: 13px; color: var(--ink-2); text-decoration: none; }
+.letters a:hover { background: var(--line); color: var(--ink); }
+.chip { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 999px; background: var(--line); font-weight: 600; font-size: 13px; color: var(--ink-2); text-decoration: none; }
+.chip:hover { color: var(--ink); }
+.chip.on, .chip[aria-pressed="true"] { background: var(--forest); color: var(--forest-ink); }
+.term-letter { font-family: var(--f-display); font-weight: 650; font-size: 14px; color: var(--ink-3); padding: 10px 10px 2px; }
+.term-row p { font-size: 13px; color: var(--ink-2); }
+
 /* press feedback for every tappable control */
 :where(button, a.link, .btn):active:not(:disabled) { transform: scale(.96); }
 :where(button, a, label) { -webkit-tap-highlight-color: transparent; }
