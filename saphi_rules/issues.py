@@ -1,0 +1,349 @@
+"""The rule engine — port of the prototype's `computeIssues` and `shade`.
+
+Rules, in emission order (the prototype's exact order, which the fixtures
+assert verbatim):
+
+  per placement:  Invasora en Argentina (crit) · Suelo alcalino (warn, only
+                  for acid-loving plants in the ground)
+  per pair (i<j): Muy juntas (crit, overlap > 2 cm) · Invasora (crit, a
+                  runaway species near another, in ground) · Competencia
+                  (warn, allelopathy) · pH del suelo (warn, disjoint pH
+                  ranges) · Buenos/Malos vecinos (catalog pair relations)
+                  · Sombra (warn, tall plant shading a full-sun one)
+
+A pot keeps roots and soil apart: root-level checks (spread, allelopathy,
+soil pH) are skipped when either plant is potted, while crowding, shade and
+the invasive-in-Argentina flag still apply — exactly like the prototype.
+
+Spanish copy is built with the prototype's helpers (`the`/`The`/`gx`/`dec`)
+so `Issue.message` is character-for-character identical to `computeIssues`.
+"""
+
+import math
+from collections.abc import Iterable
+
+from saphi_rules._js import dec, js_round, js_str
+from saphi_rules.geometry import gap_between_ax, r_at
+from saphi_rules.sun import hemisphere, season_label, shadow_len
+from saphi_rules.types import (
+    CONF_DOCUMENTED,
+    CONF_ESTIMATED,
+    CONF_MEASURED,
+    CONF_TRADITIONAL,
+    SEVERITY_CRIT,
+    SEVERITY_GOOD,
+    SEVERITY_WARN,
+    Issue,
+    PairSpec,
+    Placement,
+    Space,
+)
+
+
+def _art(p: Placement) -> str:
+    return "el" if p.plant.gender == "m" else "la"
+
+
+def _gx(p: Placement) -> str:
+    return "o" if p.plant.gender == "m" else "a"
+
+
+def _the(p: Placement) -> str:
+    return f"{_art(p)} {p.plant.name.lower()}"
+
+
+def _The(p: Placement) -> str:
+    return f"{'El' if _art(p) == 'el' else 'La'} {p.plant.name.lower()}"
+
+
+def _relation_of(a_id: str, b_id: str, relmap: dict) -> PairSpec | None:
+    """Prototype `relationOf`: unordered pair lookup, first match wins."""
+    return relmap.get((a_id, b_id)) or relmap.get((b_id, a_id))
+
+
+def compute_issues(space: Space, relations: Iterable[PairSpec] = ()) -> list[Issue]:
+    """Port of `computeIssues(space)`. `relations` replaces the prototype's
+    global RELATIONS so the engine stays catalog-agnostic."""
+    out: list[Issue] = []
+    ps = space.placements
+    soil = space.soil_ph
+
+    # Resolved values once, so the O(n^2) loop does no property chasing.
+    xs = [p.x_cm for p in ps]
+    ys = [p.y_cm for p in ps]
+    sxs = [p.sx for p in ps]
+    sys_ = [p.sy for p in ps]
+    hs = [p.h for p in ps]
+    potted = [p.potted for p in ps]
+
+    # Single-plant issues: invasive species in Argentina, and acid-loving
+    # plants in alkaline ground (a pot substitutes the soil, so it skips).
+    for p1 in ps:
+        c = p1.plant
+        if c.invasive_ar:
+            out.append(
+                Issue(
+                    kind="invasive_ar",
+                    severity=SEVERITY_CRIT,
+                    placement_ids=(p1.id, p1.id),
+                    confidence=CONF_DOCUMENTED,
+                    type_label="Invasora en Argentina",
+                    message_key="issues.invasive_ar",
+                    params={"plant": _The(p1)},
+                    message=(
+                        f"{_The(p1)} se dispersa sola por semillas y rebrotes, y desplaza "
+                        "a las especies nativas. Mejor elegí una alternativa no invasora, "
+                        "como un ceibo."
+                    ),
+                )
+            )
+        if soil and not p1.potted and c.ph_max < 6.6:
+            out.append(
+                Issue(
+                    kind="alkaline_soil",
+                    severity=SEVERITY_WARN,
+                    placement_ids=(p1.id, p1.id),
+                    confidence=CONF_ESTIMATED,
+                    type_label="Suelo alcalino",
+                    message_key="issues.alkaline_soil",
+                    fix=p1.id,
+                    params={
+                        "soil_ph": dec(soil),
+                        "plant": _the(p1),
+                        "ph_min": dec(c.ph_min),
+                        "ph_max": dec(c.ph_max),
+                        "accusative": f"Ponel{_gx(p1)}",
+                    },
+                    message=(
+                        f"Tu suelo probable es alcalino (pH {dec(soil)}) y {_the(p1)} "
+                        f"prefiere pH {dec(c.ph_min)}–{dec(c.ph_max)}. "
+                        f"Ponel{_gx(p1)} en maceta con sustrato ácido."
+                    ),
+                )
+            )
+
+    relmap: dict[tuple[str, str], PairSpec] = {}
+    for r in relations:
+        relmap.setdefault((r.a_id, r.b_id), r)
+
+    south = hemisphere(space) == "south"
+    sun_from_top = south  # southern hemisphere: the noon sun is to the north
+    north_x = -math.sin(math.radians(space.orientation_deg))
+    north_y = -math.cos(math.radians(space.orientation_deg))
+    # Noon shadow points away from the sun: southwards in the southern
+    # hemisphere (the top edge faces north at orientation 0).
+    d_sh_x = -north_x if sun_from_top else north_x
+    d_sh_y = -north_y if sun_from_top else north_y
+    side = "sur" if sun_from_top else "norte"
+
+    # Pair pruning: a pair can only produce an issue if the center distance is
+    # under a per-plant "reach". Non-shade rules need gap < 80, i.e. a center
+    # distance < 80 + the two ellipse radii; shade needs the shaded plant's
+    # center inside the shadow cone (distance < shadow length + both radii).
+    # reach_i + reach_j is a safe over-estimate, so skipping pairs that are
+    # further apart on either axis never changes the output.
+    mds = [max(sxs[i], sys_[i]) for i in range(len(ps))]
+    lens = [shadow_len(hs[i], space) for i in range(len(ps))]
+    reach = [max(80.0, lens[i]) + mds[i] for i in range(len(ps))]
+
+    for i in range(len(ps)):
+        reach_i = reach[i]
+        for j in range(i + 1, len(ps)):
+            dx = xs[j] - xs[i]
+            dy = ys[j] - ys[i]
+            reach_ij = reach_i + reach[j]
+            if abs(dx) > reach_ij or abs(dy) > reach_ij:
+                continue
+            a, b = ps[i], ps[j]
+            c_a, c_b = a.plant, b.plant
+            gap = gap_between_ax(
+                xs[i],
+                ys[i],
+                sxs[i],
+                sys_[i],
+                xs[j],
+                ys[j],
+                sxs[j],
+                sys_[j],
+            )
+            if gap < -2:
+                out.append(
+                    Issue(
+                        kind="crowding",
+                        severity=SEVERITY_CRIT,
+                        placement_ids=(a.id, b.id),
+                        confidence=CONF_MEASURED,
+                        type_label="Muy juntas",
+                        message_key="issues.crowding",
+                        params={
+                            "a": _The(a),
+                            "b": _the(b),
+                            "overlap_cm": js_str(js_round(-gap)),
+                        },
+                        message=(
+                            f"{_The(a)} y {_the(b)} se pisan {js_str(js_round(-gap))} cm "
+                            "cuando crecen del todo. Dales más espacio o achicá su tamaño."
+                        ),
+                    )
+                )
+            # A pot keeps roots and soil apart: root-level checks skip.
+            roots_apart = potted[i] or potted[j]
+            if (c_a.invasive or c_b.invasive) and gap < 60 and c_a.id != c_b.id:
+                inv, other = (a, b) if c_a.invasive else (b, a)
+                if not inv.potted:
+                    out.append(
+                        Issue(
+                            kind="invasive",
+                            severity=SEVERITY_CRIT,
+                            placement_ids=(a.id, b.id),
+                            confidence=CONF_DOCUMENTED,
+                            type_label="Invasora",
+                            message_key="issues.invasive",
+                            fix=inv.id,
+                            params={
+                                "invader": _The(inv),
+                                "other": _the(other),
+                                "accusative": f"Plantal{_gx(inv)}",
+                            },
+                            message=(
+                                f"{_The(inv)} se expande con estolones bajo tierra y puede "
+                                f"invadir {_the(other)}. Plantal{_gx(inv)} en maceta o "
+                                "detrás de una barrera de raíces."
+                            ),
+                        )
+                    )
+            if (
+                (c_a.allelopathic or c_b.allelopathic)
+                and gap < 30
+                and c_a.id != c_b.id
+                and not roots_apart
+            ):
+                al, other = (a, b) if c_a.allelopathic else (b, a)
+                out.append(
+                    Issue(
+                        kind="competition",
+                        severity=SEVERITY_WARN,
+                        placement_ids=(a.id, b.id),
+                        confidence=CONF_TRADITIONAL,
+                        type_label="Competencia",
+                        message_key="issues.competition",
+                        fix=al.id,
+                        params={"a": _The(al), "b": _the(other)},
+                        message=(
+                            f"{_The(al)} frena el crecimiento de las plantas cercanas, "
+                            f"como {_the(other)}. Dale su propio rincón o una maceta."
+                        ),
+                    )
+                )
+            if (
+                (c_a.ph_max < c_b.ph_min or c_b.ph_max < c_a.ph_min)
+                and gap < 80
+                and not roots_apart
+            ):
+                small = a if a.sx * a.sy <= b.sx * b.sy else b
+                out.append(
+                    Issue(
+                        kind="soil_ph",
+                        severity=SEVERITY_WARN,
+                        placement_ids=(a.id, b.id),
+                        confidence=CONF_DOCUMENTED,
+                        type_label="pH del suelo",
+                        message_key="issues.soil_ph",
+                        fix=small.id,
+                        params={
+                            "a": _The(a),
+                            "a_ph_min": dec(c_a.ph_min),
+                            "a_ph_max": dec(c_a.ph_max),
+                            "b": _the(b),
+                            "b_ph_min": dec(c_b.ph_min),
+                            "b_ph_max": dec(c_b.ph_max),
+                        },
+                        message=(
+                            f"{_The(a)} prefiere pH {dec(c_a.ph_min)}–{dec(c_a.ph_max)} y "
+                            f"{_the(b)} prefiere {dec(c_b.ph_min)}–{dec(c_b.ph_max)}. "
+                            "Necesitan tierras distintas, o una de las dos en maceta con "
+                            "su propia mezcla."
+                        ),
+                    )
+                )
+            rel = _relation_of(c_a.id, c_b.id, relmap)
+            if rel and gap < 60:
+                good = rel.kind == "good"
+                out.append(
+                    Issue(
+                        kind="good_neighbors" if good else "bad_neighbors",
+                        severity=SEVERITY_GOOD if good else SEVERITY_WARN,
+                        placement_ids=(a.id, b.id),
+                        confidence=CONF_DOCUMENTED
+                        if rel.confidence == "documented"
+                        else CONF_TRADITIONAL,
+                        type_label="Buenos vecinos" if good else "Malos vecinos",
+                        message_key="issues.good_neighbors" if good else "issues.bad_neighbors",
+                        params={"a": c_a.name, "b": c_b.name},
+                        message=rel.reason,
+                    )
+                )
+            _shade(space, i, j, south, d_sh_x, d_sh_y, side, ps, xs, ys, sxs, sys_, hs, out)
+            _shade(space, j, i, south, d_sh_x, d_sh_y, side, ps, xs, ys, sxs, sys_, hs, out)
+    return out
+
+
+def _shade(
+    space: Space,
+    t_i: int,
+    s_i: int,
+    south: bool,
+    d_x: float,
+    d_y: float,
+    side: str,
+    ps: tuple[Placement, ...],
+    xs: list,
+    ys: list,
+    sxs: list,
+    sys_: list,
+    hs: list,
+    out: list[Issue],
+) -> None:
+    """Port of `shade(T, S, out)`: T is tall, S might be shaded at solar noon.
+
+    `orientation_deg` generalizes the prototype's fixed "north at top": the
+    shadow is projected along the sun-opposite axis. At 0° the math reduces
+    exactly to the prototype (ahead = S.y - T.y, lateral = |S.x - T.x|).
+    """
+    t, s = ps[t_i], ps[s_i]
+    if s.plant.sun != "full" or t.h < s.h * 1.5:
+        return
+    vx, vy = xs[s_i] - xs[t_i], ys[s_i] - ys[t_i]
+    ahead = vx * d_x + vy * d_y
+    if ahead <= 0:
+        return
+    p_x, p_y = -d_y, d_x  # axis perpendicular to the shadow
+    overlap = abs(vx * p_x + vy * p_y) < (
+        r_at(t.sx, t.sy, p_x, p_y) + r_at(s.sx, s.sy, p_x, p_y) / 2
+    )
+    dist = ahead - r_at(t.sx, t.sy, d_x, d_y) - r_at(s.sx, s.sy, d_x, d_y)
+    length = shadow_len(t.h, space)
+    if overlap and dist < length:
+        out.append(
+            Issue(
+                kind="shade",
+                severity=SEVERITY_WARN,
+                placement_ids=(t.id, s.id),
+                confidence=CONF_ESTIMATED,
+                type_label="Sombra",
+                message_key="issues.shade",
+                params={
+                    "season_label": season_label(space),
+                    "tall": _the(t),
+                    "tall_height_cm": js_str(t.h),
+                    "shadow_cm": js_str(length),
+                    "shaded": _the(s),
+                    "side": side,
+                },
+                message=(
+                    f"Al mediodía {season_label(space)}, {_the(t)} ({js_str(t.h)} cm) da "
+                    f"{js_str(length)} cm de sombra sobre {_the(s)}, que necesita sol "
+                    f"pleno. Corré una de las dos: las plantas altas van del lado {side}."
+                ),
+            )
+        )
