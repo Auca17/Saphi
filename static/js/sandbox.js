@@ -9,6 +9,7 @@ if (!rootEl) throw new Error("sandbox: #stage not found");
 /* ---------- state ---------- */
 const state = JSON.parse(document.getElementById("saphi-state").textContent);
 const space = state.space;
+space.plants = state.plants; // placements live at the top level of the payload
 const CATALOG = {};
 for (const c of state.catalog) CATALOG[c.slug] = c;
 let issues = state.issues;
@@ -205,9 +206,8 @@ async function drawRoots() {
   const px = 1 / scale;
   const W = space.w;
   const depth = Math.max(40, ...items.map((i) => i.root_depth_cm));
-  const potD = Math.max(0, ...items.map((i) => (i.pot ? Math.min(i.pot * 0.9, depth) : 0)));
   const ground = 0;
-  const head = 18 * px; // label strip above the soil line
+  const head = 30 * px; // two staggered label rows above the soil line
   const vbH = depth + head + 8 * px;
   const fs = 9.5 * px;
   let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-2 * px} ${-head} ${W + 4 * px} ${vbH}" width="${Math.round(W * scale)}" height="${Math.round(vbH * scale)}" role="img" aria-label="Corte del suelo de ${esc(space.name)}: ${items.length} raíces a escala aproximada">`;
@@ -232,6 +232,12 @@ async function drawRoots() {
       s += `<rect class="overlap" x="${l}" y="${2 * px}" width="${r - l}" height="${d}" rx="${4 * px}"><title>Raíces que compiten</title></rect>`;
     }
   }
+  const lastLbl = [null, null]; // stagger labels into two rows to avoid collisions
+  const lblRow = (x) => {
+    if (lastLbl[0] == null || x - lastLbl[0] > 55) { lastLbl[0] = x; return 0; }
+    if (lastLbl[1] == null || x - lastLbl[1] > 55) { lastLbl[1] = x; return 1; }
+    return -1; // crowded: the root stays tappable, just unlabeled
+  };
   for (const it of sorted) {
     const f = it.frag;
     const potH = it.pot ? Math.min(it.pot * 0.9, depth * 0.9) : 0;
@@ -245,7 +251,12 @@ async function drawRoots() {
     }
     s += `<g transform="translate(${it.x} ${ground})scale(${kx} ${ky})translate(${-f.cx} ${-f.soil_y})" class="rt-frag" fill="none">${f.svg}</g>`;
     s += `<circle cx="${it.x}" cy="${-8 * px}" r="${3.2 * px}" fill="${it.color}"/>`;
-    s += `<text x="${it.x}" y="${-head + 11 * px}" font-size="${fs}" text-anchor="middle">${esc(it.name)}</text>`;
+    const row = lblRow(it.x);
+    if (row >= 0) {
+      const ly = -head + (row ? 22 : 11) * px;
+      s += `<text x="${it.x}" y="${ly}" font-size="${fs}" text-anchor="middle">${esc(it.name)}</text>`;
+      if (row) s += `<line x1="${it.x}" y1="${ly + 2 * px}" x2="${it.x}" y2="${-11 * px}" stroke="var(--ink-3)" stroke-width="${0.6 * px}" stroke-dasharray="${1.5 * px} ${1.5 * px}"/>`;
+    }
     s += `</g>`;
   }
   s += `</svg>`;
