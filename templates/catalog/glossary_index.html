@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% load i18n catalog_extras %}
+
+{% block title %}{% translate "Glosario" %} · Saphi{% endblock %}
+
+{% block content %}
+<header class="brand">
+  <a class="mark" href="/" aria-label="{% translate "Ir al inicio" %}"><svg class="ic"><use href="#i-leaf"/></svg></a>
+  <b>Saphi</b>
+</header>
+
+<section class="section">
+  <h1>{% translate "Glosario" %}</h1>
+  <p class="muted">{% translate "Las palabras de la huerta y de Saphi, explicadas simple." %}</p>
+</section>
+
+<form method="get" action="{% url "glossary-index" %}" role="search"
+      hx-get="{% url "glossary-index" %}" hx-target="#glosario-lista"
+      hx-trigger="input changed delay:250ms from:#glos-q" hx-push-url="true">
+  <label class="search">
+    <svg class="ic sm" aria-hidden="true"><use href="#i-search"/></svg>
+    <input id="glos-q" type="search" name="q" value="{{ q }}" autocomplete="off"
+           aria-label="{% translate "Buscar en el glosario" %}"
+           placeholder="{% translate "Buscá una palabra" %}">
+    {% if category %}<input type="hidden" name="cat" value="{{ category }}">{% endif %}
+  </label>
+</form>
+
+<div class="letters" role="group" aria-label="{% translate "Categorías" %}">
+  <a class="chip {% if not category %}on{% endif %}" href="?cat=&q={{ q|urlencode }}"
+     hx-get="?cat=&q={{ q|urlencode }}" hx-target="#glosario-lista" hx-push-url="true"
+     aria-current="{{ category|current:"" }}">{% translate "Todas" %}</a>
+  {% for value, label in categories %}
+  <a class="chip {% if category == value %}on{% endif %}" href="?cat={{ value }}&q={{ q|urlencode }}"
+     hx-get="?cat={{ value }}&q={{ q|urlencode }}" hx-target="#glosario-lista" hx-push-url="true"
+     aria-current="{{ category|current:value }}">{{ label }}</a>
+  {% endfor %}
+</div>
+
+{% if not q and not category %}
+<nav class="letters" aria-label="{% translate "Ir a la letra" %}">
+  {% for letter in letters %}<a href="#letra-{{ letter }}">{{ letter }}</a>{% endfor %}
+</nav>
+{% endif %}
+
+<div class="panel glass" id="glosario-lista" style="padding:0" aria-live="polite">
+  {% include "catalog/_term_list.html" %}
+</div>
+
+<footer class="foot">
+  <a class="link" href="{% url "catalog-index" %}">{% translate "Catálogo" %}</a>
+  <a class="link" href="/">{% translate "Inicio" %}</a>
+</footer>
+{% endblock %}

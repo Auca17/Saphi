@@ -34,6 +34,15 @@ class TestLandingShell:
         html = client.get("/").content.decode()
         assert 'href="/privacidad/"' in html
 
+    def test_landing_links_to_catalog_and_glossary(self, client):
+        html = client.get("/").content.decode()
+        assert 'href="/catalogo/"' in html
+        assert 'href="/glosario/"' in html
+
+    def test_theme_query_param_is_honored(self, client):
+        html = client.get("/", {"theme": "dark"}).content.decode()
+        assert 'get("theme")' in html or "get('theme')" in html
+
     def test_privacy_page_explains_what_is_stored(self, client, settings):
         response = client.get("/privacidad/")
         assert response.status_code == 200

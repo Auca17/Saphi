@@ -49,7 +49,7 @@
     <div class="field">
       <label for="id_space_type">{% translate "Tu espacio" %}</label>
       <select name="space_type" id="id_space_type" required>
-        <option value="" {% if not form.space_type.value %}selected{% endif %} disabled>{% translate "Elegí una opción" %}</option>
+        <option value="" {% if not form.space_type.value %}selected{% endif %} disabled>{% translate "Elegí" %}</option>
         {% for value, label in form.fields.space_type.choices %}
           <option value="{{ value }}" {% if form.space_type.value == value %}selected{% endif %}>{{ label }}</option>
         {% endfor %}
@@ -60,7 +60,7 @@
     <div class="field full">
       <label for="id_irrigation">{% translate "Cómo regás" %} <span class="faint">({% translate "opcional" %})</span></label>
       <select name="irrigation" id="id_irrigation">
-        <option value="" {% if not form.irrigation.value %}selected{% endif %}>{% translate "Elegí una opción" %}</option>
+        <option value="" {% if not form.irrigation.value %}selected{% endif %}>{% translate "Elegí" %}</option>
         {% for value, label in form.fields.irrigation.choices %}
           <option value="{{ value }}" {% if form.irrigation.value == value %}selected{% endif %}>{{ label }}</option>
         {% endfor %}

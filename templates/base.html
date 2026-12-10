@@ -16,7 +16,11 @@
 /* Theme before first paint: stored choice, else auto by local time (07:00-19:00 = day). */
 (function () {
   var m = null;
-  try { m = localStorage.getItem("saphi-mode"); } catch (e) { /* storage unavailable */ }
+  var q = new URLSearchParams(location.search).get("theme")
+       || new URLSearchParams(location.search).get("mode");
+  if (q === "dark") m = "night"; else if (q === "light") m = "day";
+  else if (q === "day" || q === "night") m = q;
+  if (!m) { try { m = localStorage.getItem("saphi-mode"); } catch (e) { /* storage unavailable */ } }
   if (m !== "day" && m !== "night") {
     var h = new Date().getHours();
     m = h >= 7 && h < 19 ? "day" : "night";

@@ -34,6 +34,7 @@ INSTALLED_APPS = [
     "whitenoise.runserver_nostatic",
     "apps.core",
     "apps.waitlist",
+    "apps.catalog",
 ]
 
 MIDDLEWARE = [

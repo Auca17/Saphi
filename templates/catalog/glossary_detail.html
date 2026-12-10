@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% load i18n catalog_extras %}
+
+{% block title %}{{ term.term }} · Saphi{% endblock %}
+
+{% block content %}
+<header class="brand">
+  <a class="mark" href="{% url "glossary-index" %}" aria-label="{% translate "Volver al glosario" %}"><svg class="ic"><use href="#i-leaf"/></svg></a>
+  <b>Saphi</b>
+</header>
+
+<section class="panel glass sheet-panel">
+  <div class="sh-head">
+    <div class="grow">
+      <h1>{{ term.term }}</h1>
+      <p><span class="pill plain">{{ term.get_category_display }}</span></p>
+    </div>
+    <a class="icon-btn" href="{% url "glossary-index" %}" aria-label="{% translate "Volver al glosario" %}"><svg class="ic"><use href="#i-x"/></svg></a>
+  </div>
+
+  <p style="font-size:16px;font-weight:600">{{ term.short_definition }}</p>
+  <p class="muted" style="white-space:pre-line">{{ term.explanation }}</p>
+
+  {% if term.related_terms.exists %}
+  <div class="section">
+    <h3>{% translate "También te puede servir" %}</h3>
+    <div class="letters">
+      {% for other in term.related_terms.all %}
+      <a class="chip" href="{% url "glossary-detail" other.slug %}">{{ other.term }}</a>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  {% if term.related_plants.exists %}
+  <div class="section">
+    <h3>{% translate "Plantas del catálogo" %}</h3>
+    <div class="panel" style="padding:0">
+      {% for plant in term.related_plants.all %}
+      <a class="row cat-row" href="{% url "plant-detail" plant.slug %}">
+        <span class="swatch" style="--c:{{ plant.color }}"></span>
+        <div class="grow"><h3>{{ plant.name }}</h3><p class="sci">{{ plant.scientific_name }}</p></div>
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+</section>
+
+<footer class="foot">
+  <a class="link" href="{% url "glossary-index" %}">{% translate "Glosario" %}</a>
+  <a class="link" href="{% url "catalog-index" %}">{% translate "Catálogo" %}</a>
+  <a class="link" href="/">{% translate "Inicio" %}</a>
+</footer>
+{% endblock %}

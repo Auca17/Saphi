@@ -1,0 +1,14 @@
+{% load i18n %}
+{% for letter, items in groups %}
+<p class="term-letter" id="letra-{{ letter }}">{{ letter }}</p>
+{% for term in items %}
+<a class="row cat-row term-row" href="{% url "glossary-detail" term.slug %}">
+  <div class="grow">
+    <h3>{{ term.term }} <span class="pill plain">{{ term.get_category_display }}</span></h3>
+    <p>{{ term.short_definition }}</p>
+  </div>
+</a>
+{% endfor %}
+{% empty %}
+<p class="muted" style="padding:12px">{% translate "Ninguna palabra coincide. Probá con otra." %}</p>
+{% endfor %}
