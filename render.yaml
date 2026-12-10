@@ -21,6 +21,10 @@ services:
         generateValue: true
       - key: DEBUG
         value: "false"
+      # Render's proxy appends the client IP as the last X-Forwarded-For
+      # entry, so one hop is trusted for the login rate limits.
+      - key: TRUSTED_PROXY_HOPS
+        value: "1"
       # The values below depend on your Render URL and Supabase database; the
       # dashboard asks for them when you apply this blueprint.
       - key: ALLOWED_HOSTS

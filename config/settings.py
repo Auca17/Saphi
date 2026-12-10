@@ -120,6 +120,12 @@ CSRF_COOKIE_SECURE = env.bool("CSRF_COOKIE_SECURE", default=not DEBUG)
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
+# Number of trusted proxies in front of the app whose rightmost
+# X-Forwarded-For entries are theirs. 0 = ignore the header entirely
+# (REMOTE_ADDR is the client). On Render use 1: their proxy appends the
+# client IP as the last XFF entry — see docs/DEPLOY.md.
+TRUSTED_PROXY_HOPS = env.int("TRUSTED_PROXY_HOPS", default=0)
+
 # M3: passwordless accounts — email is the identifier, a 6-digit email code
 # starts a session; nobody has a usable password except staff for the admin.
 AUTH_USER_MODEL = "accounts.User"

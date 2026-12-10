@@ -37,7 +37,10 @@ every push to `main`.
    | `FOUNDER_CONTACT_EMAIL` | the email shown on `/privacidad/` for data requests |
 
    `DJANGO_SECRET_KEY` is generated for you. `DEBUG=false` is already set —
-   leave it.
+   leave it. `TRUSTED_PROXY_HOPS=1` is also already set: Render's proxy
+   appends the client IP as the last `X-Forwarded-For` entry, so one hop is
+   trusted when resolving client IPs for the login rate limits (any other
+   entry in the header is client-controlled and ignored).
 4. **Deploy**. The build installs dependencies with `uv`, collects static
    files and runs migrations. Watch the logs until you see
    `Listening at: http://0.0.0.0:...`.
