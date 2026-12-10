@@ -20,6 +20,8 @@ def perfil(request):
     icon at /perfil/logros/ (founder requirement)."""
     user = request.user
     items = services.collection(user)
+    placed = [i for i in items if i.placed]
+    undiscovered = [i for i in items if not i.placed]
     return render(
         request,
         "gamification/perfil.html",
@@ -27,8 +29,12 @@ def perfil(request):
             "nav_active": "perfil",
             "level": services.level_info(user),
             "streak": services.activity_streak_weeks(user),
-            "collection": items,
-            "placed_count": sum(1 for i in items if i.placed),
+            # discovered species first; at most 4 silhouettes out in the
+            # open, the rest collapsed behind 'Ver las N por descubrir'
+            "placed_items": placed,
+            "undisc_shown": undiscovered[:4],
+            "undisc_rest": undiscovered[4:],
+            "placed_count": len(placed),
             "total_species": len(items),
             "zone_choices": Zone.choices,
         },
