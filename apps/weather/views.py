@@ -28,7 +28,7 @@ def set_zone(request):
 def todo_items(user, days=None):
     """The Inicio 'Hoy' list: precaution rows with their done state.
 
-    Care tasks join this list once apps/spaces lands (PR #6).
+    Precautions come from the plants in the user's spaces.
     """
     today = timezone.localdate()
     if days is None:

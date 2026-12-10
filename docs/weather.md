@@ -66,9 +66,9 @@ a wet week (≥ 20 mm total) tones watering down **while teaching to check the
 soil** — Saphi never says "skip watering" without a soil sensor (CR-8) —
 heat warns `heatBolt`, frost warns `frostTender`.
 
-`services.user_plant_traits(user)` is the seam for the user's plants. It
-returns `[]` until `apps/spaces` lands (PR #6); the wiring is one list
-comprehension documented in the function's docstring.
+`services.user_plant_traits(user)` reads the user's placements from
+`apps/spaces` (every space, garden and harvest): species traits, whether the
+plant is potted, and whether it sits in a harvest space.
 
 ## Open question — web push notifications
 

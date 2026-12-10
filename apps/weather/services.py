@@ -139,19 +139,20 @@ def upsert_days(zone: Zone, days: list[dict]) -> int:
 
 
 def user_plant_traits(user) -> list:
-    """The plants a user grows, for trait-based precautions.
+    """The plants a user grows, for trait-based precautions."""
+    from apps.spaces.models import Placement
 
-    Returns [] until `apps/spaces` exists (PR #6 is not in main yet).
-    Wiring once spaces land — one line in this function:
-
-        return [
-            UserPlant(key=p.plant.slug, name=p.plant.name,
-                      traits=tuple(p.plant.traits), potted=bool(p.pot_diameter_cm),
-                      harvest_space=(p.space.kind == "harvest"))
-            for s in user.spaces.all() for p in s.placements.all()
-        ]
-    """
-    return []
+    placements = Placement.objects.filter(space__user=user).select_related("plant", "space")
+    return [
+        UserPlant(
+            key=p.plant.slug,
+            name=p.plant.name,
+            traits=tuple(p.plant.traits),
+            potted=bool(p.pot_diameter_cm),
+            harvest_space=p.space.kind == "harvest",
+        )
+        for p in placements
+    ]
 
 
 # --- Alerts (BUILD.md §6 M4 / S2) -------------------------------------------
@@ -298,7 +299,7 @@ def alert_title(alert: str) -> str:
 
 @dataclasses.dataclass(frozen=True)
 class UserPlant:
-    """One plant the user grows — the seam spaces will fill in (PR #6)."""
+    """One plant the user grows, read from their spaces."""
 
     key: str
     name: str
