@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% load i18n art_tags %}
+
+{% block app_class %}has-nav{% endblock %}
+{% block title %}{% translate "Inicio" %} · Saphi{% endblock %}
+
+{% block content %}
+<header class="greet">
+  <div>
+    <h1>{{ greeting }}</h1>
+    <p class="muted">{{ date_str }}</p>
+  </div>
+</header>
+
+<section class="section" aria-labelledby="today-h">
+  <div class="section-head">
+    <h2 id="today-h">{% translate "Hoy" %}</h2>
+    <span class="faint num">{{ done_count }}/{{ items|length }}</span>
+  </div>
+  <div class="panel glass">
+    <div class="stg">
+      {% for item in shown %}
+        {% include "weather/_todo_row.html" %}
+      {% empty %}
+        <div class="row"><p class="muted pad">
+          {% if zone_missing %}
+            {% translate "Elegí tu zona más abajo para ver los avisos del clima." %}
+          {% else %}
+            {% translate "Hoy no hay tareas ni avisos. Saphi revisa el clima cada mañana." %}
+          {% endif %}
+        </p></div>
+      {% endfor %}
+    </div>
+    {% if items|length > 3 %}
+      {% if expanded %}
+        <a class="more-btn" href="{% url "inicio" %}">{% translate "Ver menos" %}<svg class="ic sm up"><use href="#i-chev"/></svg></a>
+      {% else %}
+        <a class="more-btn" href="{% url "inicio" %}?tareas=1">{% translate "Ver todas" %} ({{ items|length }})<svg class="ic sm"><use href="#i-chev"/></svg></a>
+      {% endif %}
+    {% endif %}
+  </div>
+</section>
+
+{% if sow %}
+<section class="section" aria-labelledby="sow-h">
+  <div class="section-head">
+    <h2 id="sow-h">{% blocktranslate %}Sembrá en {{ month }}{% endblocktranslate %}</h2>
+  </div>
+  <div class="sow">
+    {% for s in sow %}
+      <a class="glass" href="{% url "plant-detail" s.plant.slug %}">
+        {% if s.art %}
+          <span class="sow-art" aria-hidden="true">{% plant_art s.art "brote" size=30 %}</span>
+        {% else %}
+          <span class="swatch" style="--c:{{ s.plant.color }}"></span>
+        {% endif %}
+        {{ s.plant.name }}
+      </a>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<section class="section" aria-labelledby="wx-h">
+  <div class="section-head">
+    <h2 id="wx-h">{% translate "Clima" %}</h2>
+    {% if zone_label %}<span class="faint">{{ zone_label }}</span>{% endif %}
+  </div>
+  {% if zone_missing %}
+  <div class="panel glass sheet-panel">
+    <h2>{% translate "Tu zona" %}</h2>
+    <p class="muted">{% translate "Elegí tu zona para ver el pronóstico y los avisos del clima en Mendoza." %}</p>
+    <form method="post" action="{% url "weather-set-zone" %}" class="form">
+      {% csrf_token %}
+      <div class="field full">
+        <select name="zone" required aria-label="{% translate "Tu zona" %}">
+          {% for value, label in zone_choices %}
+            <option value="{{ value }}">{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button type="submit" class="btn primary">{% translate "Guardar" %}</button>
+    </form>
+  </div>
+  {% else %}
+  <div class="panel glass">
+    {% if days %}
+    <div class="forecast">
+      {% for d in days %}
+        <a class="fday{% if d.alerts %} alert{% endif %}"
+           href="{% url "weather-day" d.date|date:"Y-m-d" %}"
+           hx-get="{% url "weather-day" d.date|date:"Y-m-d" %}"
+           hx-target="#day-sheet" hx-swap="innerHTML"
+           aria-label="{{ d.aria }}">
+          <b>{{ d.label }}</b>
+          {% include "weather/_wx_icon.html" with icon=d.icon %}
+          <span class="num">{{ d.hi|floatformat:0 }}° / {{ d.lo|floatformat:0 }}°</span>
+          {% if d.alerts %}
+            <span class="tag">{{ d.primary }}</span>
+          {% else %}
+            <span class="num">{% if d.rain %}{{ d.rain|floatformat:0 }} mm{% else %}{% translate "Seco" %}{% endif %}</span>
+          {% endif %}
+        </a>
+      {% endfor %}
+    </div>
+    {% else %}
+      <p class="note">{% translate "Todavía no hay pronóstico para tu zona. Saphi lo descarga cada mañana." %}</p>
+    {% endif %}
+  </div>
+  {% endif %}
+  <div id="day-sheet"></div>
+</section>
+{% endblock %}
+
+{% block nav %}{% include "partials/nav.html" %}{% endblock %}

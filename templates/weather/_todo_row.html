@@ -1,0 +1,22 @@
+{% load i18n %}
+<div class="row{% if item.done %} task-done{% endif %}">
+  <form class="todo-form" method="post" action="{% url "weather-prec-toggle" item.key %}"
+        hx-post="{% url "weather-prec-toggle" item.key %}"
+        hx-target="closest .row" hx-swap="outerHTML">
+    {% csrf_token %}
+    <button class="check" type="submit" role="checkbox" aria-checked="{% if item.done %}true{% else %}false{% endif %}"
+            aria-label="{% blocktranslate %}Marcar “{{ item.short }}” como hecha{% endblocktranslate %}">
+      <svg class="ic"><use href="#i-check"/></svg>
+    </button>
+  </form>
+  <div class="grow">
+    <h3 class="wx">{% include "weather/_wx_icon.html" with icon=item.icon size="sm" %}{{ item.short }}</h3>
+    <p>{{ item.meta }}</p>
+  </div>
+  <a class="icon-btn" href="{% url "weather-day" item.date|date:"Y-m-d" %}"
+     hx-get="{% url "weather-day" item.date|date:"Y-m-d" %}"
+     hx-target="#day-sheet" hx-swap="innerHTML"
+     aria-label="{% blocktranslate %}Qué hacer {{ item.meta }}{% endblocktranslate %}">
+    <svg class="ic sm rot"><use href="#i-chev"/></svg>
+  </a>
+</div>
