@@ -19,6 +19,7 @@ body::before {
     radial-gradient(26% 20% at 6% 70%, var(--blob2), transparent 70%);
 }
 ::selection { background: var(--forest); color: var(--forest-ink); }
+*, *::before, *::after { box-sizing: border-box; }
 * { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; background: none; border: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
@@ -26,6 +27,7 @@ button { cursor: pointer; background: none; border: 0; padding: 0; -webkit-tap-h
 .ic { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 .ic.sm { width: 16px; height: 16px; }
 .num { font-variant-numeric: tabular-nums; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); border: 0; }
 /* Mono values are small and may wrap — never allowed to overflow a row. */
 .mono { font-family: var(--f-mono); font-size: 12px; letter-spacing: 0; overflow-wrap: break-word; }
 
@@ -46,11 +48,13 @@ button { cursor: pointer; background: none; border: 0; padding: 0; -webkit-tap-h
 h1 { font-family: var(--f-display); font-weight: 650; font-size: 30px; line-height: 1.05; letter-spacing: -0.02em; margin: 0; text-wrap: balance; }
 h2 { font-family: var(--f-display); font-weight: 650; font-size: 19px; letter-spacing: -0.01em; margin: 0; text-wrap: balance; }
 h3 { font-size: 15px; font-weight: 600; margin: 0; }
+/* Row titles are h2 for heading order but keep the compact h3 look. */
+.row h2 { font-family: var(--f-body); font-size: 15px; font-weight: 600; letter-spacing: 0; }
 p { margin: 0; }
 .muted { color: var(--ink-2); }
 .faint { color: var(--ink-3); }
 .section { display: flex; flex-direction: column; gap: 10px; }
-.link { color: var(--leaf); font-weight: 600; font-size: 14px; }
+.link { color: var(--forest); font-weight: 600; font-size: 14px; }
 
 /* lists */
 .panel { border-radius: var(--r-lg); padding: 6px; }
@@ -68,7 +72,7 @@ p { margin: 0; }
 .actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .btn { height: 44px; padding: 0 16px; border-radius: 999px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 6px; background: var(--line); }
 .btn:hover { filter: brightness(.97); }
-.btn.primary { background: var(--forest); color: var(--forest-ink); flex: 1; }
+.btn.primary { background: var(--forest); color: var(--forest-ink); }
 
 /* forms */
 .form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -123,7 +127,7 @@ p { margin: 0; }
 }
 .brand .mark .ic { width: 24px; height: 24px; }
 .brand b { font-family: var(--f-display); font-weight: 650; font-size: 20px; letter-spacing: -0.01em; }
-.reco { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px; border-radius: 999px; background: var(--good-bg); color: var(--good); font-weight: 600; font-size: 13px; }
+.reco { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px; border-radius: 999px; background: var(--good-bg); color: color-mix(in srgb, var(--good) 65%, var(--ink)); font-weight: 600; font-size: 13px; }
 .benefit { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 14px; }
 .benefit .bic { width: 38px; height: 38px; border-radius: 13px; display: grid; place-items: center; background: var(--good-bg); color: var(--leaf); flex: none; }
 .benefit p { font-size: 14px; font-weight: 600; }
@@ -133,7 +137,7 @@ p { margin: 0; }
 .success .ring path { stroke-dasharray: 1 2; stroke-dashoffset: 0; stroke-width: 2.4; animation: draw .6s .12s var(--ease) both; }
 @keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 .foot { display: flex; justify-content: center; gap: 12px; padding: 8px 0 16px; font-size: 13px; }
-.foot a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; }
+.foot a { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0 4px; }
 
 /* catalog & glossary (ported component classes from the prototype) */
 .swatch { width: 12px; height: 12px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 22%, transparent); flex: none; }
@@ -183,10 +187,13 @@ p { margin: 0; }
 .issue.warn { background: var(--warn-bg); } .issue.warn > .ic { color: var(--warn); }
 .issue.good { background: var(--good-bg); } .issue.good > .ic { color: var(--good); }
 .issue .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; overflow-wrap: break-word; }
-a.gloss { color: inherit; text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 3px; text-decoration-color: var(--ink-3); }
-a.gloss:hover { color: var(--leaf); }
+a.gloss { color: inherit; text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 3px; text-decoration-color: var(--ink-3); position: relative; }
+a.gloss:hover { color: var(--forest); }
+a.gloss::after { content: ""; position: absolute; inset: -13px -8px; }
+/* Standalone links inside issue rows get a real 44 px target. */
+.issue a.link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 7px; margin: -6px -7px; }
 .letters { display: flex; flex-wrap: wrap; gap: 4px; }
-.letters a { min-width: 36px; min-height: 44px; padding: 0 6px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; font-weight: 600; font-size: 13px; color: var(--ink-2); text-decoration: none; }
+.letters a { min-width: 44px; min-height: 44px; padding: 0 6px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; font-weight: 600; font-size: 13px; color: var(--ink-2); text-decoration: none; }
 .letters a:hover { background: var(--line); color: var(--ink); }
 .chip { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 999px; background: var(--line); font-weight: 600; font-size: 13px; color: var(--ink-2); text-decoration: none; }
 .chip:hover { color: var(--ink); }
@@ -226,7 +233,7 @@ a.gloss:hover { color: var(--leaf); }
 .fday .ic { color: var(--ink-2); }
 .fday.alert .ic { color: var(--warn); }
 .fday span { font-size: 12px; color: var(--ink-2); }
-.fday .tag { font-size: 10.5px; font-weight: 700; color: var(--warn); letter-spacing: .02em; }
+.fday .tag { font-size: 10.5px; font-weight: 700; color: color-mix(in srgb, var(--warn) 68%, var(--ink)); letter-spacing: .02em; }
 .note { font-size: 12px; color: var(--ink-3); padding: 6px 10px; }
 .check {
   width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid var(--ink-3); display: grid; place-items: center; flex: none;

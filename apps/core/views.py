@@ -86,7 +86,7 @@ def inicio(request):
         day_entries.append(
             {
                 "date": d.date,
-                "label": label,
+                "label": wx.day_label(d.date, today, short=True),
                 "icon": wx.icon_for_day(d),
                 "hi": d.temperature_max_c,
                 "lo": d.temperature_min_c,

@@ -23,7 +23,7 @@
 
   {% if term.related_terms.exists %}
   <div class="section">
-    <h3>{% translate "También te puede servir" %}</h3>
+    <h2>{% translate "También te puede servir" %}</h2>
     <div class="letters">
       {% for other in term.related_terms.all %}
       <a class="chip" href="{% url "glossary-detail" other.slug %}">{{ other.term }}</a>
@@ -34,12 +34,12 @@
 
   {% if term.related_plants.exists %}
   <div class="section">
-    <h3>{% translate "Plantas del catálogo" %}</h3>
+    <h2>{% translate "Plantas del catálogo" %}</h2>
     <div class="panel" style="padding:0">
       {% for plant in term.related_plants.all %}
       <a class="row cat-row" href="{% url "plant-detail" plant.slug %}">
         <span class="swatch" style="--c:{{ plant.color }}"></span>
-        <div class="grow"><h3>{{ plant.name }}</h3><p class="sci">{{ plant.scientific_name }}</p></div>
+        <div class="grow"><h2>{{ plant.name }}</h2><p class="sci">{{ plant.scientific_name }}</p></div>
       </a>
       {% endfor %}
     </div>
