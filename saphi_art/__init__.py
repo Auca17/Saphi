@@ -12,15 +12,13 @@ Public API:
 """
 
 from saphi_art.descriptors import SPECIES, STAGES, Species, get_species, species_keys
-from saphi_art.render import growth_strip_svg, plant_svg, root_svg
+from saphi_art.render import plant_svg
 
 __all__ = [
     "SPECIES",
     "STAGES",
     "Species",
     "get_species",
-    "growth_strip_svg",
     "plant_svg",
-    "root_svg",
     "species_keys",
 ]
