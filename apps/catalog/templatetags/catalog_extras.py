@@ -24,8 +24,8 @@ def rng(minimum, maximum):
 
 
 @register.filter
-def pressed(value, expected):
-    """ARIA-friendly "true"/"false" for seg controls."""
+def current(value, expected):
+    """ARIA-friendly "true"/"false" for aria-current on filter links."""
     return "true" if str(value) == expected else "false"
 
 

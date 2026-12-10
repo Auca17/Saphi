@@ -17,13 +17,13 @@
 <div class="seg glass" role="group" aria-label="{% translate "Tipo de planta" %}">
   <a href="?kind=&q={{ q|urlencode }}"
      hx-get="?kind=&q={{ q|urlencode }}" hx-target="#catalogo-lista" hx-push-url="true"
-     aria-pressed="{{ kind|pressed:"" }}">{% translate "Todas" %}</a>
+     aria-current="{{ kind|current:"" }}">{% translate "Todas" %}</a>
   <a href="?kind=garden&q={{ q|urlencode }}"
      hx-get="?kind=garden&q={{ q|urlencode }}" hx-target="#catalogo-lista" hx-push-url="true"
-     aria-pressed="{{ kind|pressed:"garden" }}">{% translate "Jardín" %}</a>
+     aria-current="{{ kind|current:"garden" }}">{% translate "Jardín" %}</a>
   <a href="?kind=harvest&q={{ q|urlencode }}"
      hx-get="?kind=harvest&q={{ q|urlencode }}" hx-target="#catalogo-lista" hx-push-url="true"
-     aria-pressed="{{ kind|pressed:"harvest" }}">{% translate "Huerta" %}</a>
+     aria-current="{{ kind|current:"harvest" }}">{% translate "Huerta" %}</a>
 </div>
 
 <form method="get" action="{% url "catalog-index" %}" role="search"

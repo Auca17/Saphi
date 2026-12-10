@@ -29,11 +29,11 @@
 <div class="letters" role="group" aria-label="{% translate "Categorías" %}">
   <a class="chip {% if not category %}on{% endif %}" href="?cat=&q={{ q|urlencode }}"
      hx-get="?cat=&q={{ q|urlencode }}" hx-target="#glosario-lista" hx-push-url="true"
-     aria-pressed="{{ category|pressed:"" }}">{% translate "Todas" %}</a>
+     aria-current="{{ category|current:"" }}">{% translate "Todas" %}</a>
   {% for value, label in categories %}
   <a class="chip {% if category == value %}on{% endif %}" href="?cat={{ value }}&q={{ q|urlencode }}"
      hx-get="?cat={{ value }}&q={{ q|urlencode }}" hx-target="#glosario-lista" hx-push-url="true"
-     aria-pressed="{{ category|pressed:value }}">{{ label }}</a>
+     aria-current="{{ category|current:value }}">{{ label }}</a>
   {% endfor %}
 </div>
 

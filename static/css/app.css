@@ -2,6 +2,8 @@
    for M1: shell, glass panels, forms, buttons). Tokens live in tokens.css. */
 
 html, body { height: 100%; }
+/* Insurance against stray overflow: users must never see horizontal scroll. */
+html { overflow-x: clip; }
 body {
   background: var(--paper); color: var(--ink);
   font-family: var(--f-body); font-size: 15px; line-height: 1.45;
@@ -24,7 +26,8 @@ button { cursor: pointer; background: none; border: 0; padding: 0; -webkit-tap-h
 .ic { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 .ic.sm { width: 16px; height: 16px; }
 .num { font-variant-numeric: tabular-nums; }
-.mono { font-family: var(--f-mono); font-size: 12px; letter-spacing: 0; }
+/* Mono values are small and may wrap — never allowed to overflow a row. */
+.mono { font-family: var(--f-mono); font-size: 12px; letter-spacing: 0; overflow-wrap: break-word; }
 
 .app { position: relative; z-index: 1; min-height: 100%; max-width: 460px; margin: 0 auto; display: flex; flex-direction: column; }
 .screens {
@@ -115,7 +118,7 @@ p { margin: 0; }
 /* landing */
 .brand { display: flex; align-items: center; gap: 10px; }
 .brand .mark {
-  width: 40px; height: 40px; border-radius: 14px; display: grid; place-items: center;
+  width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center;
   background: var(--forest); color: var(--forest-ink); flex: none;
 }
 .brand .mark .ic { width: 24px; height: 24px; }
@@ -129,7 +132,8 @@ p { margin: 0; }
 .success .ring .ic { width: 30px; height: 30px; }
 .success .ring path { stroke-dasharray: 1 2; stroke-dashoffset: 0; stroke-width: 2.4; animation: draw .6s .12s var(--ease) both; }
 @keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
-.foot { display: flex; justify-content: center; gap: 16px; padding: 8px 0 16px; font-size: 13px; }
+.foot { display: flex; justify-content: center; gap: 12px; padding: 8px 0 16px; font-size: 13px; }
+.foot a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; }
 
 /* catalog & glossary (ported component classes from the prototype) */
 .swatch { width: 12px; height: 12px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 22%, transparent); flex: none; }
@@ -150,13 +154,20 @@ p { margin: 0; }
 .cat-row:hover { background: var(--line); }
 .seg { display: grid; grid-template-columns: repeat(3, 1fr); padding: 4px; border-radius: 999px; gap: 4px; }
 .seg a { height: 44px; border-radius: 999px; font-weight: 600; font-size: 14px; color: var(--ink-2); display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none; }
-.seg a[aria-pressed="true"] { background: var(--forest); color: var(--forest-ink); }
-.icon-btn { width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; color: var(--ink-2); flex: none; }
+.seg a[aria-current="true"] { background: var(--forest); color: var(--forest-ink); }
+.icon-btn { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; color: var(--ink-2); flex: none; }
 .icon-btn:hover { background: var(--line); color: var(--ink); }
-.kv { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 11px 10px; }
+/* Facts table: label and value share a row while they fit, then the value
+   wraps to its own line; on narrow phones the pair stacks vertically. */
+.kv { display: flex; justify-content: space-between; align-items: baseline; gap: 4px 12px; padding: 11px 10px; flex-wrap: wrap; }
 .kv + .kv { border-top: 1px solid var(--line); }
+.kv > span { min-width: 0; overflow-wrap: break-word; }
 .kv > span:first-child { color: var(--ink-2); font-size: 14px; }
 .kv > span:last-child { text-align: right; }
+@media (max-width: 400px) {
+  .kv { flex-direction: column; align-items: flex-start; gap: 2px; }
+  .kv > span:last-child { text-align: left; }
+}
 .sheet-panel { display: flex; flex-direction: column; gap: 16px; padding: 16px 12px; }
 .sheet-panel .sh-head h1 { font-size: 24px; }
 .issues { display: flex; flex-direction: column; gap: 8px; }
@@ -164,15 +175,15 @@ p { margin: 0; }
 .issue.crit { background: var(--crit-bg); } .issue.crit > .ic { color: var(--crit); }
 .issue.warn { background: var(--warn-bg); } .issue.warn > .ic { color: var(--warn); }
 .issue.good { background: var(--good-bg); } .issue.good > .ic { color: var(--good); }
-.issue .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.issue .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; overflow-wrap: break-word; }
 a.gloss { color: inherit; text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 3px; text-decoration-color: var(--ink-3); }
 a.gloss:hover { color: var(--leaf); }
 .letters { display: flex; flex-wrap: wrap; gap: 4px; }
-.letters a { min-width: 32px; height: 32px; padding: 0 6px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; font-weight: 600; font-size: 13px; color: var(--ink-2); text-decoration: none; }
+.letters a { min-width: 36px; min-height: 44px; padding: 0 6px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; font-weight: 600; font-size: 13px; color: var(--ink-2); text-decoration: none; }
 .letters a:hover { background: var(--line); color: var(--ink); }
-.chip { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 999px; background: var(--line); font-weight: 600; font-size: 13px; color: var(--ink-2); text-decoration: none; }
+.chip { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 999px; background: var(--line); font-weight: 600; font-size: 13px; color: var(--ink-2); text-decoration: none; }
 .chip:hover { color: var(--ink); }
-.chip.on, .chip[aria-pressed="true"] { background: var(--forest); color: var(--forest-ink); }
+.chip.on, .chip[aria-current="true"] { background: var(--forest); color: var(--forest-ink); }
 .term-letter { font-family: var(--f-display); font-weight: 650; font-size: 14px; color: var(--ink-3); padding: 10px 10px 2px; }
 .term-row p { font-size: 13px; color: var(--ink-2); }
 
