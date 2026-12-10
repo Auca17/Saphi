@@ -152,6 +152,12 @@ p { margin: 0; }
 .search input::placeholder { color: var(--ink-3); }
 .cat-row { width: 100%; text-align: left; text-decoration: none; color: inherit; }
 .cat-row:hover { background: var(--line); }
+.cat-art { flex: none; width: 52px; align-self: center; }
+.cat-art svg { display: block; }
+/* sway only while the row is hovered/focused or scrolled into view
+   (.live via IntersectionObserver); paused offscreen to save battery */
+.cat-art svg [class] { animation-play-state: paused; }
+.cat-row:is(:hover, :focus-within, .live) .cat-art svg [class] { animation-play-state: running; }
 .seg { display: grid; grid-template-columns: repeat(3, 1fr); padding: 4px; border-radius: 999px; gap: 4px; }
 .seg a { height: 44px; border-radius: 999px; font-weight: 600; font-size: 14px; color: var(--ink-2); display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none; }
 .seg a[aria-current="true"] { background: var(--forest); color: var(--forest-ink); }
