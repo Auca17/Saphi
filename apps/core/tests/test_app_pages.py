@@ -44,10 +44,10 @@ class TestInicio:
 
 
 class TestPlaceholders:
-    def test_muy_pronto_placeholder(self, logged_client):
+    def test_perfil_is_the_real_page(self, logged_client):
+        """M5 replaced the placeholder with the gamification profile."""
         html = logged_client.get("/perfil/").content.decode()
-        assert "<h1>Perfil</h1>" in html
-        assert "Muy pronto" in html
+        assert "Muy pronto" not in html
         assert 'href="/perfil/" aria-current="page"' in html
 
     @pytest.mark.parametrize(

@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% load i18n static art_tags %}
+
+{% block app_class %}has-nav{% endblock %}
+{% block title %}{% translate "Perfil" %} · Saphi{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/profile.css' %}">{% endblock %}
+
+{% block content %}
+<header class="me">
+  <div class="avatar" aria-hidden="true"><svg class="ic"><use href="#i-sprout"/></svg></div>
+  <div class="grow">
+    <h1>{{ level.name }}</h1>
+    <p class="stats-line">
+      <b>{{ placed_count }}</b> {% translate "especies" %}
+      · <b>{{ level.points }}</b> {% translate "puntos" %}
+      · <b>{{ streak }}</b> {% translate "semanas" %}
+    </p>
+  </div>
+  <a class="icon-btn glass" href="{% url "perfil-logros" %}" aria-label="{% translate "Logros" %}"><svg class="ic" aria-hidden="true"><use href="#i-trophy"/></svg></a>
+  <a class="icon-btn glass" href="#ajustes" aria-label="{% translate "Ajustes" %}"><svg class="ic" aria-hidden="true"><use href="#i-sliders"/></svg></a>
+</header>
+
+<div class="level">
+  <p class="muted">
+    {% blocktranslate with n=level.index|add:1 %}Nivel {{ n }}{% endblocktranslate %}{% if level.next_name %}
+    · {% blocktranslate with p=level.points_to_next name=level.next_name %}faltan {{ p }} puntos para {{ name }}{% endblocktranslate %}{% endif %}
+  </p>
+  <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"
+       aria-valuenow="{% widthratio level.pct 1 100 %}"
+       aria-label="{% translate "Progreso de nivel" %}">
+    <i style="width:{% widthratio level.pct 1 100 %}%"></i>
+  </div>
+</div>
+
+<section class="section" aria-labelledby="coll-h">
+  <div class="section-head">
+    <h2 id="coll-h">{% translate "Colección" %}</h2>
+    <span class="faint num">{{ placed_count }}/{{ total_species }}</span>
+  </div>
+  <p class="muted coll-hint">{% translate "Tus plantas reales. Las siluetas son especies por descubrir — las raras suman más puntos." %}</p>
+  <div class="herb">
+    {% for item in collection %}
+      <div class="glass coll-item{% if not item.placed %} undisc{% endif %}" style="--c:{{ item.plant.color }}">
+        {% if item.placed %}
+          <span class="coll-art" aria-hidden="true">
+            {% if item.art_key %}{% plant_art item.art_key "fruto" size=44 %}
+            {% else %}<span class="leafmark"><svg class="ic"><use href="#i-leaf"/></svg></span>{% endif %}
+          </span>
+          <div>
+            <h3>{{ item.plant.name }}</h3>
+            <p class="sci">{{ item.plant.scientific_name }}</p>
+          </div>
+          <p class="coll-meta">
+            ×{{ item.count }}{% if item.first_planted %}
+            · {% blocktranslate with d=item.first_planted|date:"j/n/Y" %}desde el {{ d }}{% endblocktranslate %}{% endif %}
+          </p>
+          <div class="facts">
+            <span class="pill {{ item.rarity_pill.0 }}">{{ item.rarity_pill.1 }}</span>
+            {% if item.plant.native %}<span class="pill good">{% translate "Nativa" %}</span>{% endif %}
+          </div>
+        {% else %}
+          <span class="coll-art" aria-hidden="true">
+            {% if item.art_key %}{% plant_art item.art_key "fruto" size=44 %}
+            {% else %}<span class="leafmark"><svg class="ic"><use href="#i-lock"/></svg></span>{% endif %}
+          </span>
+          <div>
+            <h3>{% translate "Sin descubrir" %}</h3>
+            <p class="sci">{{ item.plant.family }}</p>
+          </div>
+          <div class="facts"><span class="pill plain">{{ item.plant.rarity }}×10 {% translate "pts" %}</span></div>
+        {% endif %}
+      </div>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="section" id="ajustes" aria-labelledby="set-h">
+  <div class="section-head"><h2 id="set-h">{% translate "Ajustes" %}</h2></div>
+  <div class="panel glass">
+    <div class="setting">
+      <div class="between">
+        <h3>{% translate "Zona" %}</h3>
+        <span class="faint">{% translate "Pronóstico y avisos del clima" %}</span>
+      </div>
+      <form method="post" action="{% url "weather-set-zone" %}" class="zone-form">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{% url "perfil" %}">
+        <select name="zone" required aria-label="{% translate "Tu zona" %}">
+          {% for value, label in zone_choices %}
+            <option value="{{ value }}"{% if request.user.zone == value %} selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+        <button type="submit" class="btn">{% translate "Guardar" %}</button>
+      </form>
+    </div>
+    <div class="setting">
+      <div class="between"><h3>{% translate "Email" %}</h3><span class="muted">{{ request.user.email }}</span></div>
+    </div>
+    <div class="setting">
+      <div class="between">
+        <h3>{% translate "Tus datos" %}</h3>
+        <a class="btn" href="{% url "perfil-datos" %}" download>{% translate "Descargar mis datos" %}</a>
+      </div>
+      <p class="faint">{% translate "Un archivo .json con tu perfil, tus espacios y tus plantas." %}</p>
+    </div>
+    <div class="setting">
+      <form method="post" action="{% url "logout" %}" class="between">
+        {% csrf_token %}
+        <h3>{% translate "Sesión" %}</h3>
+        <button type="submit" class="btn">{% translate "Cerrar sesión" %}</button>
+      </form>
+    </div>
+    <div class="setting danger-zone">
+      <div class="between">
+        <h3>{% translate "Borrar mi cuenta" %}</h3>
+        <a class="btn danger" href="{% url "perfil-borrar" %}">{% translate "Borrar mi cuenta" %}</a>
+      </div>
+      <p class="faint">{% translate "Se borran tu cuenta, tus espacios y tus plantas. No hay vuelta atrás." %}</p>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block nav %}{% include "partials/nav.html" %}{% endblock %}

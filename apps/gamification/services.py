@@ -30,6 +30,7 @@ from apps.catalog.models import Plant
 from apps.spaces import engine
 from apps.spaces.models import Placement
 from apps.weather.models import PrecautionDone
+from saphi_art.descriptors import SPECIES
 
 from .models import AchievementUnlock
 
@@ -113,6 +114,22 @@ class CollectionItem:
     placed: bool
     count: int = 0  # real number of plants of this species
     first_planted: date | None = None
+
+    @property
+    def art_key(self) -> str | None:
+        """saphi_art species key when the catalog species has art."""
+        key = self.plant.art_key
+        return key if key in SPECIES else None
+
+    @property
+    def rarity_pill(self) -> tuple[str, str]:
+        """(css variant, label) — same rarity ladder as the prototype's rar()."""
+        rarity = self.plant.rarity
+        if rarity >= 8:
+            return "crit", "Rara"
+        if rarity >= 3:
+            return "warn", "Poco común"
+        return "plain", "Común"
 
 
 def collection(user) -> list[CollectionItem]:

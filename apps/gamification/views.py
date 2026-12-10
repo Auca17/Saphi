@@ -6,7 +6,33 @@ from django.http import JsonResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_GET, require_http_methods
 
+from apps.waitlist.models import Zone
+
 from . import services
+
+
+@login_required
+@require_GET
+def perfil(request):
+    """The real Perfil tab: level, plant collection and settings.
+
+    Achievements are NOT rendered here — they live behind the trophy
+    icon at /perfil/logros/ (founder requirement)."""
+    user = request.user
+    items = services.collection(user)
+    return render(
+        request,
+        "gamification/perfil.html",
+        {
+            "nav_active": "perfil",
+            "level": services.level_info(user),
+            "streak": services.activity_streak_weeks(user),
+            "collection": items,
+            "placed_count": sum(1 for i in items if i.placed),
+            "total_species": len(items),
+            "zone_choices": Zone.choices,
+        },
+    )
 
 
 @login_required
