@@ -20,11 +20,12 @@ class TestRequiresLogin:
 
 
 class TestInicio:
-    def test_renders_the_placeholder(self, logged_client):
+    def test_renders_the_home_sections(self, logged_client):
         response = logged_client.get("/inicio/")
         html = response.content.decode()
         assert response.status_code == 200
-        assert "<h1>Inicio</h1>" in html
+        for section in ("Hoy", "Clima"):
+            assert "<h2" in html and section in html
 
     def test_bottom_nav_has_the_four_tabs(self, logged_client):
         html = logged_client.get("/inicio/").content.decode()

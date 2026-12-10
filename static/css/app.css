@@ -207,6 +207,73 @@ a.gloss:hover { color: var(--leaf); }
 /* content above the fixed nav needs room to breathe */
 .has-nav .screens { padding-bottom: 110px; }
 
+/* home + weather (M4; component classes ported from the prototype) */
+.greet { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.greet p { margin-top: 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: 6px; }
+.forecast { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 4px; }
+.fday { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 2px; border-radius: 14px; text-align: center; text-decoration: none; color: inherit; }
+.fday:hover { background: var(--line); }
+.fday.alert { background: var(--warn-bg); }
+.fday b { font-size: 13px; font-weight: 600; }
+.fday .ic { color: var(--ink-2); }
+.fday.alert .ic { color: var(--warn); }
+.fday span { font-size: 12px; color: var(--ink-2); }
+.fday .tag { font-size: 10.5px; font-weight: 700; color: var(--warn); letter-spacing: .02em; }
+.note { font-size: 12px; color: var(--ink-3); padding: 6px 10px; }
+.check {
+  width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid var(--ink-3); display: grid; place-items: center; flex: none;
+  color: var(--paper); position: relative; transition: background-color .2s var(--ease), border-color .2s;
+}
+.check::after { content: ""; position: absolute; inset: -9px; } /* 44px hit area */
+.check .ic { width: 14px; height: 14px; }
+.check path { stroke-dasharray: 1 2; stroke-dashoffset: 1; stroke-width: 2.2; }
+.check[aria-checked="true"] { background: var(--leaf); border-color: var(--leaf); }
+.check[aria-checked="true"] path { stroke-dashoffset: 0; }
+.wx { display: flex; align-items: center; gap: 6px; }
+.wx .ic { color: var(--warn); }
+.todo-form { display: contents; } /* keep the .row flex layout around the check */
+.pad { padding: 10px; }
+.small { font-size: 12px; }
+.more-btn { min-height: 44px; width: 100%; display: flex; align-items: center; justify-content: center; gap: 6px; color: var(--leaf); font-weight: 600; font-size: 14px; border-top: 1px solid var(--line); border-radius: 0 0 16px 16px; text-decoration: none; }
+.more-btn .up { transform: rotate(180deg); }
+.task-done h3 { text-decoration: line-through; text-decoration-color: var(--ink-3); color: var(--ink-3); }
+.sow { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 8px; margin: 0 -2px; scroll-snap-type: x mandatory; }
+.sow a { scroll-snap-align: start; flex: none; display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px 0 10px; border-radius: 999px; white-space: nowrap; font-weight: 600; font-size: 14px; text-decoration: none; color: inherit; }
+.sow-art { width: 28px; height: 28px; display: grid; place-items: center; flex: none; }
+.sow-art svg { width: 28px; height: auto; }
+.trio { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); border-radius: var(--r-lg); overflow: hidden; }
+.trio div { padding: 14px; display: flex; flex-direction: column; gap: 2px; }
+.trio div + div { border-left: 1px solid var(--line); }
+.trio b { font-family: var(--f-display); font-weight: 650; font-size: 24px; line-height: 1; }
+.trio span { font-size: 12px; color: var(--ink-2); }
+.day-panel { display: flex; flex-direction: column; gap: 14px; padding: 14px 12px; }
+.wx-pemo { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; background: color-mix(in srgb, var(--leaf) 16%, transparent); color: var(--leaf); flex: none; }
+.wx-pemo .ic { width: 26px; height: 26px; }
+
+/* subtle icon micro-animations — the global prefers-reduced-motion rule
+   at the bottom of this file disables all of them */
+.wx-drop { animation: wx-fall 1.7s linear infinite; }
+.wx-drop.d2 { animation-delay: .55s; }
+.wx-drop.d3 { animation-delay: 1.1s; }
+.wx-haild { animation: wx-fall 1.3s linear infinite; }
+.wx-haild.d2 { animation-delay: .4s; }
+.wx-haild.d3 { animation-delay: .85s; }
+@keyframes wx-fall {
+  0% { transform: translateY(-2.5px); opacity: 0; }
+  25% { opacity: 1; }
+  75% { opacity: 1; }
+  100% { transform: translateY(3.5px); opacity: 0; }
+}
+.wx-sway { animation: wx-sway 2.6s ease-in-out infinite alternate; }
+.wx-sway.s2 { animation-delay: .4s; }
+.wx-sway.s3 { animation-delay: .8s; }
+@keyframes wx-sway { from { transform: translateX(-1.2px); } to { transform: translateX(1.2px); } }
+.wx-drift { animation: wx-drift 5s ease-in-out infinite alternate; transform-origin: center; transform-box: fill-box; }
+@keyframes wx-drift { from { transform: translateX(-1.5px) rotate(-12deg); } to { transform: translateX(1.5px) rotate(12deg); } }
+.wx-bolt { animation: wx-bolt 3.2s ease-in-out infinite; }
+@keyframes wx-bolt { 0%, 100% { opacity: .55; } 6% { opacity: 1; } 12% { opacity: .55; } }
+
 /* press feedback for every tappable control */
 :where(button, a.link, .btn):active:not(:disabled) { transform: scale(.96); }
 :where(button, a, label) { -webkit-tap-highlight-color: transparent; }
