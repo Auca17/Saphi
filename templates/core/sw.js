@@ -1,8 +1,10 @@
 {% load static %}/* Saphi service worker (M1): caches the landing shell and static assets.
    HTML is network-first; everything else is cache-first. */
-const CACHE = "saphi-v1";
+const CACHE = "saphi-v2";
 const SHELL = [
   "/",
+  "/catalogo/",
+  "/glosario/",
   "{% static 'css/tokens.css' %}",
   "{% static 'css/fonts.css' %}",
   "{% static 'css/app.css' %}",

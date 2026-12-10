@@ -29,6 +29,12 @@ def test_service_worker_is_served_from_root(client):
     assert b"saphi" in response.content
 
 
+def test_service_worker_caches_catalog_and_glossary(client):
+    sw = client.get("/sw.js").content.decode()
+    assert '"/catalogo/"' in sw
+    assert '"/glosario/"' in sw
+
+
 def test_icons_exist_on_disk():
     from django.conf import settings
 
