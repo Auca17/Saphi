@@ -18,7 +18,7 @@ from django.utils import timezone
 
 from apps.spaces.example import seed_example
 from apps.spaces.models import Space
-from apps.waitlist.models import Nursery, Zone
+from apps.waitlist.models import Nursery, Signup, Zone
 
 from ...models import Forecast
 
@@ -42,15 +42,37 @@ class Command(BaseCommand):
         if not settings.DEBUG:
             raise CommandError("dev_qa_seed only works with DEBUG=True")
         user, _ = get_user_model().objects.get_or_create(email=options["email"].strip().lower())
+        updates = {}
         if user.zone != Zone.CAPITAL:
-            user.zone = Zone.CAPITAL
-            user.save(update_fields=["zone"])
+            updates["zone"] = Zone.CAPITAL
+        # Onboarding QA states: guide already completed, coach mark armed so
+        # the sandbox overlay renders for the "coach" page check.
+        if user.onboarding != "done":
+            updates["onboarding"] = "done"
+        if not user.coach_mark:
+            updates["coach_mark"] = True
+        if updates:
+            for field, value in updates.items():
+                setattr(user, field, value)
+            user.save(update_fields=list(updates))
         nursery, _ = Nursery.objects.get_or_create(
             slug="vivero-demo",
             defaults={
                 "name": "Vivero Demo",
                 "zone": Zone.CAPITAL,
                 "contact_name": "Demo",
+            },
+        )
+        # A matching Signup so /guia/ shows the O2 prefill + greeting.
+        Signup.objects.get_or_create(
+            email=user.email,
+            defaults={
+                "name": "QA",
+                "zone": Zone.CAPITAL,
+                "space_type": Signup.SpaceType.BALCON,
+                "nursery": nursery,
+                "source": "qr",
+                "consent_at": timezone.now(),
             },
         )
         garden = seed_example(user, Space.Kind.GARDEN)

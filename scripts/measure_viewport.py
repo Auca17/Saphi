@@ -69,6 +69,34 @@ PUBLIC_PAGES = [
 ]
 
 AUTH_PAGES = [
+    {"name": "guide-zone", "path": "/guia/", "auth": True, "shot": "guide-zone-{theme}-375.png"},
+    {
+        "name": "guide-space",
+        "path": "/guia/espacio/",
+        "auth": True,
+        "shot": "guide-space-{theme}-375.png",
+    },
+    {
+        "name": "guide-plants",
+        "path": "/guia/plantas/",
+        "auth": True,
+        "shot": "guide-plants-{theme}-375.png",
+    },
+    {
+        "name": "coach",
+        "path": "/espacios/{garden}/",
+        "auth": True,
+        "shot": "coach-{theme}-375.png",
+        "ready": "!!document.querySelector('#stage svg') && !!document.querySelector('.coach')",
+    },
+    {
+        # Dismisses the coach mark so the sandbox/roots entries measure clean.
+        "name": "coach-done",
+        "path": "/espacios/{garden}/",
+        "auth": True,
+        "ready": "!!document.querySelector('#stage svg') && !document.querySelector('.coach')",
+        "prep": "document.querySelector('.coach [data-act=coach-done]').click()",
+    },
     {"name": "inicio", "path": "/inicio/", "auth": True, "shot": "inicio-{theme}-375.png"},
     {"name": "jardin", "path": "/jardin/", "auth": True, "shot": "jardin-{theme}-375.png"},
     {"name": "cosecha", "path": "/cosecha/", "auth": True},
