@@ -51,9 +51,11 @@ FLOWER_SHAPES = (
     "globe",
     "mophead",
     "cup",
+    "trumpet",
     "star",
     "complex",
     "pea",
+    "curved-spike",
     "raceme",
     "plume",
     "tassel",
@@ -74,6 +76,34 @@ FRUIT_SHAPES = (
 )
 ROOT_TYPES = ("taproot", "fibrous", "rhizome", "bulb", "tuberous")
 HABITS = ("upright", "cushion", "creeping", "twinning", "rosette", "clump", "canopy")
+SPROUT_SHAPES = (
+    "needle-pair",  # two upright needles (lavender/rosemary; color tells them apart)
+    "strap",  # one hollow strap (onion)
+    "strap-clump",  # a fan of flat straps (agapanthus)
+    "blade",  # one grass blade plus sheath (corn)
+    "thread-tuft",  # a tuft of hair-thin leaves (flechilla)
+    "kidney",  # two big kidney cotyledons on a hooked stem (bean)
+    "oval",  # two big oval cotyledons (squash)
+    "narrow-true",  # narrow cotyledons + first serrated true leaf (tomato)
+    "feathery",  # first leaves already feathery (carrot, fennel)
+    "rosette",  # a tiny round-leaf rosette (lettuce)
+    "pair",  # a pair of true-shaped leaves (basil, pepper, shrubs)
+    "square-pair",  # opposite pairs on a chunky square stem (mint)
+    "tendril",  # leaf pair plus a coiled tendril (passionflower)
+    "twig",  # woody twig bearing the species leaf (trees)
+    "trifoliate",  # trifoliate leaves on long petioles (strawberry)
+)
+CROWN_SHAPES = ("round", "spread", "airy")
+
+# Species a beginner could mix up, kept here so the gallery can show them
+# side by side and tests can enforce they are actually distinguishable.
+CONFUSABLE_GROUPS = (
+    ("lavandula-angustifolia", "salvia-leucantha", "salvia-rosmarinus"),
+    ("erythrina-crista-galli", "gleditsia-triacanthos", "robinia-pseudoacacia"),
+    ("ocimum-basilicum", "mentha-spicata"),
+    ("solanum-lycopersicum", "cucurbita-pepo", "capsicum-annuum"),
+    ("foeniculum-vulgare", "daucus-carota"),
+)
 
 
 @dataclass(frozen=True)
@@ -97,6 +127,8 @@ class Species:
     habit: str = "upright"
     height_ratio: float = 1.0  # drawn height relative to the archetype norm
     edible: bool = False  # final stage is a harvest ("Cosecha") not senescence
+    sprout: str = "pair"  # seedling shape at the "brote" stage
+    crown: str = "round"  # crown silhouette for trees: round/spread/airy
     signature: str = ""
 
     @property
@@ -114,7 +146,16 @@ class Species:
             self.fruit_shape,
             self.fruit_color,
             self.habit,
+            self.sprout,
+            self.crown,
         )
+
+
+def stage_label(sp: Species, stage: str) -> str:
+    """Spanish label for a stage; the last one depends on edible use."""
+    if stage == "fruto":
+        return sp.final_stage_label
+    return STAGE_LABELS[stage]
 
 
 def _sp(key, name, sci, **kw) -> Species:
@@ -140,6 +181,7 @@ SPECIES = {
             root_depth=45,
             root_spread=40,
             habit="cushion",
+            sprout="needle-pair",
             signature="purple flower spikes over grey-green needle cushions",
         ),
         _sp(
@@ -158,6 +200,7 @@ SPECIES = {
             root_spread=60,
             habit="upright",
             height_ratio=1.1,
+            sprout="needle-pair",
             signature="small blue flowers on dark needle-covered woody stems",
         ),
         _sp(
@@ -193,6 +236,7 @@ SPECIES = {
             root_depth=35,
             root_spread=40,
             habit="clump",
+            sprout="strap-clump",
             signature="blue umbel on a tall bare stalk over strap leaves",
         ),
         _sp(
@@ -202,7 +246,7 @@ SPECIES = {
             archetype="perennial",
             leaf_shape="lanceolate",
             leaf_color="#7A9A72",
-            flower_shape="spike",
+            flower_shape="curved-spike",
             flower_color="#9A5FA8",
             fruit_shape="dry-spike",
             fruit_color="#9A8A70",
@@ -228,6 +272,7 @@ SPECIES = {
             root_spread=90,
             habit="creeping",
             height_ratio=0.6,
+            sprout="square-pair",
             signature="creeping square stems with serrated leaves and lilac whorls",
         ),
         _sp(
@@ -246,6 +291,7 @@ SPECIES = {
             root_spread=30,
             habit="clump",
             height_ratio=1.1,
+            sprout="thread-tuft",
             signature="feathery golden plumes over fine arching blades",
         ),
         _sp(
@@ -282,6 +328,7 @@ SPECIES = {
             root_spread=60,
             habit="twinning",
             height_ratio=1.3,
+            sprout="tendril",
             signature="blue-white corona flower and coiled tendrils",
         ),
         # --- Trees --------------------------------------------------------
@@ -301,6 +348,8 @@ SPECIES = {
             root_spread=200,
             habit="canopy",
             height_ratio=1.0,
+            sprout="twig",
+            crown="spread",
             signature="red pea-flower clusters on the national tree",
         ),
         _sp(
@@ -318,6 +367,8 @@ SPECIES = {
             root_spread=260,
             habit="canopy",
             height_ratio=1.2,
+            sprout="twig",
+            crown="airy",
             signature="dark fine pinnate canopy with trunk thorns and long dark pods",
         ),
         _sp(
@@ -336,6 +387,8 @@ SPECIES = {
             root_spread=240,
             habit="canopy",
             height_ratio=1.25,
+            sprout="twig",
+            crown="round",
             signature="light pinnate canopy with hanging white flower racemes",
         ),
         # --- Edibles ------------------------------------------------------
@@ -354,6 +407,7 @@ SPECIES = {
             root_depth=50,
             root_spread=50,
             habit="upright",
+            sprout="narrow-true",
             edible=True,
             signature="yellow star flowers and round red fruit clusters",
         ),
@@ -373,6 +427,7 @@ SPECIES = {
             root_spread=25,
             habit="upright",
             height_ratio=0.55,
+            sprout="pair",
             edible=True,
             signature="bright green soft ovate leaves, small white flower spike",
         ),
@@ -392,6 +447,7 @@ SPECIES = {
             root_spread=20,
             habit="rosette",
             height_ratio=0.4,
+            sprout="rosette",
             edible=True,
             signature="low ruffled rosette of pale round leaves",
         ),
@@ -412,6 +468,7 @@ SPECIES = {
             root_spread=15,
             habit="upright",
             height_ratio=0.5,
+            sprout="feathery",
             edible=True,
             signature="fine feathery fronds and an orange shoulder at the soil line",
         ),
@@ -432,6 +489,7 @@ SPECIES = {
             root_spread=15,
             habit="clump",
             height_ratio=0.7,
+            sprout="strap",
             edible=True,
             signature="hollow upright strap leaves and a round white flower globe",
         ),
@@ -445,14 +503,15 @@ SPECIES = {
             flower_shape="star",
             flower_color="#F0EDE6",
             fruit_shape="blocky",
-            fruit_color="#D9A03A",
+            fruit_color="#C23B2E",
             root_type="fibrous",
             root_depth=40,
             root_spread=45,
             habit="upright",
             height_ratio=0.8,
+            sprout="pair",
             edible=True,
-            signature="white star flowers and blocky yellow peppers",
+            signature="white star flowers and blocky red peppers",
         ),
         _sp(
             "cucurbita-pepo",
@@ -461,24 +520,25 @@ SPECIES = {
             archetype="veg-bush",
             leaf_shape="lobed",
             leaf_color="#4E8A4E",
-            flower_shape="cup",
+            flower_shape="trumpet",
             flower_color="#F0B93E",
-            fruit_shape="elongated",
+            fruit_shape="round",
             fruit_color="#4E7A3E",
             root_type="fibrous",
             root_depth=45,
             root_spread=80,
             habit="creeping",
             height_ratio=0.7,
+            sprout="oval",
             edible=True,
-            signature="huge lobed leaves, big yellow cup flowers, green fruit",
+            signature="huge lobed leaves, big yellow trumpet flowers, green squash",
         ),
         _sp(
             "zea-mays",
             "Maíz",
             "Zea mays",
             archetype="tall-crop",
-            leaf_shape="linear",
+            leaf_shape="strap",
             leaf_color="#5E9A4A",
             flower_shape="tassel",
             flower_color="#D9C97E",
@@ -489,6 +549,7 @@ SPECIES = {
             root_spread=40,
             habit="upright",
             height_ratio=1.4,
+            sprout="blade",
             edible=True,
             signature="tall stalk with tassel on top and a husked ear midway",
         ),
@@ -507,6 +568,7 @@ SPECIES = {
             root_depth=40,
             root_spread=30,
             habit="twinning",
+            sprout="kidney",
             edible=True,
             signature="twinning vine with trifoliate leaves and green pods",
         ),
@@ -527,6 +589,7 @@ SPECIES = {
             root_spread=30,
             habit="upright",
             height_ratio=1.2,
+            sprout="feathery",
             edible=True,
             signature="tall pale feathery stems with flat yellow umbels",
         ),
@@ -546,6 +609,7 @@ SPECIES = {
             root_spread=50,
             habit="rosette",
             height_ratio=0.35,
+            sprout="trifoliate",
             edible=True,
             signature="low trifoliate rosette, white stars and red seeded berries",
         ),
