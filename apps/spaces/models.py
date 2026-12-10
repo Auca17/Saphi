@@ -72,6 +72,15 @@ class Space(models.Model):
     def area_m2(self):
         return self.width_cm * self.length_cm / 10_000
 
+    @property
+    def dims_label(self):
+        """'4 × 6 m' style label like the prototype's fmtM (es-AR decimals)."""
+
+        def m(cm):
+            return f"{cm / 100:.1f}".rstrip("0").rstrip(".").replace(".", ",")
+
+        return f"{m(self.width_cm)} × {m(self.length_cm)} m"
+
 
 class Placement(models.Model):
     """A plant at a position in a space (prototype `p`); sizes default to the

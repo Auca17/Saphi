@@ -42,12 +42,13 @@ def space_create(request):
         return HttpResponseBadRequest("kind")
     name = request.POST.get("name", "").strip()[:60]
     try:
-        width_cm = round(float(request.POST.get("w_m", "")) * 100)
-        length_cm = round(float(request.POST.get("l_m", "")) * 100)
+        width_cm = round(float(request.POST.get("w_m", "").replace(",", ".")) * 100)
+        length_cm = round(float(request.POST.get("l_m", "").replace(",", ".")) * 100)
     except ValueError:
         return HttpResponseBadRequest("dimensions")
     if not name or not (30 <= width_cm <= 10000) or not (30 <= length_cm <= 10000):
         return HttpResponseBadRequest("invalid space")
+    depth = request.POST.get("depth_cm", "").strip()
     orientation = request.POST.get("orientation")
     space = Space.objects.create(
         user=request.user,
@@ -55,7 +56,8 @@ def space_create(request):
         name=name,
         width_cm=width_cm,
         length_cm=length_cm,
-        orientation_deg=int(orientation) if orientation else 0,
+        depth_cm=int(depth) if depth and depth.isdigit() and int(depth) <= 300 else None,
+        orientation_deg=int(orientation) if orientation and orientation.isdigit() else 0,
     )
     return redirect("sandbox", pk=space.pk)
 
