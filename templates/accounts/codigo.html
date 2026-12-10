@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "Tu código" %} · Saphi{% endblock %}
+
+{% block content %}
+<header class="brand">
+  <span class="mark" aria-hidden="true"><svg class="ic"><use href="#i-leaf"/></svg></span>
+  <b>Saphi</b>
+</header>
+
+<section class="section">
+  <h1>{% translate "Mirá tu correo" %}</h1>
+  <p class="muted">
+    {% blocktranslate %}Te mandamos un código de 6 números a {{ email }}. Vence en 10 minutos.{% endblocktranslate %}
+  </p>
+</section>
+
+<section class="panel glass">
+  <div class="sheet-panel" id="code-box">
+    {% include "accounts/_code_form.html" %}
+  </div>
+</section>
+
+<p class="foot">
+  <a class="link" href="{% url "login" %}">{% translate "Pedí otro código" %}</a>
+</p>
+{% endblock %}

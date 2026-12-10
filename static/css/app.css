@@ -187,6 +187,26 @@ a.gloss:hover { color: var(--leaf); }
 .term-letter { font-family: var(--f-display); font-weight: 650; font-size: 14px; color: var(--ink-3); padding: 10px 10px 2px; }
 .term-row p { font-size: 13px; color: var(--ink-2); }
 
+/* one-time code entry: big, mono, letter-spaced */
+.field input.code-input {
+  font-family: var(--f-mono); font-size: 22px; text-align: center;
+  letter-spacing: 0.5em; padding-left: 0.5em;
+}
+
+/* bottom navigation (ported from the prototype's .nav) */
+.nav {
+  position: fixed; z-index: 20; bottom: max(12px, env(safe-area-inset-bottom, 0px));
+  left: 50%; transform: translateX(-50%);
+  width: min(436px, calc(100% - 24px));
+  display: grid; grid-template-columns: repeat(4, 1fr); padding: 6px; border-radius: 26px;
+  background: var(--glass-strong);
+}
+.nav a { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 0 6px; border-radius: 20px; color: var(--ink-3); text-decoration: none; font-size: 11.5px; font-weight: 600; transition: color .15s, background-color .15s, transform .1s var(--ease); }
+.nav a[aria-current="page"] { color: var(--forest); background: var(--good-bg); }
+.nav a:hover { color: var(--ink); }
+/* content above the fixed nav needs room to breathe */
+.has-nav .screens { padding-bottom: 110px; }
+
 /* press feedback for every tappable control */
 :where(button, a.link, .btn):active:not(:disabled) { transform: scale(.96); }
 :where(button, a, label) { -webkit-tap-highlight-color: transparent; }

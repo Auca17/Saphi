@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "Entrá a Saphi" %} · Saphi{% endblock %}
+
+{% block content %}
+<header class="brand">
+  <span class="mark" aria-hidden="true"><svg class="ic"><use href="#i-leaf"/></svg></span>
+  <b>Saphi</b>
+</header>
+
+<section class="section">
+  <h1>{% translate "Entrá a Saphi" %}</h1>
+  <p class="muted">
+    {% translate "Te mandamos un código de 6 números por email. Sin contraseña." %}
+  </p>
+</section>
+
+<section class="panel glass">
+  <div class="sheet-panel" id="login-box">
+    {% include "accounts/_email_form.html" %}
+  </div>
+</section>
+{% endblock %}

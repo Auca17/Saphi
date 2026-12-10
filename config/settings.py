@@ -132,5 +132,19 @@ SESSION_COOKIE_AGE = 60 * 24 * 60 * 60  # 60 days, in seconds
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
 
+# Email for login codes: console backend in dev; in production set EMAIL_URL
+# (e.g. "smtp+tls://user:pass@host:587") or the individual EMAIL_* vars.
+# Provider is an open question — see docs/DEPLOY.md.
+if env("EMAIL_URL", default=""):
+    vars().update(env.email_url("EMAIL_URL"))
+else:
+    EMAIL_BACKEND = env("EMAIL_BACKEND", default="django.core.mail.backends.console.EmailBackend")
+    EMAIL_HOST = env("EMAIL_HOST", default="localhost")
+    EMAIL_PORT = env.int("EMAIL_PORT", default=25)
+    EMAIL_HOST_USER = env("EMAIL_HOST_USER", default="")
+    EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
+    EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=False)
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="Saphi <hola@saphi.example>")
+
 # Public contact shown on the privacy page (Ley 25.326 deletion requests).
 FOUNDER_CONTACT_EMAIL = env("FOUNDER_CONTACT_EMAIL", default="hola@saphi.example")
