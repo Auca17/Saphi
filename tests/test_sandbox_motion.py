@@ -216,20 +216,264 @@ class TestRootsReveal:
         assert 'classList.remove("reveal")' in JS
 
 
+class TestRootsLayerLabels:
+    def test_layer_names_leave_the_root_plot(self):
+        """Soil-layer names (tierra vegetal, subsuelo, caliche…) sit rotated
+        in the right margin, outside the root plot — a rhizome crossing the
+        right edge (menta) must never cross a label."""
+        m = re.search(r'class="layer-name"[^>]*/?>', JS)
+        assert m, "roots view no longer emits .layer-name labels"
+        assert re.search(r'class="layer-name"[^>]*rotate\(-90', JS), (
+            "layer names should be rotated -90° into the margin"
+        )
+        assert re.search(r'layer-name[^>]*x="\$\{axisL \+ plotW \+', JS), (
+            "layer name anchors must sit right of the root plot (plotW)"
+        )
+
+    def test_right_margin_reserved_for_labels(self):
+        """padR reserves room for the rotated annotations so they never
+        share ink with the plot."""
+        m = re.search(r"padR\s*=\s*(\d+)", JS)
+        assert m and int(m.group(1)) >= 10, "right margin must fit a rotated 9px label (>=10px)"
+
+
 class TestMotionReviewScenes:
     SCRIPT = (ROOT / "scripts/motion_review.py").read_text(encoding="utf-8")
 
     def test_sandbox_scenes_registered(self):
-        for key in ('"sandbox-drop"', '"sandbox-add"', '"roots-reveal"'):
+        for key in (
+            '"sandbox-drop"',
+            '"sandbox-add"',
+            '"roots-reveal"',
+            '"sun-sweep"',
+            '"water-drop"',
+            '"pair-draw"',
+        ):
             assert key in self.SCRIPT, f"motion_review.py missing scene {key}"
 
     def test_sandbox_scenes_dismiss_coach(self):
         """Every sandbox scene goes through _sandbox_page, which dismisses
         the first-run coach mark before interacting."""
         assert "dismiss_coach" in self.SCRIPT
-        for fn in ("scene_sandbox_drop", "scene_sandbox_add", "scene_roots_reveal"):
+        for fn in (
+            "scene_sandbox_drop",
+            "scene_sandbox_add",
+            "scene_roots_reveal",
+            "scene_sun_sweep",
+            "scene_water_drop",
+            "scene_pair_draw",
+        ):
             body = re.search(rf"def {fn}\(.*?\n(?:.*\n)*?    return", self.SCRIPT)
             assert body and "_sandbox_page" in body.group(0), fn
+
+    def test_drop_scene_samples_at_30ms_or_finer(self):
+        """The squash + puff run ~620 ms; frames at >30 ms gaps blur the
+        read — the contact sheet must sample at 30 ms or finer."""
+        m = re.search(r'"sandbox-drop":\s*\([^)]*?(\d+),\s*([\d.]+),\s*(\d+)\)', self.SCRIPT)
+        assert m, "sandbox-drop scene tuple not found"
+        n_frames, interval = int(m.group(1)), float(m.group(2))
+        assert interval <= 0.03, f"drop scene samples every {interval}s, want <=0.03s"
+        assert n_frames * interval >= 0.6, "frame window should cover the whole settle"
+
+
+class TestSunShadows:
+    def test_shadows_follow_the_sun(self):
+        """Shadows are directional: a per-plant ellipse offset along the
+        shadow vector (sun azimuth + 180°), tagged by uid so the sheet can
+        re-aim them live without a full redraw."""
+        assert "sunPos" in JS, "no solar position model in the client"
+        assert re.search(r'class="shade"[^>]*data-uid', JS)
+        assert "updateShade" in JS, "no live shadow updater for the hour sweep"
+
+    def test_noon_default(self):
+        """Planning defaults to the noon shadow the copy already explains."""
+        assert re.search(r"sunHour\s*=\s*12", JS)
+
+
+class TestIssueRings:
+    def test_flagged_plants_get_a_breathing_ring(self):
+        assert re.search(r'class="breathe"', JS)
+        body = _keyframes("breathe")
+        assert "transform" in body and "opacity" in body
+        m = re.search(r"animation:\s*breathe\s+([\d.]+)s", CSS)
+        assert m and 2 <= float(m.group(1)) <= 5, "breathing should be a slow pulse"
+
+    def test_ring_only_when_flagged(self):
+        m = re.search(r'class="breathe"[\s\S]{0,200}', JS)
+        ctx = JS[max(0, m.start() - 400) : m.start()]
+        assert "flag" in ctx, "breathe ring must be emitted only for flagged plants"
+
+
+class TestPairLinesDrawThemselves:
+    def test_new_pairs_reveal_via_clip(self):
+        assert "pair-clip" in JS and "pairIn" in CSS
+        assert "seenPairs" in JS, "pair lines must draw only the first time"
+
+    def test_clip_animates_transform_only(self):
+        body = _keyframes("pairIn")
+        assert "transform" in body
+
+
+class TestSheetGrabSnap:
+    SHARE = (ROOT / "static/js/share.js").read_text(encoding="utf-8")
+    SHARE_CSS = (ROOT / "static/css/share.css").read_text(encoding="utf-8")
+
+    def test_grab_handle_is_draggable(self):
+        """The .grab pill is the sheet's drag affordance: touch-action:none
+        (pointer events alone don't suppress scrolling), a grab cursor and
+        pointer capture so the move stream survives past the handle."""
+        assert re.search(r"\.sheet \.grab\s*\{[^}]*touch-action:\s*none", CSS)
+        assert re.search(r"\.sheet \.grab\s*\{[^}]*cursor:\s*grab", CSS)
+        assert "setPointerCapture" in JS
+        assert "setPointerCapture" in self.SHARE, "share sheet grab must drag too"
+
+    def test_grab_hit_area_is_a_touch_target(self):
+        """The visible pill is 5 px but the tappable strip must be a real
+        thumb target (>= 24 px tall)."""
+        m = re.search(r"\.sheet \.grab\s*\{([^}]*)\}", CSS)
+        h = re.search(r"height:\s*(\d+)px", m.group(1)) if m else None
+        assert h and int(h.group(1)) >= 24, "grab hit area must be thumb-sized"
+
+    def test_two_snap_points(self):
+        """Peek (natural content height) and .full (~84%) snap points."""
+        assert re.search(r"\.sheet\.full\s*\{[^}]*height:\s*84%", CSS)
+        assert 'classList.add("full")' in JS
+        assert 'classList.remove("full")' in JS
+
+    def test_pull_down_past_threshold_closes(self):
+        """A downward pull released beyond the dismiss threshold routes
+        through the normal close path (scrim/focus cleanup included)."""
+        assert re.search(r"dy\s*>[^;\n]*\{[^}]*closeSheet\(\)", JS), (
+            "no pull-down dismiss threshold wired to closeSheet()"
+        )
+
+    def test_drag_disables_the_snap_transition(self):
+        """While the finger is down the sheet tracks 1:1 — transitions off."""
+        assert re.search(r"\.sheet\.dragging\s*\{[^}]*transition:\s*none", CSS)
+        assert 'classList.add("dragging")' in JS
+
+    def test_share_sheet_matches(self):
+        """The injected share sheet gets the same snap points + drag-off
+        transition kill."""
+        assert re.search(r"#share-sheet\.full\s*\{[^}]*height:\s*84%", self.SHARE_CSS)
+        assert re.search(r"#share-sheet\.dragging\s*\{[^}]*transition:\s*none", self.SHARE_CSS)
+        assert 'classList.add("full")' in self.SHARE
+
+
+class TestViewTransition:
+    def test_view_switch_is_a_camera_tilt(self):
+        """top -> roots tips the bed like a camera dropping to the soil
+        line: the stage rotates on a perspective rotateX hinged at the
+        bottom edge, then the new view swings up from the fold."""
+        assert "switchView" in JS, "view switching is still an instant swap"
+        assert re.search(r"perspective\(\d+px\)", JS), "no perspective on the tilt"
+        assert "rotateX" in JS, "no rotateX on the tilt"
+        assert re.search(r"50% 100%", JS), "the tilt must hinge at the soil line (bottom edge)"
+
+    def test_crossfade_fallback(self):
+        """Where 3D transforms or WAAPI are missing (or reduced motion is
+        on) the same switch degrades to a clean opacity cross-fade."""
+        assert "CSS.supports" in JS, "no feature check for the tilt"
+        assert re.search(r"\{ opacity: 1 \}, \{ opacity: 0 \}", JS), (
+            "missing fade-out fallback frames"
+        )
+        assert re.search(r"\{ opacity: 0 \}, \{ opacity: 1 \}", JS), (
+            "missing fade-in fallback frames"
+        )
+        assert re.search(
+            r"reduceMotion\(\)[^|&]*\|\|[^|&]*!stage\.animate|!stage\.animate[^|&]*\|\|[^|&]*reduceMotion\(\)",
+            JS,
+        ), "reduced motion must bypass the tilt entirely"
+
+    def test_roots_button_uses_the_transition(self):
+        m = re.search(r'case "roots":[\s\S]{0,80}?switchView\(', JS)
+        assert m, "the rail button must route through switchView, not a raw redraw"
+
+
+class TestWaterDrop:
+    def test_tap_sends_a_drop_down_the_column(self):
+        """Tapping a root column sends a droplet down the root zone —
+        water finding the roots you just touched."""
+        assert "waterDrop" in JS, "no water-drop emitter"
+        assert re.search(r'"water-drop"', JS), "drop node must be tagged .water-drop"
+        assert re.search(r"\.water-drop\s*\{[^}]*pointer-events:\s*none", CSS)
+        assert re.search(r'createElementNS\([^)]*"circle"\)', JS), (
+            "the drop should be a live svg circle animated by WAAPI"
+        )
+
+    def test_reduced_motion_skips_drop(self):
+        m = re.search(r"function waterDrop\([^)]*\)\s*\{[\s\S]{0,200}?reduceMotion\(\)", JS)
+        assert m, "waterDrop must no-op under prefers-reduced-motion"
+
+
+class TestRailCraft:
+    def test_tool_has_a_pressed_state(self):
+        """Every rail button compresses under the thumb — deeper than the
+        global .96 press so the rail feels tactile."""
+        m = re.search(r"\.tool:active:not\(:disabled\)\s*\{([^}]*)\}", CSS)
+        assert m, "no :active pressed state on .tool"
+        assert "scale" in m.group(1)
+
+    def test_long_press_shows_a_tooltip(self):
+        """aria-labels are invisible on touch — a ~500 ms hold pops a
+        .tool-tip bubble next to the button."""
+        assert "tool-tip" in JS, "no tooltip emitter on the rail"
+        assert re.search(r"\.tool-tip\s*\{[^}]*pointer-events:\s*none", CSS)
+        assert re.search(r"pointerdown", JS), "tooltips need a pointerdown timer"
+        m = re.search(r"TIP_MS\s*=\s*(\d+)", JS)
+        assert m and 300 <= int(m.group(1)) <= 800, "long-press delay should sit near 500 ms"
+        assert "contextmenu" in JS, (
+            "Android long-press fires contextmenu — the rail must suppress it"
+        )
+
+    def test_undo_rewinds_its_icon(self):
+        """Undo plays a rewind: the icon counter-rotates while the undo
+        request is in flight."""
+        assert 'classList.add("rewinding")' in JS
+        body = _keyframes("undoRewind")
+        assert "rotate" in body
+        assert re.search(r"#undo-btn\.rewinding", CSS)
+
+
+class TestSunArcPanel:
+    def test_sun_sheet_has_an_arc_and_hour_slider(self):
+        """The Sol sheet shows a small sun arc (horizon + dotted path + a
+        sun dot) and an hour slider the beginner can scrub."""
+        assert 'id="sun-hour"' in JS, "no hour slider in the sun sheet"
+        assert "sun-arc" in JS and 'id="arc-sun"' in JS, "no arc widget"
+        assert re.search(r'aria-label="Hora', JS), "slider needs an aria-label"
+
+    def test_slider_drives_the_shadows_live(self):
+        """Scrubbing re-aims shadows through updateShade (no full redraw)
+        and stops the auto-sweep — the user's hand owns the sun."""
+        assert re.search(r'\$\("#sun-hour"\)', JS)
+        assert re.search(r'addEventListener\("input"[\s\S]{0,300}?updateShade\(', JS), (
+            "slider input must re-aim shadows through updateShade"
+        )
+        assert re.search(r'addEventListener\("input"[\s\S]{0,300}?stopShadeSweep', JS), (
+            "first scrub must stop the sweep"
+        )
+
+    def test_arc_dot_tracks_the_hour(self):
+        """sunUi(h) moves the dot along the arc (x by cos, y by sin) and
+        rewrites the HH:MM label."""
+        assert "sunUi" in JS, "no shared sun-widget updater"
+        assert re.search(r"Math\.cos\(Math\.PI \* t\)", JS) or re.search(
+            r"Math\.cos\(Math\.PI\*t\)", JS
+        )
+        assert re.search(r"padStart\(2", JS), "hour label should render HH:MM"
+
+    def test_sweep_moves_the_widget_too(self):
+        """The day sweep drives the same widget, not just the shadows."""
+        assert re.search(r"updateShade\(h\);\s*sunUi\(h\)", JS), (
+            "sweep ticks should update shadows AND the arc/slider/label"
+        )
+
+    def test_scrubbing_enables_shadows_if_off(self):
+        """Dragging the hour while shadows are off turns them on — the
+        slider is the feature, not a dead control."""
+        m = re.search(r'hour\.addEventListener\("input"[\s\S]{0,400}', JS)
+        assert m and "prefs.showShadows = true" in m.group(0)
 
 
 class TestReducedMotion:

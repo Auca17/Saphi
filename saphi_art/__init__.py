@@ -24,12 +24,14 @@ from saphi_art.descriptors import (
 from saphi_art.render import plant_inner_svg, plant_svg
 from saphi_art.scene import patio_scene_svg, scale_grid_svg, sow_strip_svg
 from saphi_art.sheets import growth_strip_svg, root_frag, root_svg
+from saphi_art.topview import TOP_D, top_marker_inner_svg, top_marker_parts
 
 __all__ = [
     "CONFUSABLE_GROUPS",
     "SPECIES",
     "STAGES",
     "Species",
+    "TOP_D",
     "get_species",
     "growth_strip_svg",
     "patio_scene_svg",
@@ -41,4 +43,6 @@ __all__ = [
     "sow_strip_svg",
     "species_keys",
     "stage_label",
+    "top_marker_inner_svg",
+    "top_marker_parts",
 ]

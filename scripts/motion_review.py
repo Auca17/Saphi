@@ -307,6 +307,47 @@ def scene_roots_reveal(cdp, base, cookie, args):
     return s, clip, [("roots", clip)], 1.0
 
 
+def scene_sun_sweep(cdp, base, cookie, args):
+    """Sun sheet open: the shade sweep moves every plant's shadow around
+    the clock while the arc dot travels with it."""
+    s = _sandbox_page(cdp, base, cookie, args)
+    pt = _el_center(cdp, s, "#sun-btn")
+    _tap(cdp, s, pt["x"], pt["y"])
+    wait_for(cdp, s, '!!document.querySelector("#sun-hour")', 8)
+    if cdp.eval('!!document.querySelector(\'[data-act="shadows"][aria-checked="false"]\')', s):
+        # DOM click, not a tap: the switch can sit below the sheet fold
+        # at 375px, and a synthetic tap there hits the scrim instead.
+        cdp.eval("document.querySelector('[data-act=\"shadows\"]').click()", s)
+    clip = rect(cdp, s, "#stage")
+    return s, clip, [("stage", clip)], 1.0
+
+
+def scene_water_drop(cdp, base, cookie, args):
+    """Tap a root column: a droplet falls along its root zone."""
+    s = _sandbox_page(cdp, base, cookie, args)
+    pt = _el_center(cdp, s, "#roots-btn")
+    _tap(cdp, s, pt["x"], pt["y"])
+    wait_for(cdp, s, '!!document.querySelector("#stage .roots .rt")', 8)
+    rt = _el_center(cdp, s, "#stage .roots .rt")
+    _tap(cdp, s, rt["x"], rt["y"])
+    clip = rect(cdp, s, "#stage")
+    return s, clip, [("stage", clip)], 1.0
+
+
+def scene_pair_draw(cdp, base, cookie, args):
+    """A drop creates a new neighbour relation; on the PATCH redraw the
+    pair line draws itself from plant A to B."""
+    s = _sandbox_page(cdp, base, cookie, args)
+    pt = _el_center(cdp, s, "#stage svg .pl")
+    _mouse(cdp, s, "mousePressed", pt["x"], pt["y"], "left", 1)
+    for i in range(1, 9):
+        _mouse(cdp, s, "mouseMoved", pt["x"] - 40 * i / 8, pt["y"] + 50 * i / 8)
+        time.sleep(0.03)
+    _mouse(cdp, s, "mouseReleased", pt["x"] - 40, pt["y"] + 50, "left", 1)
+    clip = rect(cdp, s, "#stage")
+    return s, clip, [("stage", clip)], 1.0
+
+
 def scene_hero(cdp, base, cookie, args):
     _, s = open_page(cdp, f"{base}/", dark=args.dark)
     clip = rect(cdp, s, ".patio")
@@ -536,9 +577,19 @@ SCENES = {
     "success": ("success-growth", "success seedling", scene_success, 24, 0.07, 6),
     "inicio": ("weather-icons", "inicio 5-day strip", scene_inicio, 18, 0.15, 6),
     "sheet": ("growth-strip", "plant sheet growth strip", scene_sheet, 18, 0.08, 6),
-    "sandbox-drop": ("sandbox-drop", "drop squash + soil puff", scene_sandbox_drop, 16, 0.06, 8),
+    "sandbox-drop": ("sandbox-drop", "drop squash + soil puff", scene_sandbox_drop, 24, 0.03, 8),
     "sandbox-add": ("sandbox-add", "catalog plant-in", scene_sandbox_add, 16, 0.06, 8),
-    "roots-reveal": ("roots-reveal", "roots grow-in", scene_roots_reveal, 18, 0.07, 9),
+    "roots-reveal": (
+        "roots-reveal",
+        "camera tilt + roots grow-in",
+        scene_roots_reveal,
+        18,
+        0.07,
+        9,
+    ),
+    "sun-sweep": ("sun-sweep", "shade sweep + sun arc", scene_sun_sweep, 18, 0.15, 9),
+    "water-drop": ("water-drop", "tap root: droplet falls", scene_water_drop, 16, 0.05, 8),
+    "pair-draw": ("pair-draw", "pair line draws after a drop", scene_pair_draw, 24, 0.06, 8),
     "task-check": ("task-check", "check draw + fold to tray", scene_task_check, 16, 0.08, 8),
     "day-sheet": ("day-sheet", "forecast sheet slide-up", scene_day_sheet, 16, 0.07, 8),
     "ring-fill": ("ring-fill", "level ring entrance", scene_ring_fill, 16, 0.09, 8),

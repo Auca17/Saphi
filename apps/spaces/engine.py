@@ -129,4 +129,9 @@ def sun_dict(space: Space, rs: rules.Space | None = None) -> dict:
         "season": space.season,
         "season_label": rules.season_label(rs),
         "orientation_deg": space.orientation_deg,
+        # the client needs these two to aim shadows by hour: effective
+        # latitude (user's or hemisphere default) and the season's
+        # day-of-year for the declination estimate
+        "latitude": rules.effective_latitude(rs),
+        "day_of_year": rules.season_date(rs).timetuple().tm_yday,
     }

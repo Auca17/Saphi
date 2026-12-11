@@ -44,6 +44,34 @@ function sheet() {
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") close();
   });
+  /* Same drag affordance as the sandbox sheet: the grab strip tracks the
+     finger 1:1, pull-down past the threshold dismisses, pull-up snaps to
+     the .full height. */
+  const s = $("#share-sheet"), grab = s.querySelector(".grab");
+  let startY = 0, dy = 0, grabbing = false;
+  grab.addEventListener("pointerdown", (e) => {
+    if (!s.classList.contains("open")) return;
+    grabbing = true; startY = e.clientY; dy = 0;
+    grab.setPointerCapture(e.pointerId);
+    s.classList.add("dragging");
+  });
+  grab.addEventListener("pointermove", (e) => {
+    if (!grabbing) return;
+    dy = e.clientY - startY;
+    const y = dy > 0 ? dy : s.classList.contains("full") ? 0 : dy * 0.25;
+    s.style.transform = `translateY(${y}px)`;
+  });
+  const release = () => {
+    if (!grabbing) return;
+    grabbing = false;
+    s.classList.remove("dragging");
+    s.style.transform = "";
+    if (dy > Math.min(160, s.offsetHeight * 0.35)) close();
+    else if (dy < -72 && !s.classList.contains("full")) s.classList.add("full");
+    else if (dy > 72 && s.classList.contains("full")) s.classList.remove("full");
+  };
+  grab.addEventListener("pointerup", release);
+  grab.addEventListener("pointercancel", release);
   return shell;
 }
 

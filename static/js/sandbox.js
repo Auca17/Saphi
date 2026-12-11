@@ -21,13 +21,13 @@ let settleAt = 0; // performance.now() of the drop; the puff/squash re-emits
 const SETTLE_MS = 620; // squash (.32 s) + slowest puff speck (.45 s + delay)
 // [pos along base, radius px, drift x px, drift y px, delay ms] — outward & up
 const PUFF_DOTS = [
-  [-0.95, 2.6, -13, -12, 0],
-  [-0.6, 2.2, -8, -15, 30],
-  [-0.25, 2.8, -4, -18, 55],
-  [0.05, 2.4, 1, -14, 20],
-  [0.4, 2.7, 6, -17, 45],
-  [0.7, 2.3, 10, -13, 10],
-  [0.95, 2.5, 14, -10, 60],
+  [-0.95, 4.2, -20, -17, 0],
+  [-0.6, 3.5, -13, -22, 30],
+  [-0.25, 4.5, -6, -26, 55],
+  [0.05, 3.8, 1, -20, 20],
+  [0.4, 4.3, 9, -24, 45],
+  [0.7, 3.6, 15, -19, 10],
+  [0.95, 4.0, 21, -14, 60],
 ];
 let seenBadges = new Set(); // flag badges already popped, keyed uid:severity
 const BADGE_R = 8.5; // attention-badge radius incl. stroke, in screen px
@@ -60,6 +60,99 @@ const ART = { f: "la", m: "el" };
 const the = (pid) => `${ART[CATALOG[pid].g] || "la"} ${CATALOG[pid].name}`;
 const The = (pid) => the(pid).replace(/^l/, "L");
 const shadowLen = (h) => Math.round(h / (state.sun.tan_elevation || 1));
+
+/* ---------- sun ---------- */
+const D2R = Math.PI / 180;
+let sunHour = 12; // the plan rests on the noon shadow; the sun sheet sweeps the day
+function sunPos(hour) {
+  // coarse solar position — same declination estimate as saphi_rules/sun.py
+  const phi = (state.sun.latitude ?? -34.6) * D2R;
+  const n = state.sun.day_of_year ?? 172;
+  const decl = 23.44 * Math.sin((2 * Math.PI * (284 + n)) / 365) * D2R;
+  const w = 15 * (hour - 12) * D2R;
+  const sinE = Math.sin(phi) * Math.sin(decl) + Math.cos(phi) * Math.cos(decl) * Math.cos(w);
+  const elev = Math.asin(clamp(sinE, -1, 1)) / D2R;
+  // formula azimuth counts from south; +180 puts it clockwise from north
+  const az = (Math.atan2(Math.sin(w), Math.cos(w) * Math.sin(phi) - Math.tan(decl) * Math.cos(phi)) / D2R + 180) % 360;
+  return { elev, az };
+}
+
+/* One plant's cast shadow: footprint stretched along the shadow vector.
+   World azimuth az maps to plan angle az + 90 - orientation (screen angle,
+   clockwise from east, y down). */
+function shadeFor(p, hour) {
+  const { elev, az } = sunPos(hour);
+  if (elev <= 2) return "";
+  const len = Math.min(p.h / Math.tan(elev * D2R), 400);
+  const a = (az + 90 - (space.orientation_deg || 0)) * D2R;
+  const cx = Math.cos(a), sy = Math.sin(a);
+  const rx = Math.hypot((p.sx / 2) * cx, (p.sy / 2) * sy) + len / 2;
+  const ry = Math.hypot((p.sx / 2) * sy, (p.sy / 2) * cx);
+  const mx = p.x + (cx * len) / 2, my = p.y + (sy * len) / 2;
+  const op = (clamp(elev / 18, 0.15, 1) * 0.09).toFixed(2);
+  return `<ellipse class="shade" data-uid="${p.uid}" cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" rx="${rx.toFixed(1)}" ry="${ry.toFixed(1)}" transform="rotate(${(a / D2R).toFixed(1)} ${mx.toFixed(1)} ${my.toFixed(1)})" fill="var(--ink)" fill-opacity="${op}"/>`;
+}
+
+/* Re-aim every shadow in place — the sun sheet sweeps the hour without
+   rebuilding the svg (a handful of attribute writes per frame). */
+function updateShade(hour) {
+  sunHour = hour;
+  const { elev, az } = sunPos(hour);
+  const a = (az + 90 - (space.orientation_deg || 0)) * D2R;
+  const cx = Math.cos(a), sy = Math.sin(a);
+  const t = elev > 2 ? Math.tan(elev * D2R) : null;
+  for (const el of document.querySelectorAll("#stage .shade")) {
+    const p = plantByUid(+el.dataset.uid);
+    if (!p) continue;
+    if (!t) { el.setAttribute("display", "none"); continue; }
+    el.removeAttribute("display");
+    const len = Math.min(p.h / t, 400);
+    const mx = p.x + (cx * len) / 2, my = p.y + (sy * len) / 2;
+    el.setAttribute("cx", mx.toFixed(1)); el.setAttribute("cy", my.toFixed(1));
+    el.setAttribute("rx", (Math.hypot((p.sx / 2) * cx, (p.sy / 2) * sy) + len / 2).toFixed(1));
+    el.setAttribute("ry", Math.hypot((p.sx / 2) * sy, (p.sy / 2) * cx).toFixed(1));
+    el.setAttribute("transform", `rotate(${(a / D2R).toFixed(1)} ${mx.toFixed(1)} ${my.toFixed(1)})`);
+    el.setAttribute("fill-opacity", (clamp(elev / 18, 0.15, 1) * 0.09).toFixed(2));
+  }
+}
+
+/* The arc widget + hour label inside the sun sheet follow whichever hour
+   the shadows currently show — the sweep and the slider both drive here. */
+function sunUi(hour) {
+  const t = clamp((hour - 6) / 13, 0, 1);
+  const dot = $("#arc-sun");
+  if (dot) {
+    dot.setAttribute("cx", (110 - 90 * Math.cos(Math.PI * t)).toFixed(1));
+    dot.setAttribute("cy", (86 - 78 * Math.sin(Math.PI * t)).toFixed(1));
+  }
+  const lbl = $("#sun-hour-label");
+  if (lbl) {
+    const hh = Math.floor(hour), mm = Math.round((hour - hh) * 60);
+    lbl.textContent = `${hh}:${String(mm).padStart(2, "0")}`;
+  }
+  const s = $("#sun-hour");
+  if (s && document.activeElement !== s) s.value = hour;
+}
+
+/* The sweep runs on a 90 ms timer, not rAF: for a 9 s ambient drift
+   that's plenty smooth, and timers keep firing when the browser isn't
+   producing frames (background tab, headless capture). */
+let sweepTimer = null;
+function startShadeSweep() {
+  stopShadeSweep();
+  if (reduceMotion()) { updateShade(12); sunUi(12); return; }
+  const T = 9000, t0 = performance.now();
+  sweepTimer = setInterval(() => {
+    const h = 6 + (((performance.now() - t0) % T) / T) * 13; // 6:00 → 19:00 on a loop
+    updateShade(h); sunUi(h);
+  }, 90);
+}
+function stopShadeSweep() {
+  if (sweepTimer) clearInterval(sweepTimer);
+  sweepTimer = null;
+  updateShade(12); sunUi(12);
+}
+let seenPairs = new Set(); // "a:b:sev" keys — pair lines draw once per session
 
 const potGlyph = () => `<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="flex:none"><circle cx="8" cy="8" r="6.5" fill="var(--pot-soil)" stroke="var(--pot)" stroke-width="2"/></svg>`;
 
@@ -194,22 +287,33 @@ function sandboxSVG(scale) {
   s += `<text class="ruler" x="${W - 14 * px}" y="${34 * px}" font-size="${fs}" text-anchor="middle">N</text>`;
 
   if (prefs.showShadows) {
-    const dir = state.sun.hemisphere === "south" ? 1 : -1;
-    s += `<g class="issue-layer" opacity=".9">`;
-    for (const p of space.plants) {
-      const len = Math.min(shadowLen(p.h), space.l * 2);
-      s += `<ellipse cx="${p.x}" cy="${p.y + dir * len / 2}" rx="${p.sx / 2}" ry="${p.sy / 2 + len / 2}" fill="var(--ink)" fill-opacity=".09"/>`;
-    }
+    s += `<g class="shade-layer" opacity=".9">`;
+    for (const p of space.plants) s += shadeFor(p, sunHour);
     s += `</g>`;
   }
   const flags = flagMap(issues);
   if (prefs.showIssues) {
     s += `<g class="issue-layer">`;
+    let pairIdx = 0;
     for (const it of issues) {
       const A = plantByUid(it.a), B = plantByUid(it.b);
-      if (!A || !B) continue;
+      if (!A || !B || it.a === it.b) continue;
       const col = it.sev === "good" ? "var(--good)" : it.sev === "crit" ? "var(--crit)" : "var(--warn)";
-      if (it.a !== it.b) s += `<line x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}" stroke="${col}" stroke-width="${2 * px}" stroke-dasharray="${it.sev === "good" ? `${1 * px} ${4 * px}` : `${6 * px} ${4 * px}`}" stroke-linecap="round"/>`;
+      const dash = it.sev === "good" ? `${1 * px} ${4 * px}` : `${6 * px} ${4 * px}`;
+      const line = `<line x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}" stroke="${col}" stroke-width="${2 * px}" stroke-dasharray="${dash}" stroke-linecap="round"`;
+      const pkey = `${it.a}:${it.b}:${it.sev}`;
+      if (seenPairs.has(pkey) || reduceMotion()) {
+        s += `${line}/>`;
+      } else {
+        seenPairs.add(pkey);
+        // reveal the line once from A to B: a clip rect grows along the
+        // segment so the ink draws itself like a pencil stroke
+        const dx = B.x - A.x, dy = B.y - A.y;
+        const L = Math.hypot(dx, dy), ang = (Math.atan2(dy, dx) / D2R).toFixed(2);
+        const id = `pc${pairIdx++}`;
+        s += `<clipPath id="${id}"><g transform="rotate(${ang} ${A.x} ${A.y})"><rect class="pair-clip" x="${A.x}" y="${A.y - 5 * px}" width="${L + 4 * px}" height="${10 * px}" style="animation-delay:${(pairIdx * 70).toFixed(0)}ms"/></g></clipPath>`;
+        s += `${line} clip-path="url(#${id})"/>`;
+      }
     }
     s += `</g>`;
   }
@@ -218,6 +322,7 @@ function sandboxSVG(scale) {
   const labels = [];
   const badges = []; // absolute badge boxes, so the label pass can avoid them
   const flaggedNow = new Set();
+  let breatheN = 0;
   const settleAge = settleUid == null ? 0 : performance.now() - settleAt;
   const settling = settleUid != null && settleAge < SETTLE_MS;
   for (const p of order) {
@@ -232,16 +337,21 @@ function sandboxSVG(scale) {
     }
     s += `<ellipse class="body" rx="${p.sx / 2}" ry="${p.sy / 2}" fill="${c.color}" stroke="${c.color}" stroke-width="${1.5 * px}"/>`;
     if (selected === p.uid) s += `<ellipse class="sel-ring" rx="${p.sx / 2 + 5 * px}" ry="${p.sy / 2 + 5 * px}" stroke-width="${2 * px}"/>`;
-    // species illustration as the marker; initial letter when it can't fit
-    const mw = Math.min(p.sx, p.sy * 0.8) * 0.9;
-    if (mw * scale >= 15 && c.marker) {
-      const [aw, ah] = c.art_viewbox;
-      const w = mw, h = w * ah / aw;
-      s += `<svg class="art" x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" viewBox="0 0 ${aw} ${ah}">${c.marker}</svg>`;
+    // footprint ring that breathes softly while the plant has an open issue —
+    // capped like staggered entrances: a fully-flagged bed (the 200-plant
+    // stress case) must not keep 100+ pulse animations repainting forever
+    if (flag && breatheN < 8) s += `<ellipse class="breathe" rx="${p.sx / 2 + 4 * px}" ry="${p.sy / 2 + 4 * px}" stroke="var(--${flag})" stroke-width="${2 * px}" style="animation-delay:${breatheN * 400}ms"/>`;
+    if (flag) breatheN++;
+    // top-down species drawing inscribed at ~70% of the footprint —
+    // never a letter: a beginner must read the plant, not an initial
+    const mw = Math.min(p.sx, p.sy) * 0.7;
+    if (c.marker_top) {
+      const [tw, th] = c.top_viewbox;
+      const acc = (c.marker_top.acc && (c.marker_top.acc[p.stage] || c.marker_top.acc.fruto)) || "";
+      s += `<svg class="art" x="${-mw / 2}" y="${-mw / 2}" width="${mw}" height="${mw}" viewBox="0 0 ${tw} ${th}">${c.marker_top.base}${acc}</svg>`;
     } else {
       const r = Math.max(4.5 * px, Math.min(p.sx, p.sy) * 0.12);
       s += `<circle r="${r}" fill="${c.color}"/>`;
-      s += `<text class="pl-init" y="${2.6 * px}" font-size="${8 * px}" text-anchor="middle">${esc(c.name[0])}${p.count > 1 ? p.count : ""}</text>`;
     }
     const wpx = Math.min(p.sx, p.sy) * scale;
     const label = c.name.length > 11 && wpx < 80 ? c.name.split(" ")[0] : c.name;
@@ -267,7 +377,7 @@ function sandboxSVG(scale) {
       // soil puff at the drop point: specks in soil color bursting outward
       // and up, each on its own drift vector and delay
       const pr = Math.max(p.sx / 2, p.sy / 2) * 0.9;
-      s += `<g class="puff">${PUFF_DOTS.map(([t, r, dx, dy, delay]) => `<circle class="pd" cx="${(t * pr).toFixed(1)}" cy="${(p.sy * 0.4).toFixed(1)}" r="${(r * px).toFixed(1)}" style="--dx:${(dx * px).toFixed(1)};--dy:${(dy * px).toFixed(1)};animation-delay:${(delay - settleAge).toFixed(0)}ms"/>`).join("")}</g>`;
+      s += `<g class="puff"><ellipse class="puff-ring" cx="0" cy="${(p.sy * 0.42).toFixed(1)}" rx="${pr.toFixed(1)}" ry="${(pr * 0.55).toFixed(1)}" style="animation-delay:${(-settleAge).toFixed(0)}ms"/>${PUFF_DOTS.map(([t, r, dx, dy, delay]) => `<circle class="pd" cx="${(t * pr).toFixed(1)}" cy="${(p.sy * 0.4).toFixed(1)}" r="${(r * px).toFixed(1)}" style="--dx:${(dx * px).toFixed(1)};--dy:${(dy * px).toFixed(1)};animation-delay:${(delay - settleAge).toFixed(0)}ms"/>`).join("")}</g>`;
     }
     s += `</g>`;
   }
@@ -331,7 +441,7 @@ async function drawRoots() {
   const targetH = clamp(window.innerHeight - top - 108 - navH - 26, 360, 700);
 
   const axisL = 34;                      // left gutter: depth labels
-  const padR = 8;                        // right gutter: nothing under the rail
+  const padR = 14;                       // right gutter: rotated layer names
   const plotW = svgW - axisL - padR;
   const sx = plotW / space.w;            // px per cm along the real width
   const maxDepth = Math.max(60, ...items.map((i) => (i.pot ? 0 : i.root_depth_cm))) * 1.2;
@@ -401,11 +511,11 @@ async function drawRoots() {
     if (a >= maxDepth) break;
     const y0 = yOf(a), y1 = yOf(Math.min(b, maxDepth));
     s += `<g class="soil-band" style="animation-delay:${a * 3}ms"><rect x="${axisL}" y="${y0}" width="${plotW}" height="${y1 - y0}" fill="${fill}"/><rect x="${axisL}" y="${y0}" width="${plotW}" height="${y1 - y0}" fill="url(#${tex})"/><line x1="${axisL}" y1="${y0}" x2="${axisL + plotW}" y2="${y0}" stroke="var(--bed-edge)" stroke-width="1" opacity=".6"/></g>`;
-    if (y1 - y0 >= 15) layerNames.push([name, (y0 + y1) / 2 + 3]);
+    if (y1 - y0 >= 15) layerNames.push([name, (y0 + y1) / 2]);
   }
   if (space.depth && space.depth < maxDepth) {
     s += `<rect x="${axisL}" y="${yOf(space.depth)}" width="${plotW}" height="3" fill="var(--ink)" opacity=".22"/>`;
-    layerNames.push(["fondo del cantero", yOf(space.depth) - 4]);
+    layerNames.push(["fondo del cantero", yOf(space.depth)]);
   }
   // depth axis: cm gridlines + ticks every 20 cm
   for (let d = 0; d <= maxDepth; d += 20) {
@@ -472,9 +582,17 @@ async function drawRoots() {
     s += `<svg class="rt-art" x="${c.x - artW / 2}" y="${baseY - artH}" width="${artW}" height="${artH}" viewBox="0 0 ${aw} ${ah}">${mk}</svg>`;
     s += `</g>`;
   });
-  // band names sit on top of the roots, right edge, with a soil halo
-  for (const [name, y] of layerNames) {
-    s += `<text class="layer-name" x="${axisL + plotW - 6}" y="${y}" text-anchor="end">${name}</text>`;
+  // band names run up the right margin, rotated — root ink never crosses them
+  const lane = layerNames.map(([name, y]) => ({ name, y, h: name.length * 5.4 + 10 }))
+    .sort((a, b) => a.y - b.y);
+  for (let i = 1; i < lane.length; i++) {
+    const need = (lane[i - 1].h + lane[i].h) / 2;
+    if (lane[i].y - lane[i - 1].y < need) lane[i].y = lane[i - 1].y + need;
+  }
+  const overflow = lane.length ? lane[lane.length - 1].y + lane[lane.length - 1].h / 2 - (svgH - 16) : 0;
+  if (overflow > 0) for (const l of lane) l.y -= overflow;
+  for (const l of lane) {
+    s += `<text class="layer-name" transform="rotate(-90 ${axisL + plotW + 8} ${l.y})" x="${axisL + plotW + 8}" y="${l.y}" text-anchor="middle">${l.name}</text>`;
   }
   // labels on top, leader lines down to each column
   for (const l of lbls) {
@@ -502,9 +620,38 @@ async function drawRoots() {
     <section class="roots-list"><h2>Raíces en este corte</h2>${rows}</section></div>`;
   if (reduceMotion()) $(".roots", stage).classList.remove("reveal");
   stage.querySelectorAll(".rt").forEach((g) => {
-    g.addEventListener("click", () => openPlant(g.dataset.uid));
-    g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openPlant(g.dataset.uid); } });
+    // openPlant redraws the stage synchronously, so the droplet must be
+    // emitted on the fresh .rt node or it dies with the old DOM.
+    g.addEventListener("click", () => {
+      const uid = g.dataset.uid;
+      openPlant(+uid); // p.uid is a number; dataset.uid is a string
+      const ng = stage.querySelector(`.rt[data-uid="${uid}"]`);
+      if (ng) waterDrop(ng);
+    });
+    g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openPlant(+g.dataset.uid); } });
   });
+}
+
+/* Tapping a root column sends a droplet down the root zone — the water
+   you just gave it finding the roots. WAAPI-driven, no keyframes needed. */
+function waterDrop(g) {
+  if (reduceMotion()) return;
+  const svg = g.ownerSVGElement;
+  const hit = g.querySelector("rect"); // the invisible hit column
+  if (!svg || !hit || !g.animate) return;
+  const cx = +hit.getAttribute("x") + +hit.getAttribute("width") / 2;
+  const y0 = +hit.getAttribute("y") + 22;   // column top + the marker art
+  const len = Math.max(24, +hit.getAttribute("height") - 22);
+  const d = document.createElementNS(SVGNS, "circle");
+  d.setAttribute("class", "water-drop");
+  d.setAttribute("cx", cx); d.setAttribute("cy", y0); d.setAttribute("r", 3.2);
+  svg.appendChild(d);
+  d.animate(
+    [{ transform: "translateY(0)", opacity: 0.95, offset: 0 },
+     { transform: `translateY(${len}px)`, opacity: 0.95, offset: 0.82 },
+     { transform: `translateY(${len}px)`, opacity: 0, offset: 1 }],
+    { duration: clamp(len * 6, 400, 720), easing: "cubic-bezier(.5,.05,.9,.5)" },
+  ).onfinish = () => d.remove();
 }
 
 /* ---------- layout ---------- */
@@ -519,7 +666,8 @@ function drawSpace(o = {}) {
   // Re-rendering the stage drops a focused plant — restore it afterwards so
   // keyboard users can keep moving it (arrows) after each redraw.
   const focusUid = document.activeElement?.closest?.(".pl, .rt")?.dataset.uid;
-  if (viewMode === "roots") { drawRoots(); }
+  let render;
+  if (viewMode === "roots") { render = drawRoots(); }
   else {
     const scale = stageScale(stage);
     stage.innerHTML = sandboxSVG(scale);
@@ -538,6 +686,41 @@ function drawSpace(o = {}) {
   const sb = $("#sun-btn"); if (sb) sb.setAttribute("aria-pressed", prefs.showShadows);
   const rb = $("#roots-btn"); if (rb) rb.setAttribute("aria-pressed", viewMode === "roots");
   updateUndoBtn();
+  return render || Promise.resolve();
+}
+
+/* top <-> roots as a camera tilt: the current view tips away around the
+   soil line (bottom edge, perspective rotateX) and the new view swings up
+   from the fold. Where 3D transforms or WAAPI are unavailable it degrades
+   to a clean opacity cross-fade; reduced motion swaps instantly. */
+const VIEW_TILT_MS = 240;
+async function switchView(mode) {
+  const stage = $("#stage");
+  const old = viewMode;
+  if (old === mode) { drawSpace(); return; }
+  viewMode = mode;
+  if (reduceMotion() || !stage.animate) { drawSpace(); return; }
+  const tilt = CSS.supports && CSS.supports("transform-style", "preserve-3d");
+  const origin = "50% 100%", p = "perspective(1000px) rotateX";
+  const outKf = tilt
+    ? [{ transform: `${p}(0deg)`, transformOrigin: origin, opacity: 1 },
+       { transform: `${p}(-68deg)`, transformOrigin: origin, opacity: 0 }]
+    : [{ opacity: 1 }, { opacity: 0 }];
+  const inKf = tilt
+    ? [{ transform: `${p}(36deg)`, transformOrigin: origin, opacity: 0 },
+       { transform: `${p}(0deg)`, transformOrigin: origin, opacity: 1 }]
+    : [{ opacity: 0 }, { opacity: 1 }];
+  const out = stage.animate(outKf, { duration: tilt ? VIEW_TILT_MS : 140, easing: "ease-in", fill: "forwards" });
+  if (mode === "roots") {
+    const render = drawSpace(); // the roots fetch overlaps the tip-away
+    try { await out.finished; } catch (e) { /* cancelled */ }
+    await render;
+  } else {
+    try { await out.finished; } catch (e) { /* cancelled */ }
+    drawSpace();
+  }
+  out.cancel();
+  try { await stage.animate(inKf, { duration: tilt ? 280 : 180, easing: "ease-out" }).finished; } catch (e) { /* cancelled */ }
 }
 
 function drawInfo() {
@@ -688,13 +871,76 @@ function openSheet(html, onClose) {
 function closeSheet(silent) {
   if (!sheet.classList.contains("open")) return;
   sheet.classList.remove("open"); sheet.setAttribute("aria-hidden", "true");
-  scrim.classList.remove("show"); setTimeout(() => { if (!sheet.classList.contains("open")) scrim.hidden = true; }, 160);
+  stopShadeSweep();
+  scrim.classList.remove("show", "lite"); setTimeout(() => { if (!sheet.classList.contains("open")) scrim.hidden = true; }, 160);
   const cb = onSheetClose; onSheetClose = null;
   if (cb && !silent) cb();
   if (lastFocus && document.contains(lastFocus) && !silent) lastFocus.focus({ preventScroll: true });
 }
 scrim.addEventListener("click", () => closeSheet());
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closeSheet(); setLegend(false); } });
+
+/* The grab handle drags like a native sheet: while the finger is down the
+   panel tracks it 1:1; release past the pull-down threshold closes, a
+   strong pull-up snaps to .full, a pull-down from .full snaps back. */
+{
+  const grab = sheet.querySelector(".grab");
+  let startY = 0, dy = 0, grabbing = false;
+  grab.addEventListener("pointerdown", (e) => {
+    if (!sheet.classList.contains("open")) return;
+    grabbing = true; startY = e.clientY; dy = 0;
+    grab.setPointerCapture(e.pointerId);
+    sheet.classList.add("dragging");
+  });
+  grab.addEventListener("pointermove", (e) => {
+    if (!grabbing) return;
+    dy = e.clientY - startY;
+    const y = dy > 0 ? dy : sheet.classList.contains("full") ? 0 : dy * 0.25;
+    sheet.style.transform = `translateY(${y}px)`;
+  });
+  const release = () => {
+    if (!grabbing) return;
+    grabbing = false;
+    sheet.classList.remove("dragging");
+    sheet.style.transform = "";
+    if (dy > Math.min(160, sheet.offsetHeight * 0.35)) { closeSheet(); }
+    else if (dy < -72 && !sheet.classList.contains("full")) sheet.classList.add("full");
+    else if (dy > 72 && sheet.classList.contains("full")) sheet.classList.remove("full");
+  };
+  grab.addEventListener("pointerup", release);
+  grab.addEventListener("pointercancel", release);
+}
+
+/* Long-press a rail button (~TIP_MS) to read its name — the aria-label
+   that hover users get for free. Moving off or lifting clears it, and
+   contextmenu is suppressed so Android's hold menu doesn't fight the tip. */
+const TIP_MS = 520;
+{
+  const rail = $(".tools");
+  if (rail) {
+    let tipT = 0, tipEl = null, downX = 0, downY = 0;
+    const hideTip = () => { clearTimeout(tipT); tipEl?.remove(); tipEl = null; };
+    rail.addEventListener("pointerdown", (e) => {
+      const b = e.target.closest(".tool");
+      hideTip();
+      if (!b || b.disabled) return;
+      downX = e.clientX; downY = e.clientY;
+      tipT = setTimeout(() => {
+        const label = b.getAttribute("aria-label") || "";
+        if (!label) return;
+        tipEl = document.createElement("span");
+        tipEl.className = "tool-tip";
+        tipEl.textContent = label;
+        b.appendChild(tipEl);
+      }, TIP_MS);
+    });
+    rail.addEventListener("pointermove", (e) => {
+      if ((tipT || tipEl) && Math.hypot(e.clientX - downX, e.clientY - downY) > 10) hideTip();
+    });
+    for (const ev of ["pointerup", "pointercancel", "pointerleave"]) rail.addEventListener(ev, hideTip);
+    rail.addEventListener("contextmenu", (e) => e.preventDefault());
+  }
+}
 
 function setLegend(on) {
   const pop = $("#legend-pop"), btn = $("#legend-btn"); if (!pop || !btn) return;
@@ -886,13 +1132,40 @@ function openSun() {
       <div class="row"><div class="grow"><h2>Sol del mediodía ${esc(state.sun.season_label)}</h2><p class="mono">${Math.round(state.sun.noon_elevation_deg)}° sobre el horizonte · una planta de 1 m da ${shadowLen(100)} cm de sombra</p></div></div>
       ${space.soil_ph ? `<div class="row"><div class="grow"><h2>Suelo</h2><p class="mono">pH probable ${dec(space.soil_ph)} · ejemplo</p></div></div>` : ""}
     </div>
+    <div class="panel glass sun-track">
+      <div class="row"><div class="grow"><h2>Recorrido del sol</h2><p class="mono" id="sun-hour-label">12:00</p></div></div>
+      <svg class="sun-arc" viewBox="0 0 220 96" role="img" aria-label="Posición del sol a lo largo del día">
+        <line x1="8" y1="86" x2="212" y2="86" class="arc-horizon"/>
+        <path d="M20 86 A90 78 0 0 1 200 86" class="arc-path"/>
+        <circle id="arc-sun" cx="110" cy="8" r="7" class="arc-sun-dot"/>
+      </svg>
+      <input type="range" id="sun-hour" min="6" max="19" step="0.05" value="${sunHour}" aria-label="Hora del día">
+      <div class="arc-caps"><span>6:00</span><span>12:00</span><span>19:00</span></div>
+    </div>
     <div class="seg glass" role="group" aria-label="Estación">
       ${[["today", "Hoy"], ["winter", "Pleno invierno"], ["summer", "Pleno verano"]].map(([v, l]) => `<button data-act="season" data-v="${v}" aria-pressed="${space.season === v}">${l}</button>`).join("")}
     </div>
     <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
       <div><h2>Mostrar sombras del mediodía</h2><p class="muted" style="font-size:13px">Los avisos de sombra usan la misma estación.</p></div>
       <button class="switch" role="switch" aria-checked="${prefs.showShadows}" data-act="shadows" aria-label="Mostrar sombras del mediodía"></button>
-    </div>`);
+    </div>`, () => { stopShadeSweep(); scrim.classList.remove("lite"); });
+  scrim.classList.add("lite");
+  const hour = $("#sun-hour");
+  if (hour) {
+    sunUi(sunHour);
+    hour.addEventListener("input", () => {
+      // the hand owns the sun: stop the sweep, enable the layer if needed
+      stopShadeSweep();
+      const h = +hour.value;
+      updateShade(h); sunUi(h);
+      if (!prefs.showShadows) {
+        prefs.showShadows = true; savePrefs();
+        sheetBody.querySelector('[data-act="shadows"]')?.setAttribute("aria-checked", "true");
+        viewMode = "top"; drawSpace();
+      }
+    });
+  }
+  if (prefs.showShadows) startShadeSweep();
 }
 
 /* ---------- toast ---------- */
@@ -960,13 +1233,20 @@ document.addEventListener("click", (e) => {
     case "shadows":
       prefs.showShadows = !prefs.showShadows; savePrefs();
       b.setAttribute("aria-checked", prefs.showShadows);
-      viewMode = "top"; drawSpace(); break;
+      viewMode = "top"; drawSpace();
+      if (prefs.showShadows && sheet.classList.contains("open")) startShadeSweep();
+      else stopShadeSweep();
+      break;
     case "toggle-issues": prefs.showIssues = !prefs.showIssues; savePrefs(); drawSpace(); break;
     case "legend": setLegend(!$("#legend-pop").classList.contains("open")); break;
-    case "undo": undo(); break;
+    case "undo": {
+      const ub = $("#undo-btn");
+      ub?.classList.add("rewinding");
+      Promise.resolve(undo()).finally(() => setTimeout(() => ub?.classList.remove("rewinding"), 120));
+      break;
+    }
     case "roots":
-      viewMode = viewMode === "roots" ? "top" : "roots";
-      drawSpace();
+      switchView(viewMode === "roots" ? "top" : "roots");
       break;
     case "rt-pick": // tap a row in "Raíces en este corte": highlight its root
       selected = selected === uid ? null : uid;

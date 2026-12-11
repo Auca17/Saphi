@@ -31,3 +31,12 @@ def test_root_frag_metrics():
     frag = root_frag("daucus-carota", "fruto")
     assert frag["depth_px"] > 0 and frag["spread_px"] > 0
     assert "<g" in frag["svg"] and "path" in frag["svg"]
+
+
+def test_plant_dict_carries_top_marker():
+    from apps.spaces.serializers import plant_dict
+    from saphi_art.topview import TOP_D
+
+    d = plant_dict(Plant.objects.first())
+    assert d["marker_top"], "sandbox markers need a top-down drawing"
+    assert d["top_viewbox"] == [TOP_D, TOP_D]
