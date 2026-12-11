@@ -343,14 +343,16 @@ a.gloss::after { content: ""; position: absolute; inset: -13px -8px; }
   64%, 100% { transform: translateY(0); opacity: 1; }
 }
 /* Zonda: wind lines sweep across and a leaf tumbles over the icon */
-.wx-gust { animation: wx-gust 3.4s ease-in-out infinite; opacity: 0; }
+/* gusts dim but never vanish: a blank "Zonda" card reads as broken, and
+   reduced motion parks the animation on its end state */
+.wx-gust { animation: wx-gust 3.4s ease-in-out infinite; opacity: .45; }
 .wx-gust.g2 { animation-delay: .25s; }
 .wx-gust.g3 { animation-delay: .5s; }
 @keyframes wx-gust {
-  0% { transform: translateX(-6px); opacity: 0; }
+  0% { transform: translateX(-3px); opacity: .45; }
   15% { opacity: 1; }
-  45% { transform: translateX(5px); opacity: 1; }
-  60%, 100% { transform: translateX(6px); opacity: 0; }
+  45% { transform: translateX(4px); opacity: 1; }
+  60%, 100% { transform: translateX(0); opacity: .45; }
 }
 .wx-leaf { transform-box: fill-box; transform-origin: center; animation: wx-tumble 3.4s ease-in-out infinite; }
 @keyframes wx-tumble {
