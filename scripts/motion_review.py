@@ -351,7 +351,9 @@ def scene_pair_draw(cdp, base, cookie, args):
 def scene_hero(cdp, base, cookie, args):
     _, s = open_page(cdp, f"{base}/", dark=args.dark)
     clip = rect(cdp, s, ".patio")
-    specs = [(name, f".patio-art > svg:nth-of-type({i + 1})") for i, name in enumerate(HERO_NAMES)]
+    specs = [
+        (name, f".patio-art g > svg:nth-of-type({i + 1})") for i, name in enumerate(HERO_NAMES)
+    ]
     return s, clip, element_clips(cdp, s, specs) or [("patio", clip)], 0.72
 
 

@@ -259,3 +259,18 @@ class TestSheetAndRoots:
         # roots are tinted with the species color so they match the sandbox marker
         assert pl.plant.color in item["frag"]["svg"]
         assert {"svg", "cx", "soil_y", "depth_px", "spread_px"} <= set(item["frag"])
+
+
+class TestUndoSnapshot:
+    """Undo PATCHes the full placement snapshot; plants without a count send
+    `count: null`. That hit int(None) -> 500 while the toast said the change
+    was undone (BUG-undo-count-null, caught by the E2E suite)."""
+
+    def test_patch_with_null_count_restores_position(self, auth, space):
+        pl = Placement.objects.create(space=space, plant=_plant("lavanda"), x_cm=50, y_cm=50)
+        res = patch_json(
+            auth, placement_url(space, pl), {"x": 120, "y": 80, "count": None, "pot": None}
+        )
+        assert res.status_code == 200, res.content
+        pl.refresh_from_db()
+        assert (pl.x_cm, pl.y_cm, pl.count) == (120, 80, None)

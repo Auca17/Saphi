@@ -188,6 +188,10 @@ def _placement_fields(space, data, plant=None, pl=None):
         if key == "pot" and data[key] is None:
             vals["pot_diameter_cm"] = None
             continue
+        if key == "count" and data[key] is None:
+            # undo replays a full snapshot; most placements have no count
+            vals["count"] = None
+            continue
         v, err = _num(data, key, lo, hi)
         if err:
             errors[key] = err

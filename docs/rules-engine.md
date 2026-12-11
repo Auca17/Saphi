@@ -102,6 +102,11 @@ the ground (faithful to the prototype). Rules 3, 7, 8 ignore pots.
 - **`count`, `planted_at`, `depth_cm`, `kind` are carried** on the dataclasses
   (the prototype stores them too) but no rule reads them — same as the JS.
 
+- **Plants on the exact same spot**: the prototype divides by zero and prints
+  "se pisan Infinity cm". The engine reports the mean-radius overlap instead
+  (deliberate fix; seeded spaces never place two plants on one spot, so the
+  parity fixtures are unaffected).
+
 No other behavioral differences are known: the fixtures assert byte-identical
 issue output for all four seeded spaces in all three seasons.
 
