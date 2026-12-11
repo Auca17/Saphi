@@ -31,7 +31,7 @@
     {% for chain in chains %}
     <div class="row ach{% if not chain.tier %} locked{% endif %}">
       <span class="medal t{{ chain.tier }}{% if chain.key in new_keys %} pop{% endif %}" aria-hidden="true">
-        <svg class="ic"><use href="#i-{% if chain.tier %}{{ chain.icon }}{% else %}lock{% endif %}"/></svg>
+        <span class="medal-in"><svg class="ic"><use href="#i-{% if chain.tier %}{{ chain.icon }}{% else %}lock{% endif %}"/></svg></span>
         {% if chain.tier %}<span class="num-badge">{{ chain.tier_roman }}</span>{% endif %}
       </span>
       <div class="grow">

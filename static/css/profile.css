@@ -21,15 +21,54 @@
 /* level progress */
 .level { margin-top: 8px; }
 .bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; margin-top: 6px; }
-.bar > i { display: block; height: 100%; border-radius: 3px; background: var(--leaf); }
+.bar > i { display: block; height: 100%; border-radius: 3px; background: var(--leaf);
+  transform-origin: left center; animation: tl-grow .55s var(--ease) .15s both; }
+@keyframes tl-grow { from { transform: scaleX(0); } }
 .level .bar { height: 8px; }
 
-/* tiered achievements (prototype .ach/.medal/.tier) */
+/* level ring around the avatar: the dash pattern carries the real
+   progress, the keyframe just sweeps it in from empty */
+.avatar { position: relative; }
+.lvl-ring { position: absolute; inset: -6px; width: 76px; height: 76px; transform: rotate(-90deg); }
+.lvl-track { fill: none; stroke: var(--line); stroke-width: 4; }
+.lvl-arc {
+  fill: none; stroke: var(--leaf); stroke-width: 4; stroke-linecap: round;
+  animation: ring-fill 1s var(--ease) .25s both;
+}
+@keyframes ring-fill { from { stroke-dashoffset: var(--arc-off, -207.3); } }
+
+/* tiered achievements (prototype .ach/.medal/.tier): rows rise in with a
+   capped stagger so the page opens like a shelf being set down */
 .ach { display: flex; gap: 12px; align-items: center; }
-.ach .medal { width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; background: var(--line); color: var(--ink-3); flex: none; position: relative; }
+.stg .ach { animation: rise-in .35s var(--ease) both; }
+.stg .ach:nth-child(2) { animation-delay: 40ms; }
+.stg .ach:nth-child(3) { animation-delay: 80ms; }
+.stg .ach:nth-child(4) { animation-delay: 120ms; }
+.stg .ach:nth-child(5) { animation-delay: 160ms; }
+.stg .ach:nth-child(6) { animation-delay: 200ms; }
+.stg .ach:nth-child(7) { animation-delay: 240ms; }
+.stg .ach:nth-child(n+8) { animation-delay: 280ms; }
+@keyframes rise-in { from { opacity: 0; transform: translateY(10px); } }
+.ach .medal { width: 42px; height: 42px; border-radius: 14px; background: var(--line); color: var(--ink-3); flex: none; position: relative; }
+/* the icon lives in an inner rounded clip so the shine stays inside the
+   medal while the tier badge can still overhang the corner */
+.ach .medal-in { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; display: grid; place-items: center; }
 .ach .medal.t1 { background: color-mix(in srgb, #B0793F 22%, transparent); color: #A9713F; }
 .ach .medal.t2 { background: color-mix(in srgb, #9AA3B0 24%, transparent); color: #7E8994; }
 .ach .medal.t3 { background: color-mix(in srgb, #C9A227 24%, transparent); color: #9E8016; }
+/* earned tiers get a quiet sheen sweep every few seconds (transform-only) */
+.ach .medal.t1 .medal-in::after, .ach .medal.t2 .medal-in::after, .ach .medal.t3 .medal-in::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(115deg, transparent 32%, rgba(255,255,255,.55) 48%, transparent 62%);
+  transform: translateX(-130%);
+  animation: medal-shine 4s var(--ease) infinite;
+}
+.ach .medal.t2 .medal-in::after { animation-delay: 1.3s; }
+.ach .medal.t3 .medal-in::after { animation-delay: 2.6s; }
+@keyframes medal-shine {
+  0%, 55% { transform: translateX(-130%); }
+  85%, 100% { transform: translateX(130%); }
+}
 .ach .num-badge { position: absolute; right: -4px; bottom: -4px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--forest); color: var(--forest-ink); font-size: 10px; font-weight: 700; display: grid; place-items: center; font-family: var(--f-mono); }
 .ach.locked h3 { color: var(--ink-2); }
 .ach-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
@@ -55,7 +94,15 @@
 /* plant collection: 2-col grid of art tiles, undiscovered as silhouettes */
 .herb { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 @media (min-width: 24em) { .herb { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-.coll-item { border-radius: var(--r-md); padding: 12px; display: flex; flex-direction: column; gap: 6px; min-width: 0; text-decoration: none; color: inherit; }
+.coll-item { border-radius: var(--r-md); padding: 12px; display: flex; flex-direction: column; gap: 6px; min-width: 0; text-decoration: none; color: inherit;
+  animation: rise-in .35s var(--ease) both; }
+.herb .coll-item:nth-child(2) { animation-delay: 40ms; }
+.herb .coll-item:nth-child(3) { animation-delay: 80ms; }
+.herb .coll-item:nth-child(4) { animation-delay: 120ms; }
+.herb .coll-item:nth-child(5) { animation-delay: 160ms; }
+.herb .coll-item:nth-child(6) { animation-delay: 200ms; }
+.herb .coll-item:nth-child(7) { animation-delay: 240ms; }
+.herb .coll-item:nth-child(n+8) { animation-delay: 280ms; }
 .coll-item:hover { background: var(--line); }
 .coll-art { height: 56px; display: grid; place-items: start; }
 .coll-art svg { display: block; }

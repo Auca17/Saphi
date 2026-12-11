@@ -423,6 +423,18 @@ a.gloss::after { content: ""; position: absolute; inset: -13px -8px; }
 #hoy-count.tick, #done-count.tick { display: inline-block; animation: tick .3s var(--ease); color: var(--leaf); }
 @keyframes tick { 40% { transform: scale(1.25); } }
 
+/* unlock celebration: a short drift of leaves/petals over the screen —
+   JS-built (SaphiConfetti), reduced-motion users never get the burst */
+.confetti { position: fixed; inset: 0; z-index: 70; pointer-events: none; overflow: hidden; }
+.confetti i { position: absolute; top: -26px; width: 13px; height: 9px; opacity: 0; animation: conf-fall var(--ease-in) forwards; }
+.confetti .conf-leaf { background: var(--c); border-radius: 70% 30% 65% 35% / 65% 65% 35% 35%; }
+.confetti .conf-petal { background: var(--c); border-radius: 50% 50% 46% 54% / 62% 62% 38% 38%; }
+@keyframes conf-fall {
+  0% { transform: translate(0, 0) rotate(0deg); opacity: 0; }
+  8% { opacity: .95; }
+  100% { transform: translate(var(--dx), 108vh) rotate(var(--r)); opacity: .85; }
+}
+
 /* the day sheet — a real bottom sheet over a scrim (same component the
    sandbox uses, kept in sync with its fixed-position port) */
 .scrim { position: fixed; inset: 0; z-index: 30; background: var(--scrim); opacity: 0; transition: opacity .15s var(--ease-in); }

@@ -150,3 +150,25 @@ class TestSpaceCards:
     def test_ready_pill_has_a_soft_glow(self):
         css = CSS.read_text(encoding="utf-8")
         assert "glow-pulse" in css
+
+
+class TestPerfil:
+    def test_level_ring_fills_on_entrance(self, logged, user):
+        seed_example(user, Space.Kind.GARDEN)
+        html = logged.get("/perfil/").content.decode()
+        assert 'class="lvl-arc"' in html
+        assert "stroke-dasharray" in html
+
+    def test_collection_and_achievements_stagger_in(self):
+        css = Path("static/css/profile.css").read_text(encoding="utf-8")
+        assert ".coll-item" in css and "nth-child" in css
+        assert "@keyframes rise-in" in css or "row-in" in css
+        assert ".ach" in css
+
+    def test_medals_have_a_shine_sweep(self):
+        css = Path("static/css/profile.css").read_text(encoding="utf-8")
+        assert "medal-shine" in css
+
+    def test_confetti_styles_live_in_app_css(self):
+        css = CSS.read_text(encoding="utf-8")
+        assert "conf-fall" in css and ".confetti" in css
