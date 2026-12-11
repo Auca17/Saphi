@@ -235,7 +235,9 @@
       boxes.push(b);
     }
     input.parentNode.insertBefore(cells, input);
-    input.classList.add("visually-hidden");
+    // hidden (not .visually-hidden): .field input's width:100% would
+    // otherwise keep a measurable, overflowing box
+    input.hidden = true;
     input.tabIndex = -1;
     input.removeAttribute("required");
     input.removeAttribute("pattern");

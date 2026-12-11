@@ -26,16 +26,16 @@
 @keyframes tl-grow { from { transform: scaleX(0); } }
 .level .bar { height: 8px; }
 
-/* level ring around the avatar: the dash pattern carries the real
+/* level ring inside the avatar: the dash pattern carries the real
    progress, the keyframe just sweeps it in from empty */
 .avatar { position: relative; }
-.lvl-ring { position: absolute; inset: -6px; width: 76px; height: 76px; transform: rotate(-90deg); }
-.lvl-track { fill: none; stroke: var(--line); stroke-width: 4; }
+.lvl-ring { position: absolute; inset: 4px; width: 56px; height: 56px; transform: rotate(-90deg); }
+.lvl-track { fill: none; stroke: color-mix(in srgb, var(--forest-ink) 28%, transparent); stroke-width: 3.5; }
 .lvl-arc {
-  fill: none; stroke: var(--leaf); stroke-width: 4; stroke-linecap: round;
+  fill: none; stroke: var(--forest-ink); stroke-width: 3.5; stroke-linecap: round;
   animation: ring-fill 1s var(--ease) .25s both;
 }
-@keyframes ring-fill { from { stroke-dashoffset: var(--arc-off, -207.3); } }
+@keyframes ring-fill { from { stroke-dashoffset: var(--arc-off, -163.4); } }
 
 /* tiered achievements (prototype .ach/.medal/.tier): rows rise in with a
    capped stagger so the page opens like a shelf being set down */
@@ -69,7 +69,9 @@
   0%, 55% { transform: translateX(-130%); }
   85%, 100% { transform: translateX(130%); }
 }
-.ach .num-badge { position: absolute; right: -4px; bottom: -4px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--forest); color: var(--forest-ink); font-size: 10px; font-weight: 700; display: grid; place-items: center; font-family: var(--f-mono); }
+/* tier badge pinned to the medal's inner corner (an overhang reads as
+   "badge" but trips the card-overflow check) */
+.ach .num-badge { position: absolute; right: 0; bottom: 0; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px 0 12px; background: var(--forest); color: var(--forest-ink); font-size: 10px; font-weight: 700; display: grid; place-items: center; font-family: var(--f-mono); }
 .ach.locked h3 { color: var(--ink-2); }
 .ach-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .ach .grow p { margin-top: 2px; }
@@ -84,7 +86,7 @@
 }
 .unlock-note {
   display: flex; align-items: center; gap: 12px; padding: 14px 16px;
-  border-radius: var(--r-lg); background: var(--warn-bg); color: var(--warn);
+  border-radius: var(--r-lg); background: var(--warn-bg); color: var(--warn-ink);
   animation: ach-pop .5s var(--ease) both;
 }
 .unlock-note h2 { font-size: 16px; }

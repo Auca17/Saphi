@@ -30,8 +30,8 @@ def perfil(request):
         {
             "nav_active": "perfil",
             "level": level,
-            # filled length of the level ring around the avatar (r=33 → C≈207.3)
-            "ring_fill": f"{207.3 * level.pct:.1f}",
+            # filled length of the level ring inside the avatar (r=26 → C≈163.4)
+            "ring_fill": f"{163.4 * level.pct:.1f}",
             "streak": services.activity_streak_weeks(user),
             # discovered species first; at most 4 silhouettes out in the
             # open, the rest collapsed behind 'Ver las N por descubrir'
