@@ -11,6 +11,8 @@ Drives headless Chrome through the DevTools protocol (same harness as
   to compare species/pieces before and after a motion change.
 - ``--perf``: diff ``Performance.getMetrics`` over a timed window so a
   motion change can be checked for layout/paint storms.
+- ``--shots DIR``: one full-viewport frame per scene (375 px, mid-motion)
+  for the PR screenshots section — e.g. docs/screenshots/motion-*.png.
 
 Scenes: ``hero`` (landing patio wind, amplitude per plant), ``success``
 (signup success seedling sequence), ``inicio`` (5-day weather strip,
@@ -239,14 +241,14 @@ def dismiss_coach(cdp, s):
 
 
 def scene_hero(cdp, base, cookie, args):
-    _, s = open_page(cdp, f"{base}/")
+    _, s = open_page(cdp, f"{base}/", dark=args.dark)
     clip = rect(cdp, s, ".patio")
     specs = [(name, f".patio-art > svg:nth-of-type({i + 1})") for i, name in enumerate(HERO_NAMES)]
     return s, clip, element_clips(cdp, s, specs) or [("patio", clip)], 0.72
 
 
 def scene_success(cdp, base, cookie, args):
-    _, s = open_page(cdp, f"{base}/v/{args.nursery}/")
+    _, s = open_page(cdp, f"{base}/v/{args.nursery}/", dark=args.dark)
     submit_signup(cdp, s)
     clip = rect(cdp, s, ".success")
     specs = [
@@ -257,7 +259,7 @@ def scene_success(cdp, base, cookie, args):
 
 
 def scene_inicio(cdp, base, cookie, args):
-    _, s = open_page(cdp, f"{base}/inicio/", cookie=cookie)
+    _, s = open_page(cdp, f"{base}/inicio/", cookie=cookie, dark=args.dark)
     clip = rect(cdp, s, ".forecast")
     elements = []
     for i in range(1, 6):
@@ -275,7 +277,7 @@ def scene_inicio(cdp, base, cookie, args):
 
 
 def scene_sheet(cdp, base, cookie, args):
-    _, s = open_page(cdp, f"{base}/espacios/{args.garden}/", cookie=cookie)
+    _, s = open_page(cdp, f"{base}/espacios/{args.garden}/", cookie=cookie, dark=args.dark)
     dismiss_coach(cdp, s)
     # A real press (pointerdown + click) opens the plant sheet; a synthetic
     # MouseEvent alone does not reach the sandbox's click handler.
@@ -312,17 +314,20 @@ def main():
     ap.add_argument("--sheets", metavar="DIR", help="write contact sheets here")
     ap.add_argument("--amp", action="store_true", help="print per-element amplitude")
     ap.add_argument("--perf", action="store_true", help="print Performance.getMetrics diffs")
+    ap.add_argument("--shots", metavar="DIR", help="save one 375px frame per scene here")
     ap.add_argument("--perf-seconds", type=float, default=6.0)
     ap.add_argument("--only", nargs="*", help="limit to these scenes")
     ap.add_argument("--dark", action="store_true", help="capture dark theme")
     args = ap.parse_args()
 
-    if not (args.sheets or args.amp or args.perf):
-        ap.error("pass --sheets DIR, --amp and/or --perf")
+    if not (args.sheets or args.amp or args.perf or args.shots):
+        ap.error("pass --sheets DIR, --amp, --perf and/or --shots DIR")
 
     out = Path(args.sheets) if args.sheets else None
-    if out:
-        out.mkdir(parents=True, exist_ok=True)
+    shots_dir = Path(args.shots) if args.shots else None
+    for d in (out, shots_dir):
+        if d:
+            d.mkdir(parents=True, exist_ok=True)
     base = f"http://127.0.0.1:{args.port}"
     seed = json.loads(manage("dev_qa_seed", "--email", EMAIL))
     args.nursery = seed["nursery_slug"]
@@ -337,8 +342,18 @@ def main():
             for name in names:
                 file_stem, label, build, n_frames, interval, cols = SCENES[name]
                 s, clip, elements, top_frac = build(cdp, base, cookie, args)
+                theme = "dark" if args.dark else "light"
+                if args.shots:
+                    # catch the scene mid-motion (the growth sequence is
+                    # ~1.4s, so ~1s lands on a faded-in mid stage)
+                    time.sleep(1.0)
+                    y = max(0, clip["y"] - 8)
+                    h = min(clip["height"] + 16, 800 - y)
+                    shot(cdp, s, {"x": 0, "y": y, "width": 375, "height": h}).save(
+                        shots_dir / f"motion-{file_stem}-{theme}-375.png"
+                    )
+                    print("saved", shots_dir / f"motion-{file_stem}-{theme}-375.png")
                 if args.sheets:
-                    theme = "dark" if args.dark else "light"
                     sheet(
                         frames(cdp, s, clip, n_frames, interval),
                         out / f"{file_stem}-{theme}.png",
