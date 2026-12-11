@@ -302,3 +302,23 @@ class TestInicioMerge:
         CareTaskState.objects.create(user=user, key=f"plant-{pl.pk}", done_at=timezone.now())
         html = logged.get("/inicio/").content.decode()
         assert 'aria-checked="true"' in html
+
+
+class TestSightingQueries:
+    """Inicio runs record_sightings for every space on every load: it must
+    not issue writes per issue (N+1 on a GET)."""
+
+    def test_query_count_does_not_grow_with_issues(self, django_assert_max_num_queries):
+        from apps.accounts.models import User
+        from apps.spaces import engine
+        from apps.spaces.care import record_sightings
+        from apps.spaces.example import seed_example
+
+        user = User.objects.create_user("sight@example.com")
+        space = seed_example(user, "garden")
+        issues = engine.compute_issues(space)
+        assert len([i for i in issues if i["sev"] != "good"]) >= 3
+        with django_assert_max_num_queries(4):  # first sighting: read + insert + prune
+            record_sightings(space, issues)
+        with django_assert_max_num_queries(3):  # same day again: read + prune, no writes
+            record_sightings(space, issues)

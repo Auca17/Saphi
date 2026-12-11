@@ -50,21 +50,33 @@ def record_sightings(space: Space, issues: list[dict], today=None) -> None:
     resolved and must not keep nagging.
     """
     today = today or timezone.localdate()
-    seen = set()
+    current = {}
     for issue in issues:
-        if issue["sev"] == "good":
-            continue
-        key = issue_key(issue)
-        seen.add(key)
-        sighting, created = IssueSighting.objects.get_or_create(
-            space=space,
-            key=key,
-            defaults={"type_label": issue["type"], "first_seen": today, "last_seen": today},
-        )
-        if not created:
-            sighting.type_label = issue["type"]
+        if issue["sev"] != "good":
+            current[issue_key(issue)] = issue["type"]
+    existing = {s.key: s for s in space.issue_sightings.filter(key__in=list(current))}
+    new_rows, changed = [], []
+    for key, type_label in current.items():
+        sighting = existing.get(key)
+        if sighting is None:
+            new_rows.append(
+                IssueSighting(
+                    space=space,
+                    key=key,
+                    type_label=type_label,
+                    first_seen=today,
+                    last_seen=today,
+                )
+            )
+        elif sighting.last_seen != today or sighting.type_label != type_label:
+            sighting.type_label = type_label
             sighting.last_seen = today
-            sighting.save(update_fields=["type_label", "last_seen"])
+            changed.append(sighting)
+    if new_rows:
+        IssueSighting.objects.bulk_create(new_rows, ignore_conflicts=True)
+    if changed:
+        IssueSighting.objects.bulk_update(changed, ["type_label", "last_seen"])
+    seen = set(current)
     space.issue_sightings.exclude(key__in=seen).delete()
 
 
