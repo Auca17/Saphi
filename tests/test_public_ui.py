@@ -199,6 +199,31 @@ class TestGlossary:
             assert "pub " in html
 
 
+class TestShareAndStaticPages:
+    def test_share_page_joins_the_public_surface(self, client, db):
+        from django.contrib.auth import get_user_model
+
+        from apps.share.models import ShareLink
+        from apps.spaces.models import Space
+
+        user = get_user_model().objects.create_user("ana@example.com", onboarding="done")
+        space = Space.objects.create(user=user, name="Patio", width_cm=400, length_cm=600)
+        link = ShareLink.issue(space)
+        html = client.get(f"/p/{link.token}/").content.decode()
+        assert "css/public.css" in html
+        assert 'class="app pub pub-share"' in html
+
+    def test_trio_stats_pop_in_staggered(self, css):
+        assert re.search(r"\.trio\s*>\s*div[^{]*\{[^}]*animation:", css)
+        assert re.search(r"\.trio\s*>\s*div:nth-child\(2\)[^{]*\{[^}]*animation-delay:", css)
+
+    def test_offline_and_privacy_join_the_public_surface(self, client):
+        for url in ("/offline/", "/privacidad/"):
+            html = client.get(url).content.decode()
+            assert "css/public.css" in html
+            assert "pub" in html
+
+
 @pytest.fixture
 def plant(db):
     """A seeded species that has pair relations (migration 0002)."""

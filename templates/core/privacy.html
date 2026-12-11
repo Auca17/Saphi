@@ -1,7 +1,10 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n static %}
 
 {% block title %}{% translate "Privacidad" %} — Saphi{% endblock %}
+
+{% block app_class %}pub pub-priv{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/public.css' %}">{% endblock %}
 
 {% block content %}
 <header class="brand">
