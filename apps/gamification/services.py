@@ -22,13 +22,14 @@ from datetime import date, timedelta
 
 from django.contrib.sessions.models import Session
 from django.db import transaction
-from django.db.models import Min, Q
+from django.db.models import Count, Min, Q
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from apps.accounts.models import EmailLoginCode, RateLimitCounter
 from apps.accounts.rate_limit import _digest, normalize_email
 from apps.catalog.models import Plant
+from apps.catalog.rules_adapter import all_pair_specs
 from apps.spaces import engine
 from apps.spaces.models import Placement
 from apps.waitlist.models import Signup
@@ -63,15 +64,19 @@ ROMAN = ("", "I", "II", "III")
 def activity_stats(user, *, today=None) -> dict:
     """The five signals that feed the level formula."""
     today = today or timezone.localdate()
-    spaces = user.spaces.all()
-    first = spaces.aggregate(m=Min("created_at"))["m"]
-    placements = Placement.objects.filter(space__user=user)
+    # Two aggregates instead of four separate COUNT/MIN queries.
+    s = user.spaces.aggregate(n=Count("id"), first=Min("created_at"))
+    pl = Placement.objects.filter(space__user=user).aggregate(
+        n=Count("id"), species=Count("plant", distinct=True)
+    )
     return {
-        "spaces": spaces.count(),
-        "placements": placements.count(),
-        "species": placements.values("plant").distinct().count(),
+        "spaces": s["n"],
+        "placements": pl["n"],
+        "species": pl["species"],
         "precautions": PrecautionDone.objects.filter(user=user).count(),
-        "days_with_space": (today - timezone.localtime(first).date()).days + 1 if first else 0,
+        "days_with_space": (
+            (today - timezone.localtime(s["first"]).date()).days + 1 if s["first"] else 0
+        ),
     }
 
 
@@ -234,11 +239,19 @@ def _chain(
 
 def _clean_spaces(user) -> int:
     """Spaces with 3+ plants and no open issue (prototype 'perfect')."""
+    # placements__plant prefetch: the engine reads pl.plant for every row —
+    # without the join it lazy-loads one query per placement (N+1). Raw
+    # issue objects skip the GlossLinker query the JSON payloads need.
+    pairs = all_pair_specs()
     count = 0
-    for space in user.spaces.prefetch_related("placements"):
-        if len(space.placements.all()) < 3:
+    for space in user.spaces.prefetch_related("placements__plant"):
+        placements = space.placements.all()
+        if len(placements) < 3:
             continue
-        if all(i["sev"] == "good" for i in engine.compute_issues(space)):
+        if all(
+            i.severity == "good"
+            for i in engine.issue_objects(space, placements=placements, pairs=pairs)
+        ):
             count += 1
     return count
 
@@ -316,17 +329,15 @@ def record_unlocks(user, chains=None) -> list[tuple[Chain, int]]:
     celebration. Rows are only a 'was already celebrated' ledger — the
     displayed tier is always recomputed live."""
     chains = chains or achievement_chains(user)
-    new = []
+    seen = set(AchievementUnlock.objects.filter(user=user).values_list("chain", "tier"))
+    new, to_create = [], []
     for chain in chains:
-        seen = set(
-            AchievementUnlock.objects.filter(user=user, chain=chain.key).values_list(
-                "tier", flat=True
-            )
-        )
         for tier in range(1, chain.tier + 1):
-            if tier not in seen:
-                AchievementUnlock.objects.create(user=user, chain=chain.key, tier=tier)
+            if (chain.key, tier) not in seen:
+                to_create.append(AchievementUnlock(user=user, chain=chain.key, tier=tier))
                 new.append((chain, tier))
+    if to_create:
+        AchievementUnlock.objects.bulk_create(to_create)
     return new
 
 
