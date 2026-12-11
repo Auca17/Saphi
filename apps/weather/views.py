@@ -63,6 +63,7 @@ def todo_items(user, days=None):
                 "meta": meta,
                 "date": p.date,
                 "done": p.key in done,
+                "template": "weather/_todo_row.html",
             }
         )
     items.sort(key=lambda i: (i["date"], i["key"]))

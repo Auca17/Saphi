@@ -30,7 +30,7 @@ MAX_QUERIES = {
     "catalog": 4,
     "plant-detail": 6,
     "glossary": 4,
-    "inicio": 11,
+    "inicio": 12,  # +1: care tasks (harvest PR) read the user's placements once
     "jardin": 6,
     "sandbox": 12,
     "api-space": 12,

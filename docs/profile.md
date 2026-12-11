@@ -37,7 +37,7 @@ a placement render as soft silhouettes ("Sin descubrir", family shown,
 
 ## Achievement chains
 
-Five earnable chains ported from the prototype; tiers always recompute
+Six earnable chains ported from the prototype; tiers always recompute
 live. `AchievementUnlock` rows are only a "was already celebrated" ledger
 so the one-time `¡Nuevo logro!` banner + medal pop never repeats
 (CSS-only, covered by the global `prefers-reduced-motion` rule).
@@ -52,18 +52,19 @@ impossible achievements (founder review, R2).
 | Buenos vecinos | `buenos-vecinos` | spaces with 3+ placements and zero issues (`engine.compute_issues`) | 1 / 3 / 5 |
 | Amigo de los polinizadores | `polinizadores` | max distinct pollinator species inside one space | 3 / 5 / 8 |
 | Previsor del clima | `previsor-clima` | precautions done | 1 / 10 / 25 |
+| Cosechador | `cosechador` | harvest log entries (`HarvestEntry`) | 1 / 10 / 50 |
 
 ### Future chains (parked, not rendered)
 
 | chain | key | measure | tiers | needs |
 |---|---|---|---|---|
 | Lector de sol | `lector-sol` | sun-study photo analyses | 1 / 3 / 9 | sun-study photo analysis (PRD SU-5, P2; out of scope per BUILD.md §9) |
-| Cosechador | `cosechador` | harvest logs | 1 / 10 / 50 | a harvest logging feature (PRD CR-11 tracks a timeline but nothing is logged today) |
 
-Decision (revision 1): both were removed rather than redefined, because
-any honest replacement (e.g. "plants past their expected harvest date")
-would celebrate elapsed time the user never confirmed — fake progress.
-They return when their data source ships.
+Decision (revision 1): parked chains were removed rather than redefined,
+because any honest replacement (e.g. "plants past their expected harvest
+date") would celebrate elapsed time the user never confirmed — fake
+progress. They return when their data source ships; `cosechador` came
+back with the harvest log (`HarvestEntry`, PRD CR-11).
 
 Streak note: the current week only counts retroactively — if nothing
 happened yet this week, the streak may still end at last week.
@@ -76,13 +77,15 @@ The prototype's `plus` flag / discount rewards are intentionally omitted
 - **Zona**: a select posting to the shared `weather-set-zone` endpoint
   with a same-site `next` param back to `/perfil/`.
 - **Export**: `GET /perfil/datos.json` downloads
-  `{exported_at, profile{email, zone, joined, level}, spaces[…placements],
-  precautions_done, achievement_unlocks}` — only the requesting user's
-  rows, served with `@never_cache` (`Cache-Control: private, no-store`).
+  `{exported_at, profile{email, zone, joined, level},
+  spaces[…placements{…, harvests}], precautions_done,
+  achievement_unlocks}` — only the requesting user's rows, served with
+  `@never_cache` (`Cache-Control: private, no-store`).
 - **Delete**: GET shows a confirm screen that requires typing the account
   email and lists everything that will be erased (including the waitlist
   signup when the account email matches one). POST deletes the user
-  (cascade: spaces → placements, precaution dones, unlocks), their
+  (cascade: spaces → placements → harvests, issue sightings, care task
+  states, precaution dones, unlocks), their
   `EmailLoginCode` rows and email-keyed `RateLimitCounter` buckets, any
   `Signup` row with the same email (case-insensitive), and every
   `Session` row owned by them — then logs out and lands on

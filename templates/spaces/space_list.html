@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n art_tags %}
 
 {% block app_class %}has-nav{% endblock %}
 {% block title %}{{ page_title }} · Saphi{% endblock %}
@@ -34,6 +34,75 @@
       {% blocktranslate %}Ver el ejemplo “{{ example_name }}”{% endblocktranslate %}
     </button>
   </form>
+</section>
+{% endif %}
+
+{% if timelines %}
+<section class="section" aria-labelledby="tl-h">
+  <div class="section-head"><h2 id="tl-h">{% translate "Calendario de cosecha" %}</h2></div>
+  {% for t in timelines %}
+  <div class="panel glass sheet-panel">
+    <h2 class="tl-space">{{ t.space.name }}</h2>
+    {% for r in t.rows %}
+    <div class="tl-row">
+      {% if r.has_art %}
+        <span class="tl-art" aria-hidden="true">{% plant_art r.art_key "fruto" size=36 %}</span>
+      {% else %}
+        <span class="swatch tl-swatch" style="--c:{{ r.color }}"></span>
+      {% endif %}
+      <div class="grow">
+        <div class="tl-head">
+          <h3>{{ r.name }}{% if r.count and r.count > 1 %} <span class="faint mono">×{{ r.count }}</span>{% endif %}</h3>
+          {% if r.in_window %}
+            <span class="pill good">{% translate "Lista para cosechar" %}</span>
+          {% elif r.past_window %}
+            <span class="pill plain">{% translate "Pasó la ventana" %}</span>
+          {% elif not r.ask_date and not r.no_estimate %}
+            <span class="mono faint">{% blocktranslate with n=r.days_left %}en {{ n }} días{% endblocktranslate %}</span>
+          {% endif %}
+        </div>
+        {% if r.ask_date %}
+          <form method="post" action="{% url "placement-planted" t.space.pk r.uid %}" class="tl-ask">
+            {% csrf_token %}
+            <label for="pl-{{ r.uid }}">{% translate "¿Cuándo la plantaste?" %}</label>
+            <input id="pl-{{ r.uid }}" type="date" name="date" max="{{ today|date:"Y-m-d" }}" required>
+            <button class="chip" type="submit">{% translate "Guardar" %}</button>
+          </form>
+        {% elif r.no_estimate %}
+          <p class="muted small">{% blocktranslate %}El catálogo todavía no tiene estimación de cosecha para {{ r.name }}.{% endblocktranslate %}</p>
+        {% else %}
+          <div class="tl-track" role="img"
+               aria-label="{% blocktranslate with age=r.age dmin=r.days_min dmax=r.days_max %}{{ r.name }}: día {{ age }} de {{ dmin }} a {{ dmax }}{% endblocktranslate %}">
+            <i class="tl-window" style="left:{{ r.window_start_pct|stringformat:".1f" }}%;width:{{ r.window_width_pct|stringformat:".1f" }}%"></i>
+            <i class="tl-fill{% if r.in_window %} ready{% endif %}" style="width:{{ r.today_pct|stringformat:".1f" }}%"></i>
+            {% for e in r.entries %}
+              <i class="tl-dot" style="left:{{ e.pct|stringformat:".1f" }}%"
+                 title="{% blocktranslate with d=e.date|date:"j/n" %}Cosecha {{ d }}{% endblocktranslate %}"></i>
+            {% endfor %}
+            <i class="tl-today" style="left:{{ r.today_pct|stringformat:".1f" }}%"></i>
+          </div>
+          <p class="mono faint">
+            {% blocktranslate with age=r.age dmin=r.days_min dmax=r.days_max %}Día {{ age }} de {{ dmin }}–{{ dmax }}{% endblocktranslate %}
+            · {% blocktranslate with d=r.planted|date:"j/n" %}plantada {{ d }}{% endblocktranslate %}
+            {% if r.harvest_count %}· {% blocktranslate count n=r.harvest_count %}{{ n }} cosecha{% plural %}{{ n }} cosechas{% endblocktranslate %}{% endif %}
+          </p>
+        {% endif %}
+      </div>
+    </div>
+    {% empty %}
+      <p class="muted">{% translate "Todavía no hay cultivos en este espacio. Agregalos en la arena." %}</p>
+    {% endfor %}
+    {% if t.summary %}
+    <div class="tl-sum">
+      <h3>{% translate "Cosechas esta temporada" %}</h3>
+      {% for s in t.summary %}
+        <p>{{ s.name }}: {{ s.parts|join:" · " }}{% if s.uncounted %}
+          {% blocktranslate count n=s.uncounted %} (+{{ n }} registro sin cantidad){% plural %} (+{{ n }} registros sin cantidad){% endblocktranslate %}{% endif %}</p>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+  {% endfor %}
 </section>
 {% endif %}
 
