@@ -21,6 +21,7 @@ dev = [
     "pytest-django>=4.9",
     "factory-boy>=3.3",
     "ruff>=0.8",
+    "websocket-client>=1.8,<2",
 ]
 
 [tool.ruff]
@@ -46,5 +47,8 @@ DJANGO_SETTINGS_MODULE = "config.settings"
 testpaths = ["apps", "tests", "saphi_rules"]
 pythonpath = ["."]
 python_files = ["test_*.py", "tests.py"]
-markers = ["slow: heavier checks (benchmarks); run with -m slow"]
+markers = [
+    "slow: heavier checks (benchmarks); run with -m slow",
+    "browser: end-to-end checks over headless Chrome; opt in with -m browser",
+]
 filterwarnings = ["ignore:No directory at.*staticfiles:UserWarning"]
