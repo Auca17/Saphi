@@ -4,12 +4,15 @@ the sandbox page itself. JSON lives in api.py."""
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from django.utils.dateparse import parse_date
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
 from .example import GARDEN_NAME, HARVEST_NAME, seed_example
 from .models import Space
 from .serializers import space_state
+from .timeline import harvest_summary, timeline_rows
 
 _KIND_META = {
     Space.Kind.GARDEN: {"nav": "jardin", "title": _("Jardín"), "example": GARDEN_NAME},
@@ -18,8 +21,22 @@ _KIND_META = {
 
 
 def space_list(request, kind):
-    """Render one tab's space list; called from apps.core's jardin/cosecha."""
+    """Render one tab's space list; called from apps.core's jardin/cosecha.
+
+    The Cosecha tab also renders the harvest timeline and the per-space
+    'Cosechas' season summary for every harvest space (PRD CR-11)."""
     meta = _KIND_META[kind]
+    spaces = list(request.user.spaces.filter(kind=kind))
+    timelines = None
+    if kind == Space.Kind.HARVEST:
+        timelines = [
+            {
+                "space": s,
+                "rows": timeline_rows(s),
+                "summary": harvest_summary(s),
+            }
+            for s in spaces
+        ]
     return render(
         request,
         "spaces/space_list.html",
@@ -27,10 +44,27 @@ def space_list(request, kind):
             "nav_active": meta["nav"],
             "page_title": meta["title"],
             "kind": kind,
-            "spaces": request.user.spaces.filter(kind=kind),
+            "spaces": spaces,
+            "timelines": timelines,
+            "today": timezone.localdate(),
             "example_name": meta["example"],
         },
     )
+
+
+@login_required
+@require_POST
+def placement_planted(request, pk, pid):
+    """Inline '¿cuándo la plantaste?' on the timeline: sets planted_at so
+    the window math has real input. Past dates only — no guessing."""
+    space = get_object_or_404(Space, pk=pk, user=request.user)
+    pl = get_object_or_404(space.placements, pk=pid)
+    day = parse_date(str(request.POST.get("date", "")))
+    if day is None or day > timezone.localdate():
+        return HttpResponseBadRequest("date")
+    pl.planted_at = day
+    pl.save(update_fields=["planted_at", "updated_at"])
+    return redirect("cosecha")
 
 
 @login_required

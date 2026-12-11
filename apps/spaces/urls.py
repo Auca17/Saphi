@@ -8,6 +8,11 @@ urlpatterns = [
     path("espacios/nuevo/", views.space_create, name="space-create"),
     path("espacios/ejemplo/<str:kind>/", views.space_example, name="space-example"),
     path("espacios/<int:pk>/", views.sandbox, name="sandbox"),
+    path(
+        "espacios/<int:pk>/plantas/<int:pid>/sembrada/",
+        views.placement_planted,
+        name="placement-planted",
+    ),
     path("api/espacios/<int:pk>/", api.space_state_view, name="api-space"),
     path("api/espacios/<int:pk>/raices/", api.roots_view, name="api-space-roots"),
     path("api/espacios/<int:pk>/plantas/", api.placement_create_view, name="api-placement-create"),
