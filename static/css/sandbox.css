@@ -57,6 +57,15 @@
 .pl .flag-badge { transform-box: fill-box; transform-origin: center; }
 .pl .flag-badge.pop { animation: badgePop .3s var(--ease) backwards; }
 @keyframes badgePop { 0% { transform: scale(.3); opacity: 0; } 60% { transform: scale(1.18); opacity: 1; } 100% { transform: scale(1); } }
+/* resolved issue: the old badge shrinks away and a green check sparkle
+   confirms the fix (emitted once, when a mutation clears a flag) */
+.pl .resolved { pointer-events: none; }
+.pl .resolved .bye { transform-box: fill-box; transform-origin: center; animation: badgeBye .22s ease-in forwards; }
+.pl .resolved .spark { transform-box: fill-box; transform-origin: center; animation: sparkIn .85s ease-out forwards; }
+.pl .resolved .spark-ring { transform-box: fill-box; transform-origin: center; animation: sparkRing .6s ease-out forwards; }
+@keyframes badgeBye { to { transform: scale(.2); opacity: 0; } }
+@keyframes sparkIn { 0% { transform: scale(.2); opacity: 0; } 30% { transform: scale(1.15); opacity: 1; } 55% { transform: scale(1); } 80% { opacity: 1; } 100% { transform: scale(1); opacity: 0; } }
+@keyframes sparkRing { 0% { transform: scale(.5); opacity: .9; } 100% { transform: scale(1.8); opacity: 0; } }
 
 /* map key popover */
 .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--ink-2); }

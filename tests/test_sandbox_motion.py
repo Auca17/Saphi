@@ -96,3 +96,47 @@ class TestBadgePopOnce:
     def test_badge_pop_keyframes(self):
         body = _keyframes("badgePop")
         assert "transform" in body and "opacity" in body
+
+
+class TestBadgePlacement:
+    def test_badge_sits_outside_the_footprint(self):
+        """The badge rides the footprint's top-right edge pushed outward
+        (edge point + a fraction of the badge radius), so it never lands
+        on the marker or the plant's own label."""
+        assert "BADGE_R" in JS
+        assert re.search(r"p\.sx / 2\) \* 0\.72 \+ BADGE_R", JS), (
+            "badge x should be the ellipse edge point pushed outward"
+        )
+        assert re.search(r"p\.sy / 2\) \* 0\.72 - BADGE_R", JS), (
+            "badge y should be pushed above the ellipse edge"
+        )
+
+    def test_labels_avoid_badge_boxes(self):
+        """The label collision pass must consult the emitted badge boxes —
+        badges were recorded (badges.push) and each candidate row is
+        rejected while its label box intersects a badge (hitBadge)."""
+        assert "badges.push" in JS, "badge boxes are not collected for the label pass"
+        assert "hitBadge" in JS, "label placement never checks badge boxes"
+        assert re.search(r"hitBadge\([^)]*rowY", JS), "hitBadge should gate label rows"
+
+
+class TestIssueResolved:
+    def test_resolved_flags_are_diffed(self):
+        """applyResponse must diff uid->severity flags before/after each
+        mutation so a resolved issue can cue the user."""
+        assert "flagMap" in JS, "no flagMap helper: flags can't be diffed"
+        assert "resolvedUids" in JS, "no resolvedUids set for the resolve cue"
+
+    def test_resolve_markup_emitted(self):
+        """A resolved plant emits a shrinking badge (.bye) plus a green
+        check sparkle (.spark) at the badge spot."""
+        for cls in ('class="resolved"', 'class="bye"', 'class="spark"'):
+            assert cls in JS, f"sandbox.js never emits {cls}"
+
+    def test_resolve_keyframes(self):
+        for name in ("badgeBye", "sparkIn"):
+            body = _keyframes(name)
+            assert "transform" in body and "opacity" in body
+        assert re.search(r"animation:\s*badgeBye[^;}]*forwards", CSS), (
+            "the old badge must shrink away and stay gone"
+        )
