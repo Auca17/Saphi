@@ -10,7 +10,14 @@ from django import template
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext
 
-from saphi_art import growth_strip_svg, plant_svg, root_svg
+from saphi_art import (
+    growth_strip_svg,
+    patio_scene_svg,
+    plant_svg,
+    root_svg,
+    scale_grid_svg,
+    sow_strip_svg,
+)
 from saphi_art import stage_label as _stage_label
 
 register = template.Library()
@@ -35,6 +42,24 @@ def growth_strip(species_key: str, size: int = 520, current: str | None = None) 
 @register.simple_tag
 def plant_roots(species_key: str, stage: str = "fruto", size: int = 96) -> str:
     return _safe(root_svg(species_key, stage, size=size))
+
+
+@register.simple_tag
+def patio_scene(size: int = 348) -> str:
+    """The landing hero: a patio with five species and their roots below."""
+    return _safe(patio_scene_svg(size=size))
+
+
+@register.simple_tag
+def scale_grid(size: int = 44) -> str:
+    """Benefit figure: to-scale bed grid with two plant footprints."""
+    return _safe(scale_grid_svg(size=size))
+
+
+@register.simple_tag
+def sow_strip(size: int = 58) -> str:
+    """Benefit figure: tiny brote -> cosecha progression."""
+    return _safe(sow_strip_svg(size=size))
 
 
 @register.filter
