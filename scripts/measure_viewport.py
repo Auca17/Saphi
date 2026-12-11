@@ -99,8 +99,32 @@ AUTH_PAGES = [
         "prep": "document.querySelector('.coach [data-act=coach-done]').click()",
     },
     {"name": "inicio", "path": "/inicio/", "auth": True, "shot": "inicio-{theme}-375.png"},
+    {
+        # Expanded 'Hoy' list scrolled to the first care task (sowing,
+        # planting date, harvest window or issue), under the weather rows.
+        "name": "inicio-tareas",
+        "path": "/inicio/?tareas=1",
+        "auth": True,
+        "shot": "inicio-tareas-{theme}-375.png",
+        "post": "document.querySelectorAll('.stg .row')[3]?.scrollIntoView({block: 'center'})",
+    },
     {"name": "jardin", "path": "/jardin/", "auth": True, "shot": "jardin-{theme}-375.png"},
-    {"name": "cosecha", "path": "/cosecha/", "auth": True},
+    {"name": "cosecha", "path": "/cosecha/", "auth": True, "shot": "cosecha-{theme}-375.png"},
+    {
+        # The plant sheet on the harvest example's first plant (tomate):
+        # 'Registrar cosecha' form plus the logged-entries list.
+        "name": "plant-sheet",
+        "path": "/espacios/{harvest}/",
+        "auth": True,
+        "shot": "plant-sheet-{theme}-375.png",
+        "ready": "!!document.querySelector('#sheet.open')",
+        # .pl groups open on Enter/pointer-tap, not click — simulate a key.
+        "prep": "document.querySelector('#stage svg .pl')?.dispatchEvent("
+        "new KeyboardEvent('keydown', {key: 'Enter', bubbles: true}))",
+        # Then scroll the sheet to the 'Cosechas' section for the shot.
+        "post": "document.getElementById('harvest-box')?.closest('.section')"
+        "?.scrollIntoView({block: 'center'})",
+    },
     {"name": "perfil", "path": "/perfil/", "auth": True},
     {
         "name": "sandbox",
@@ -297,9 +321,11 @@ def wait_for(cdp, session, expr, timeout=8.0):
 
 def measure_page(cdp, base, page, theme, width, session_key, shots_dir, run_axe):
     """One page/theme/width visit. Returns the findings dict."""
-    url = f"{base}{page['path']}?theme={theme}"
+    sep = "&" if "?" in page["path"] else "?"
+    url = f"{base}{page['path']}{sep}theme={theme}"
     name, auth = page["name"], page["auth"]
     ready, prep, shot = page.get("ready"), page.get("prep"), page.get("shot")
+    post = page.get("post")
     target = cdp.call("Target.createTarget", {"url": "about:blank"})["targetId"]
     try:
         session = cdp.call("Target.attachToTarget", {"targetId": target, "flatten": True})[
@@ -329,6 +355,8 @@ def measure_page(cdp, base, page, theme, width, session_key, shots_dir, run_axe)
             cdp.eval(prep, session)
         if ready and not wait_for(cdp, session, ready):
             raise RuntimeError(f"{name}: ready selector never appeared ({ready})")
+        if post:
+            cdp.eval(post, session)
         time.sleep(0.3)  # fonts / HTMX / reveal animations settle
         info = json.loads(cdp.eval(MEASURE_JS, session))
         if run_axe and width == SHOT_WIDTH:
@@ -371,6 +399,7 @@ def main():
     fmt = {
         "nursery": seed["nursery_slug"],
         "garden": seed["garden_pk"],
+        "harvest": seed["harvest_pk"],
         "hail": seed["hail_day"],
         "zonda": seed["zonda_day"],
         "share": seed["share_token"],
@@ -407,7 +436,11 @@ def main():
             except Exception:  # noqa: S110 - terminate() is the fallback
                 pass
             proc.terminate()
-            proc.wait(timeout=10)
+            try:
+                proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait(timeout=10)
 
     print(f"\n{'page':<14}{'theme':<7}{'vw':>5}{'inner':>7}{'scroll':>8}  result")
     failed = False

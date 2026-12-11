@@ -31,7 +31,7 @@ from apps.accounts.rate_limit import _digest, normalize_email
 from apps.catalog.models import Plant
 from apps.share.models import ShareLink
 from apps.spaces import engine
-from apps.spaces.models import Placement
+from apps.spaces.models import HarvestEntry, Placement
 from apps.waitlist.models import Signup
 from apps.weather.models import PrecautionDone
 from saphi_art.descriptors import SPECIES
@@ -258,8 +258,8 @@ def achievement_chains(user, *, today=None) -> list[Chain]:
 
     Only chains whose counter has a real code path are listed:
     'Lector de sol' (sun-study photo analysis, out of scope per
-    docs/BUILD.md §9) and 'Cosechador' (no harvest logging feature)
-    are parked — see docs/profile.md 'Future chains'.
+    docs/BUILD.md §9) is still parked — see docs/profile.md
+    'Future chains'. 'Cosechador' returned with the harvest log.
     """
     chains = [
         _chain(
@@ -299,6 +299,15 @@ def achievement_chains(user, *, today=None) -> list[Chain]:
             _pollinator_max(user),
         ),
         _chain(
+            "cosechador",
+            "Cosechador",
+            "basket",
+            _("cosecha anotada"),
+            _("cosechas anotadas"),
+            (1, 10, 50),
+            HarvestEntry.objects.filter(placement__space__user=user).count(),
+        ),
+        _chain(
             "previsor-clima",
             "Previsor del clima",
             "cloud",
@@ -336,7 +345,9 @@ def export_data(user) -> dict:
     only the rows that belong to the user."""
     spaces = []
     share_links = []
-    for space in user.spaces.prefetch_related("placements__plant").select_related("share_link"):
+    for space in user.spaces.prefetch_related(
+        "placements__plant", "placements__harvests"
+    ).select_related("share_link"):
         link = getattr(space, "share_link", None)
         if link:
             share_links.append(
@@ -366,6 +377,15 @@ def export_data(user) -> dict:
                         "count": p.count,
                         "planted_at": p.planted_at.isoformat() if p.planted_at else None,
                         "notes": p.notes,
+                        "harvests": [
+                            {
+                                "date": e.date.isoformat(),
+                                "amount": float(e.amount) if e.amount is not None else None,
+                                "unit": e.unit,
+                                "note": e.note,
+                            }
+                            for e in p.harvests.all()
+                        ],
                     }
                     for p in space.placements.all()
                 ],
@@ -395,8 +415,9 @@ def export_data(user) -> dict:
 
 def delete_account(user) -> None:
     """Erase the user and everything tied to them, as the privacy page
-    promises. user.delete() cascades spaces → placements, precaution
-    dones and unlocks; codes and email rate-limit counters are keyed by
+    promises. user.delete() cascades spaces → placements → harvests,
+    issue sightings, care task states, precaution dones and unlocks;
+    codes and email rate-limit counters are keyed by
     the email (digest), waitlist signups keyed by the same email go too,
     and every session is killed so no device stays signed in.
 
@@ -408,6 +429,7 @@ def delete_account(user) -> None:
         "spaces": user.spaces.count(),
         "placements": Placement.objects.filter(space__user=user).count(),
         "share_links": ShareLink.objects.filter(space__user=user).count(),
+        "harvests": HarvestEntry.objects.filter(placement__space__user=user).count(),
         "precautions": PrecautionDone.objects.filter(user=user).count(),
         "unlocks": AchievementUnlock.objects.filter(user=user).count(),
         "signups": Signup.objects.filter(email__iexact=email).count(),
@@ -430,12 +452,13 @@ def delete_account(user) -> None:
                 sessions += 1
         user.delete()
     logger.info(
-        "account deleted user_id=%s spaces=%s placements=%s share_links=%s "
+        "account deleted user_id=%s spaces=%s placements=%s share_links=%s harvests=%s "
         "precautions=%s unlocks=%s signups=%s sessions=%s",
         uid,
         counts["spaces"],
         counts["placements"],
         counts["share_links"],
+        counts["harvests"],
         counts["precautions"],
         counts["unlocks"],
         counts["signups"],

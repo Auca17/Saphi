@@ -1,15 +1,21 @@
 """HTML views: the tab pages (Jardín/Cosecha lists), space creation and
 the sandbox page itself. JSON lives in api.py."""
 
+from datetime import timedelta
+
 from django.contrib.auth.decorators import login_required
-from django.http import HttpResponseBadRequest
+from django.http import Http404, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from django.utils.dateparse import parse_date
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
+from . import care
 from .example import GARDEN_NAME, HARVEST_NAME, seed_example
-from .models import Space
+from .models import CareTaskState, Space
 from .serializers import space_state
+from .timeline import harvest_summary, timeline_rows
 
 _KIND_META = {
     Space.Kind.GARDEN: {"nav": "jardin", "title": _("Jardín"), "example": GARDEN_NAME},
@@ -18,8 +24,22 @@ _KIND_META = {
 
 
 def space_list(request, kind):
-    """Render one tab's space list; called from apps.core's jardin/cosecha."""
+    """Render one tab's space list; called from apps.core's jardin/cosecha.
+
+    The Cosecha tab also renders the harvest timeline and the per-space
+    'Cosechas' season summary for every harvest space (PRD CR-11)."""
     meta = _KIND_META[kind]
+    spaces = list(request.user.spaces.filter(kind=kind))
+    timelines = None
+    if kind == Space.Kind.HARVEST:
+        timelines = [
+            {
+                "space": s,
+                "rows": timeline_rows(s),
+                "summary": harvest_summary(s),
+            }
+            for s in spaces
+        ]
     return render(
         request,
         "spaces/space_list.html",
@@ -27,10 +47,60 @@ def space_list(request, kind):
             "nav_active": meta["nav"],
             "page_title": meta["title"],
             "kind": kind,
-            "spaces": request.user.spaces.filter(kind=kind),
+            "spaces": spaces,
+            "timelines": timelines,
+            "today": timezone.localdate(),
             "example_name": meta["example"],
         },
     )
+
+
+@login_required
+@require_POST
+def placement_planted(request, pk, pid):
+    """Inline '¿cuándo la plantaste?' on the timeline: sets planted_at so
+    the window math has real input. Past dates only — no guessing."""
+    space = get_object_or_404(Space, pk=pk, user=request.user)
+    pl = get_object_or_404(space.placements, pk=pid)
+    day = parse_date(str(request.POST.get("date", "")))
+    if day is None or day > timezone.localdate():
+        return HttpResponseBadRequest("date")
+    pl.planted_at = day
+    pl.save(update_fields=["planted_at", "updated_at"])
+    return redirect("cosecha")
+
+
+@login_required
+@require_POST
+def task_done(request, key):
+    """Flip a care task's check; HTMX swaps the row, else redirect."""
+    task = care.find_task(request.user, key)
+    if task is None:
+        raise Http404
+    state, _ = CareTaskState.objects.get_or_create(user=request.user, key=key)
+    state.done_at = None if state.done_at else timezone.now()
+    state.save(update_fields=["done_at"])
+    if request.headers.get("HX-Request") == "true":
+        return render(
+            request, "spaces/_task_row.html", {"item": {**task, "done": not task["done"]}}
+        )
+    return redirect("inicio")
+
+
+@login_required
+@require_POST
+def task_snooze(request, key):
+    """Hide a care task for the rest of the day — not a resolution."""
+    if care.find_task(request.user, key) is None:
+        raise Http404
+    CareTaskState.objects.update_or_create(
+        user=request.user,
+        key=key,
+        defaults={"snoozed_until": timezone.localdate() + timedelta(days=1)},
+    )
+    if request.headers.get("HX-Request") == "true":
+        return HttpResponse("")
+    return redirect("inicio")
 
 
 @login_required

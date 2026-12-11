@@ -122,3 +122,88 @@ class Placement(models.Model):
     @property
     def potted(self):
         return bool(self.pot_diameter_cm)
+
+
+class HarvestEntry(models.Model):
+    """One logged harvest on a placement (PRD CR-11, harvest milestone).
+
+    Only date is required — amount and note are optional so the log stays
+    a two-tap action. User scoping goes through ``placement.space.user``;
+    there is no user FK on purpose. Deleting the placement cascades, so a
+    removed plant takes its log with it.
+    """
+
+    class Unit(models.TextChoices):
+        UNIDADES = "unidades", _("unidades")
+        G = "g", _("g")
+        KG = "kg", _("kg")
+        ATADOS = "atados", _("atados")
+
+    placement = models.ForeignKey(Placement, on_delete=models.CASCADE, related_name="harvests")
+    date = models.DateField(_("fecha"))
+    amount = models.DecimalField(
+        _("cantidad"), max_digits=8, decimal_places=2, null=True, blank=True
+    )
+    unit = models.CharField(_("unidad"), max_length=10, choices=Unit.choices, default=Unit.UNIDADES)
+    note = models.CharField(_("nota"), max_length=200, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-date", "-id"]
+
+    def __str__(self):
+        return f"{self.plant_name} · {self.date}"
+
+    @property
+    def plant_name(self):
+        return self.placement.plant.name
+
+
+class IssueSighting(models.Model):
+    """A rule-engine issue seen on a space (PRD CR-2).
+
+    The engine is pure — it recomputes issues from scratch and can't tell
+    how long one has been sitting there. Sightings persist the first and
+    last day each issue key was seen, so Inicio can nag honestly about
+    problems left unresolved for a week. A key that stops appearing is
+    pruned: a fixed issue can't nag forever.
+    """
+
+    space = models.ForeignKey(Space, on_delete=models.CASCADE, related_name="issue_sightings")
+    key = models.CharField(max_length=64)  # "<kind>:<a_pk>:<b_pk>" from engine dicts
+    type_label = models.CharField(_("tipo"), max_length=60)
+    first_seen = models.DateField()
+    last_seen = models.DateField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["space", "key"], name="unique_issue_sighting"),
+        ]
+
+    def __str__(self):
+        return f"{self.type_label} en {self.space.name}"
+
+
+class CareTaskState(models.Model):
+    """Done/snooze state for a care task on Inicio (PRD CR-2).
+
+    `key` identifies the derived task (e.g. "sow-tomate-202503",
+    "plant-42", "issue-7"), so the state survives whatever produced it.
+    `done_at` toggles the check; `snoozed_until` hides the task for the
+    rest of the day without pretending it was resolved.
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="care_task_states"
+    )
+    key = models.CharField(max_length=80)
+    done_at = models.DateTimeField(null=True, blank=True)
+    snoozed_until = models.DateField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "key"], name="unique_care_task_state"),
+        ]
+
+    def __str__(self):
+        return f"{self.user} · {self.key}"

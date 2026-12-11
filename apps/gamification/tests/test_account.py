@@ -12,7 +12,7 @@ from apps.accounts.models import EmailLoginCode, RateLimitCounter
 from apps.accounts.rate_limit import _digest, normalize_email
 from apps.gamification.models import AchievementUnlock
 from apps.gamification.services import export_data
-from apps.spaces.models import Placement, Space
+from apps.spaces.models import CareTaskState, HarvestEntry, IssueSighting, Placement, Space
 from apps.waitlist.models import Signup
 from apps.weather.models import PrecautionDone
 
@@ -117,6 +117,35 @@ class TestExport:
             }
         ]
 
+    def test_includes_harvests(self, user):
+        """The harvest log is user data — it belongs in the export."""
+        space = mk_space(user, kind=Space.Kind.HARVEST, name="Huerta")
+        pl = mk_plant(space, "tomate", planted_at=timezone.localdate())
+        HarvestEntry.objects.create(
+            placement=pl,
+            date=timezone.localdate(),
+            amount=2.5,
+            unit="kg",
+            note="Para salsa",
+        )
+        data = export_data(user)
+        assert data["spaces"][0]["placements"][0]["harvests"] == [
+            {
+                "date": str(timezone.localdate()),
+                "amount": 2.5,
+                "unit": "kg",
+                "note": "Para salsa",
+            }
+        ]
+
+    def test_harvest_scoping_in_export(self, user, other_user):
+        foreign = mk_space(other_user, kind=Space.Kind.HARVEST, name="Ajena")
+        HarvestEntry.objects.create(
+            placement=mk_plant(foreign, "tomate"), date=timezone.localdate()
+        )
+        data = export_data(user)
+        assert all(not p["harvests"] for s in data["spaces"] for p in s["placements"])
+
 
 class TestZoneChange:
     def test_zone_saved_and_back_to_perfil(self, logged_client, user):
@@ -161,7 +190,16 @@ class TestDeletePage:
 class TestDelete:
     def _rich_user(self, user):
         space = mk_space(user)
-        mk_plant(space, "lavanda")
+        pl = mk_plant(space, "lavanda")
+        HarvestEntry.objects.create(placement=pl, date=timezone.localdate())
+        IssueSighting.objects.create(
+            space=space,
+            key="crowding:1:2",
+            type_label="Muy juntas",
+            first_seen=timezone.localdate(),
+            last_seen=timezone.localdate(),
+        )
+        CareTaskState.objects.create(user=user, key="plant-1", done_at=timezone.now())
         PrecautionDone.objects.create(user=user, key="granizo-2026-12-10")
         AchievementUnlock.objects.create(user=user, chain="coleccionista", tier=1)
         EmailLoginCode.issue(user.email)
@@ -212,6 +250,9 @@ class TestDelete:
         assert not User.objects.filter(pk=user.pk).exists()
         assert not Space.objects.filter(user_id=user.pk).exists()
         assert not Placement.objects.filter(space__user_id=user.pk).exists()
+        assert not HarvestEntry.objects.filter(placement__space__user_id=user.pk).exists()
+        assert not IssueSighting.objects.filter(space__user_id=user.pk).exists()
+        assert not CareTaskState.objects.filter(user_id=user.pk).exists()
         assert not PrecautionDone.objects.filter(user_id=user.pk).exists()
         assert not AchievementUnlock.objects.filter(user_id=user.pk).exists()
         assert not EmailLoginCode.objects.filter(email=user.email).exists()
