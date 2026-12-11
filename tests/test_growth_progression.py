@@ -41,27 +41,13 @@ SPROUT_TALLER_THAN_CLUMP = (
     "lavandula-angustifolia",
 )
 
-# BUG (documented in the PR): standalone plant_svg draws foliage below
-# the soil line. Leaf fans anchored at y~SY with rotations past
-# horizontal paint under the ground ellipses — e.g. archetypes.py:497
-# (agapanthus fan -174..-6 deg), :519 (lettuce rosette incl. 0/180 deg),
-# :481 (grass fan -168..-12), :657 (lavender cushion fan -174..-6),
-# :639-642 (carrot/fennel fronds + pinnae), :377 (strawberry rosette),
-# :764+ (zea-mays leaf edges), :547+ (zapallito vine). The patio scene
-# masks this with its own clipPath (test_scene.py); catalog, plant-sheet
-# and success art render unclipped. Each entry lists the broken stages.
-UNDERGROUND_FOLIAGE = {
-    "agapanthus-praecox": ("crecimiento", "flor", "fruto"),
-    "allium-cepa": ("crecimiento", "flor", "fruto"),
-    "cucurbita-pepo": ("crecimiento", "flor", "fruto"),
-    "daucus-carota": ("crecimiento", "flor", "fruto"),
-    "foeniculum-vulgare": ("crecimiento", "flor", "fruto"),
-    "fragaria-x-ananassa": ("crecimiento", "flor", "fruto"),
-    "lactuca-sativa": ("crecimiento", "flor", "fruto"),
-    "lavandula-angustifolia": ("crecimiento", "flor", "fruto"),
-    "nassella-tenuissima": ("crecimiento", "flor", "fruto"),
-    "zea-mays": ("crecimiento", "flor", "fruto"),
-}
+# Species whose leaf fans used to rotate past horizontal and paint
+# foliage below the soil line. Fixed at the source in archetypes.py:
+# fans are symmetric around the vertical (~±65 deg max), low rosettes
+# sit on a leaf mound above SY and the zapallito squash rests on the
+# line. Kept as a (now empty) regression ledger — add an entry only to
+# mark a KNOWN broken stage, never to silence a regression.
+UNDERGROUND_FOLIAGE = {}
 BUG_REF = "underground foliage in plant_svg (PR bug note: archetypes leaf fans below SY)"
 
 

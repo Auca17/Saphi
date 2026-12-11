@@ -103,7 +103,8 @@ def test_reduced_motion_stops_every_layer(key):
 
 def test_root_vegetable_leaves_stay_above_the_soil():
     """Carrot fronds were drawn nearly horizontal, so their pinnae and the
-    wind sway pushed foliage below the soil line, over the orange root."""
+    wind sway pushed foliage below the soil line, over the orange root.
+    Fronds now fan symmetrically around the vertical (0 = straight up)."""
     import re
 
     from saphi_art.archetypes import SY
@@ -115,8 +116,8 @@ def test_root_vegetable_leaves_stay_above_the_soil():
         leaf_rot = [
             float(m.group(2))
             for m in re.finditer(r"translate\([0-9.]+ ([0-9.]+)\)rotate\((-?[0-9.]+)\)scale", svg)
-            if abs(float(m.group(1)) - (SY - 1)) < 0.6
+            if SY - 3 <= float(m.group(1)) <= SY
         ]
         assert len(leaf_rot) >= 9, (stage, leaf_rot)
         # every frond points upward, at least 20 degrees above horizontal
-        assert all(-160 <= a <= -20 for a in leaf_rot), (stage, leaf_rot)
+        assert all(abs(a) <= 70 for a in leaf_rot), (stage, leaf_rot)

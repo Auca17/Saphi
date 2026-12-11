@@ -397,17 +397,29 @@ def shrub(sp, stage, sc, cls, tip=""):
 
 
 def perennial(sp, stage, sc, cls, tip=""):
-    if sp.habit == "rosette":  # strawberry: low trifoliate rosette
-        out = [
-            _t(tip, i, leaf(sp.leaf_shape, sp.leaf_color, CX, SY - 2, -78 + i * 30, 2.1))
-            for i in range(6)
+    if sp.habit == "rosette":  # strawberry: low trifoliate rosette on a mound
+        out = [f'<ellipse cx="{CX}" cy="{SY - 7}" rx="13" ry="6" fill="{sp.leaf_color}"/>']
+        out += [
+            _t(
+                tip,
+                i,
+                leaf(
+                    sp.leaf_shape,
+                    sp.leaf_color,
+                    CX + math.sin(math.radians(a)) * 9,
+                    SY - 8 - 3 * math.cos(math.radians(a)),
+                    a,
+                    1.9,
+                ),
+            )
+            for i, a in enumerate((-58, -35, -12, 12, 35, 58))
         ]
         anchors = [(CX - 16, SY - 22), (CX + 15, SY - 21), (CX + 1, SY - 29)]
         if stage == "flor":
             out.append(_blooms(sp, stage, anchors, s=0.85, cls=cls))
         elif stage == "fruto":
             out.append("".join(fruit("berry", sp.fruit_color, x, y, 1.0) for x, y in anchors))
-            out.append(fruit("runner", sp.fruit_color, CX + 5, SY - 2, 0.9))
+            out.append(fruit("runner", sp.fruit_color, CX + 5, SY - 7, 0.9))
         return "".join(out)
     # Salvia leucantha: arching velvety stems, lanceolate leaves, curved spikes
     h = 95 * sp.height_ratio * sc
@@ -476,11 +488,13 @@ def climber(sp, stage, sc, cls, tip=""):
 def grass(sp, stage, sc, cls, tip=""):
     h = 82 * sp.height_ratio * sc
     rng = _rng(sp, stage)
-    out = []
+    out = [  # dense crown the blades arch out of, sitting on the soil line
+        f'<ellipse cx="{CX}" cy="{SY - 5}" rx="9" ry="5" fill="{sp.leaf_color}"/>'
+    ]
     for i in range(13):
-        a = -90 + (i - 6) * 13 + rng(-4, 4)
+        a = (i - 6) * 9.5 + rng(-4, 4)
         s = (h / 17) * rng(0.5, 0.75)
-        out.append(_t(tip, i, leaf("linear", sp.leaf_color, CX, SY, a, s)))
+        out.append(_t(tip, i, leaf("linear", sp.leaf_color, CX, SY - 6, a, s)))
     for dx in (-8, 0, 9):  # flowering culms
         out.append(_stem(CX, SY, CX + dx, SY - h, 1.4))
     anchors = [(CX - 8, SY - h), (CX, SY - h - 4), (CX + 9, SY - h)]
@@ -494,12 +508,17 @@ def bulb_strap(sp, stage, sc, cls, tip=""):
     out = []
     if sp.root_type == "bulb":  # onion: tight fan of upright hollow quills
         for i in range(6):
-            a = -90 + (i - 2.5) * 13 + rng(-3, 3)
-            out.append(_t(tip, i, leaf("strap", sp.leaf_color, CX, SY, a, (h / 21) * rng(0.75, 1))))
-    else:  # agapanthus: wide fan of arching flat straps
+            a = (i - 2.5) * 12 + rng(-3, 3)
+            out.append(
+                _t(tip, i, leaf("strap", sp.leaf_color, CX, SY - 2.5, a, (h / 21) * rng(0.75, 1)))
+            )
+    else:  # agapanthus: wide fan of arching flat straps over a dense clump
+        out.append(f'<ellipse cx="{CX}" cy="{SY - 5}" rx="11" ry="5" fill="{sp.leaf_color}"/>')
         for i in range(9):
-            a = -90 + (i - 4) * 21 + rng(-5, 5)
-            out.append(_t(tip, i, leaf("strap", sp.leaf_color, CX, SY, a, (h / 22) * rng(0.7, 1))))
+            a = (i - 4) * 14 + rng(-5, 5)
+            out.append(
+                _t(tip, i, leaf("strap", sp.leaf_color, CX, SY - 7, a, (h / 22) * rng(0.7, 1)))
+            )
     if stage in ("flor", "fruto"):
         out.append(_stem(CX, SY, CX, SY - h * 1.2, 1.8))
         out.append(_blooms(sp, stage, [(CX, SY - h * 1.2)], s=1.3, cls=cls))
@@ -515,24 +534,43 @@ def bulb_strap(sp, stage, sc, cls, tip=""):
 
 def veg_leaf(sp, stage, sc, cls, tip=""):
     s = 1.4 * sc + 0.45
-    out = [  # outer leaves: the tips ripple; the head's base stays still
-        _t(tip, i, leaf(sp.leaf_shape, sp.leaf_color, CX, SY - 1, a, s))
-        for i, a in enumerate((-90, -60, -120, -30, -150, 0, 180, -15, -165))
+    # A lettuce rosette hugs the soil as a low dome of overlapping leaves:
+    # the skirt is a leaf-colored mound and the outer leaves radiate over it,
+    # bases nested on the dome so nothing tips below the soil line.
+    out = [
+        f'<ellipse cx="{CX}" cy="{N(SY - 7)}" rx="{N(20 * sc + 5)}" ry="{N(6.5 * sc + 1.5)}" '
+        f'fill="{sp.leaf_color}" fill-opacity=".92"/>'
+    ]
+    out += [  # outer leaves: the tips ripple; the head's base stays still
+        _t(
+            tip,
+            i,
+            leaf(
+                sp.leaf_shape,
+                sp.leaf_color,
+                CX + math.sin(math.radians(a)) * 12,
+                SY - 7 - 3.5 * math.cos(math.radians(a)),
+                a,
+                s,
+            ),
+        )
+        for i, a in enumerate((-55, -33, -11, 11, 33, 55))
     ]
     out += [  # inner leaves: the head fills in
-        leaf(sp.leaf_shape, sp.leaf_color, CX, SY - 8, a, s * 0.7) for a in (-75, -105, -45, -135)
+        leaf(sp.leaf_shape, sp.leaf_color, CX + dx, SY - 10, a, s * 0.7)
+        for dx, a in ((-6, -35), (0, -8), (5, 22), (-1, -55))
     ]
     if stage == "flor":  # bolting: a tall stalk with a small tassel
         out.append(_stem(CX, SY - 4, CX + 2, SY - 64 * sc, 1.8))
         out.append(_blooms(sp, stage, [(CX + 2, SY - 64 * sc)], s=0.85, cls=cls))
     elif stage == "fruto":  # harvest: a full dense head, not bolted
         out.append(
-            f'<ellipse cx="{CX}" cy="{SY - 18}" rx="30" ry="21" '
+            f'<ellipse cx="{CX}" cy="{SY - 20}" rx="30" ry="21" '
             f'fill="{sp.leaf_color}" fill-opacity=".85"/>'
         )
         out += [
-            leaf(sp.leaf_shape, sp.leaf_color, CX, SY - 22, a, s * 0.55)
-            for a in (-80, -40, -120, -10, -150)
+            leaf(sp.leaf_shape, sp.leaf_color, CX, SY - 24, a, s * 0.55)
+            for a in (-75, -45, -15, 15, 45)
         ]
     return "".join(out)
 
@@ -552,7 +590,7 @@ def veg_bush(sp, stage, sc, cls, tip=""):
             (CX + 30, SY - 17, 50),
             (CX + 13, SY - 32, 70),
             (CX + 2, SY - 42, -5),
-            (CX - 4, SY - 9, -100),
+            (CX - 6, SY - 10, -68),
         ]:
             out.append(leaf("lobed", sp.leaf_color, x, y, a, 1.9))
         if stage == "flor":
@@ -562,8 +600,8 @@ def veg_bush(sp, stage, sc, cls, tip=""):
                 + "".join(flower("trumpet", sp.flower_color, x, y, 1.4) for x, y in pts)
                 + "</g>"
             )
-        elif stage == "fruto":  # green round squash resting at the base
-            for x, y in ((CX - 20, SY - 7), (CX + 19, SY - 6)):
+        elif stage == "fruto":  # green round squash resting on the soil line
+            for x, y in ((CX - 20, SY - 8), (CX + 19, SY - 8)):
                 out.append(fruit("round", sp.fruit_color, x, y, 1.7))
         return "".join(out)
     # morrón: compact upright bush, glossy leaves, blocky peppers
@@ -636,10 +674,10 @@ def veg_root(sp, stage, sc, cls, tip=""):
     out = []
     rng = _rng(sp, stage)
     for i in range(9):
-        # a fan of +-60 deg keeps every frond (and its pinnae, and the wind
-        # sway) above the soil line; wider fans dipped foliage underground
-        a = -90 + (i - 4) * 15 + rng(-5, 5)
-        out.append(_t(tip, i, leaf(sp.leaf_shape, sp.leaf_color, CX, SY - 1, a, 1.45 * sc + 0.35)))
+        # symmetric feathery fountain; the fan is centered on the vertical so
+        # no frond (nor its pinnae, nor the tip flutter) dips below the soil
+        a = (i - 4) * 16 + rng(-5, 5)
+        out.append(_t(tip, i, leaf(sp.leaf_shape, sp.leaf_color, CX, SY - 2, a, 1.45 * sc + 0.35)))
     if stage == "flor":  # white lacy umbel on a thin stalk
         out.append(_stem(CX, SY - 4, CX, SY - 58 * sc, 1.6))
         out.append(_blooms(sp, stage, [(CX, SY - 58 * sc)], s=0.95, cls=cls))
@@ -651,17 +689,19 @@ def veg_root(sp, stage, sc, cls, tip=""):
 def aromatic(sp, stage, sc, cls, tip=""):
     rng = _rng(sp, stage)
     if sp.habit == "cushion":  # lavender: needle mound + many bare purple spikes
-        out = [
-            leaf(
-                sp.leaf_shape,
-                sp.leaf_color,
-                CX,
-                SY,
-                -90 + (i - 6) * 14 + rng(-4, 4),
-                1.7,
+        out = [f'<ellipse cx="{CX}" cy="{SY - 7}" rx="15" ry="6.5" fill="{sp.leaf_color}"/>']
+        for i in range(13):
+            a = (i - 6) * 11 + rng(-4, 4)
+            out.append(
+                leaf(
+                    sp.leaf_shape,
+                    sp.leaf_color,
+                    CX + math.sin(math.radians(a)) * 11,
+                    SY - 6 - 4.5 * math.cos(math.radians(a)),
+                    a,
+                    1.7,
+                )
             )
-            for i in range(13)
-        ]
         tops = []
         for dx, h in ((-22, 80), (-11, 92), (0, 104), (11, 92), (22, 80)):
             tip_y = SY - h * sc * sp.height_ratio
@@ -701,8 +741,8 @@ def aromatic(sp, stage, sc, cls, tip=""):
     if sp.leaf_shape == "feathery":  # fennel: tall wiry stems + flat umbels
         h = 84 * sp.height_ratio * sc
         out = [
-            _t(tip, i, leaf("feathery", sp.leaf_color, CX, SY, a, 1.0))
-            for i, a in enumerate((-115, -95, -70, -40, -140))
+            _t(tip, i, leaf("feathery", sp.leaf_color, CX, SY - 2, a, 1.0))
+            for i, a in enumerate((-68, -44, -20, 8, 34))
         ]
         tops = []
         for dx in (-8, 5):
@@ -759,7 +799,7 @@ def tall_crop(sp, stage, sc, cls, tip=""):
     out = [_stem(CX, SY, CX, top, 3.6)]
     for t, side in [(0.16, -1), (0.3, 1), (0.44, -1), (0.58, 1), (0.72, -1), (0.84, 1)]:
         y = SY - h * t
-        a = -90 + side * 48
+        a = side * (52 + (1 - t) * 12)  # leaves arch up and out, lower ones wider
         out.append(leaf(sp.leaf_shape, sp.leaf_color, CX, y, a, 1.35))
     if stage in ("flor", "fruto"):
         out.append(f'<g class="{cls}">{flower(sp.flower_shape, sp.flower_color, CX, top, 1.2)}</g>')
