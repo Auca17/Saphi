@@ -39,6 +39,7 @@ never move in sync.
 | `badgeBye` + `sparkIn`/`sparkRing` | `.pl .resolved` at the badge spot | .22 s `ease-in` shrink-away + .85 s check pop with a fading ring | A cleared flag gets a small positive cue; JS diffs `flagMap` before/after each mutation (`resolvedUids`, emitted once) |
 | `.pl.lift` + `.drag-ring` | lifted marker + dashed ring under `.lbl-layer` | transition .12 s; live `cx`/`cy` per pointermove, no keyframes | Picking up a plant reads as lifting (scale 1.04 + shadow); the dashed ring keeps the real adult footprint following the finger |
 | `plantIn` | `.pl.planted .pl-b` | .4 s `var(--ease)`, scale .06→1.06→1 + fade | A plant added from the catalog sheet "plants itself" at the free spot; skipped under reduced motion |
+| `rootreveal` | `.roots.reveal .rt-clip` — a per-plant `clipPath` rect over the root zone | .7 s `var(--ease)` `both`, scaleY 0→1 from the soil line, staggered 70 ms per plant | Roots grow downward progressively (clip reveal, transform-only; `stroke-dashoffset` is also whitelisted in the guard for root strokes). Under reduced motion `.reveal` is removed, so clips stay fully open |
 | `follow`, `soildrop` | sheet / roots view | transform/opacity | Pre-existing sheet and roots-view entrances |
 
 ## Catalog list (`app.css` + `static/js/catalog.js`)

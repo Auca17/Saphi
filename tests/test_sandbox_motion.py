@@ -182,3 +182,43 @@ class TestPlantIn:
     def test_reduced_motion_skips_plant_in(self):
         m = re.search(r"if\s*\(!reduceMotion\(\)\)[\s\S]{0,120}classList\.add\(\"planted\"\)", JS)
         assert m, "plant-in must be skipped under prefers-reduced-motion"
+
+
+class TestRootsReveal:
+    def test_clip_reveal_emitted_per_plant(self):
+        """Roots grow downward progressively: each plant's root fragment
+        is wrapped in a clipPath whose cover rect reveals top→bottom."""
+        assert re.search(r'clipPath id="rc\$\{it\.uid\}"', JS), "no per-plant clipPath"
+        assert re.search(r'class="rt-clip"', JS), "clipPath must use the .rt-clip rect"
+        assert re.search(r'clip-path="url\(#rc\$\{it\.uid\}\)"', JS), (
+            "the root fragment group must reference its clip"
+        )
+
+    def test_reveal_keyframes_top_down(self):
+        body = _keyframes("rootreveal")
+        assert "scaleY" in body and "transform" in body
+        m = re.search(r"\.roots\.reveal \.rt-clip\s*\{[^}]*animation:\s*rootreveal\s+([\d.]+)s", CSS)
+        assert m and 0.55 <= float(m.group(1)) <= 0.9, "reveal should last ~700 ms"
+        assert re.search(r"\.rt-clip\s*\{[^}]*transform-origin:\s*50% 0", CSS), (
+            "the clip must grow from the soil line down (origin top)"
+        )
+
+    def test_staggered_per_plant(self):
+        assert re.search(r'class="rt-clip"[^>]*animation-delay:\$\{idx \* \d+\}ms', JS), (
+            "each plant's reveal should be staggered"
+        )
+
+    def test_reduced_motion_skips_reveal(self):
+        """Existing guard: .reveal is dropped under reduced motion, and
+        without it .rt-clip carries no animation (full clip = shown)."""
+        assert 'classList.remove("reveal")' in JS
+
+
+class TestReducedMotion:
+    def test_global_rule_neutralizes_new_keyframes(self):
+        """The app.css prefers-reduced-motion block force-shortens every
+        animation — the new sandbox keyframes ride under it."""
+        app = (ROOT / "static/css/app.css").read_text(encoding="utf-8")
+        assert "@media (prefers-reduced-motion: reduce)" in app
+        assert re.search(r"animation-duration:\s*\.001ms\s*!important", app)
+        assert re.search(r"animation-delay:\s*0s\s*!important", app)

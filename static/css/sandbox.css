@@ -179,8 +179,14 @@ select.input { height: 44px; border-radius: 12px; border: 1px solid var(--line);
 .roots .soil-band { transition: transform .5s var(--ease), opacity .4s; }
 .roots.reveal .soil-band { animation: soildrop .5s var(--ease) both; }
 @keyframes soildrop { from { transform: translateY(-14px); opacity: 0; } to { transform: none; opacity: 1; } }
-.roots.reveal .rt-grow { animation: rootgrow .6s var(--ease) both; transform-box: fill-box; transform-origin: 50% 0; }
-@keyframes rootgrow { from { transform: scaleY(.04); opacity: .3; } to { transform: none; opacity: 1; } }
+/* roots grow downward: each plant's root fragment is revealed top→bottom
+   by a per-plant clip rect that opens from the soil line (clip-path, so
+   the drawing is uncovered progressively — not squashed). staggered. */
+.roots.reveal .rt-clip { animation: rootreveal .7s var(--ease) both; transform-box: fill-box; transform-origin: 50% 0; }
+@keyframes rootreveal {
+  from { transform: scaleY(0); }
+  to { transform: none; }
+}
 .rt { cursor: pointer; }
 .rt-art { pointer-events: none; }
 .rt-lbl { stroke: var(--paper); }

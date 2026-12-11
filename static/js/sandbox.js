@@ -449,16 +449,22 @@ async function drawRoots() {
       const hw = it.pot ? c.potW : it.root_spread_cm * sx;
       s += `<rect class="rt-hl" x="${c.x - hw / 2 - 5}" y="${baseY}" width="${hw + 10}" height="${it.pot ? c.potH - 3 : it.root_depth_cm * sy}" rx="8" fill="${it.color}" opacity=".14"/>`;
     }
+    // progressive top→bottom reveal: the clip rect starts squashed at the
+    // soil line (or the pot's rim) and grows to cover the whole root zone
+    const clipW = (it.pot ? c.potW : it.root_spread_cm * sx) + 4;
+    const clipTop = it.pot ? baseY - 2 : gy - 2;
+    const clipH = it.pot ? gy - baseY + 4 : it.root_depth_cm * sy + 4;
+    s += `<clipPath id="rc${it.uid}"><rect class="rt-clip" x="${c.x - clipW / 2}" y="${clipTop}" width="${clipW}" height="${clipH}" style="animation-delay:${idx * 70}ms"/></clipPath>`;
     if (it.pot) { // terracotta pot sitting on the soil line
       const r0 = c.potW / 2, r1 = r0 * 0.8;
       s += `<path d="M${c.x - r0} ${gy - c.potH} L${c.x - r1} ${gy} L${c.x + r1} ${gy} L${c.x + r0} ${gy - c.potH} Z" fill="var(--pot)" fill-opacity=".85" stroke="var(--pot)" stroke-width="1"/>`;
       s += `<rect x="${c.x - r0 - 1.5}" y="${gy - c.potH - 3}" width="${c.potW + 3}" height="5" rx="2" fill="var(--pot)"/>`;
       s += `<rect x="${c.x - r1 + 2}" y="${gy - 6}" width="${r1 * 2 - 4}" height="5" rx="2" fill="var(--pot-soil)"/>`;
       const kx = (c.potW * 0.7) / (2 * f.spread_px), ky = (c.potH * 0.72) / f.depth_px;
-      s += `<g class="rt-grow" style="animation-delay:${idx * 60}ms"><g transform="translate(${c.x} ${gy - c.potH + 6})scale(${kx} ${ky})translate(${-f.cx} ${-f.soil_y})" fill="none">${f.svg}</g></g>`;
+      s += `<g clip-path="url(#rc${it.uid})"><g transform="translate(${c.x} ${gy - c.potH + 6})scale(${kx} ${ky})translate(${-f.cx} ${-f.soil_y})" fill="none">${f.svg}</g></g>`;
     } else {
       const kx = (it.root_spread_cm * sx) / (2 * f.spread_px), ky = (it.root_depth_cm * sy) / f.depth_px;
-      s += `<g class="rt-grow" style="animation-delay:${idx * 60}ms"><g transform="translate(${c.x} ${gy})scale(${kx} ${ky})translate(${-f.cx} ${-f.soil_y})" fill="none">${f.svg}</g></g>`;
+      s += `<g clip-path="url(#rc${it.uid})"><g transform="translate(${c.x} ${gy})scale(${kx} ${ky})translate(${-f.cx} ${-f.soil_y})" fill="none">${f.svg}</g></g>`;
       s += `<circle cx="${c.x}" cy="${gy - 1.5}" r="2.6" fill="${it.color}"/>`;
     }
     // small plant drawing above ground as the column marker
