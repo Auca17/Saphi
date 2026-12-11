@@ -264,6 +264,44 @@ class TestMotionReviewScenes:
         assert n_frames * interval >= 0.6, "frame window should cover the whole settle"
 
 
+class TestSunShadows:
+    def test_shadows_follow_the_sun(self):
+        """Shadows are directional: a per-plant ellipse offset along the
+        shadow vector (sun azimuth + 180°), tagged by uid so the sheet can
+        re-aim them live without a full redraw."""
+        assert "sunPos" in JS, "no solar position model in the client"
+        assert re.search(r'class="shade"[^>]*data-uid', JS)
+        assert "updateShade" in JS, "no live shadow updater for the hour sweep"
+
+    def test_noon_default(self):
+        """Planning defaults to the noon shadow the copy already explains."""
+        assert re.search(r"sunHour\s*=\s*12", JS)
+
+
+class TestIssueRings:
+    def test_flagged_plants_get_a_breathing_ring(self):
+        assert re.search(r'class="breathe"', JS)
+        body = _keyframes("breathe")
+        assert "transform" in body and "opacity" in body
+        m = re.search(r"animation:\s*breathe\s+([\d.]+)s", CSS)
+        assert m and 2 <= float(m.group(1)) <= 5, "breathing should be a slow pulse"
+
+    def test_ring_only_when_flagged(self):
+        m = re.search(r'class="breathe"[\s\S]{0,200}', JS)
+        ctx = JS[max(0, m.start() - 400):m.start()]
+        assert "flag" in ctx, "breathe ring must be emitted only for flagged plants"
+
+
+class TestPairLinesDrawThemselves:
+    def test_new_pairs_reveal_via_clip(self):
+        assert "pair-clip" in JS and "pairIn" in CSS
+        assert "seenPairs" in JS, "pair lines must draw only the first time"
+
+    def test_clip_animates_transform_only(self):
+        body = _keyframes("pairIn")
+        assert "transform" in body
+
+
 class TestReducedMotion:
     def test_global_rule_neutralizes_new_keyframes(self):
         """The app.css prefers-reduced-motion block force-shortens every

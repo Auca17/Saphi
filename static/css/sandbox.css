@@ -41,6 +41,7 @@
 .ruler { font-family: var(--f-mono); fill: var(--ink-3); }
 .dragging .issue-layer { opacity: 0; }
 .issue-layer { transition: opacity .2s; pointer-events: none; }
+.shade-layer { pointer-events: none; }
 .sel-ring { stroke: var(--ink); fill: none; }
 .pl-b { transform-box: fill-box; transform-origin: center; transition: transform .12s var(--ease), filter .12s; }
 .pl.lift .pl-b { transform: scale(1.04); filter: drop-shadow(0 5px 6px rgba(0,0,0,.2)); }
@@ -68,6 +69,14 @@
 @keyframes badgeBye { to { transform: scale(.2); opacity: 0; } }
 @keyframes sparkIn { 0% { transform: scale(.2); opacity: 0; } 30% { transform: scale(1.15); opacity: 1; } 55% { transform: scale(1); } 80% { opacity: 1; } 100% { transform: scale(1); opacity: 0; } }
 @keyframes sparkRing { 0% { transform: scale(.5); opacity: .9; } 100% { transform: scale(1.8); opacity: 0; } }
+/* a flagged plant's footprint breathes — a slow, quiet pulse that says
+   "this one is alive and needs you" without shouting */
+.pl .breathe { fill: none; pointer-events: none; transform-box: fill-box; transform-origin: 50% 50%; opacity: .12; animation: breathe 3.2s ease-in-out infinite; }
+@keyframes breathe { 0%, 100% { transform: scale(1); opacity: .12; } 50% { transform: scale(1.07); opacity: .4; } }
+/* a new pair-relation line draws itself from plant A to plant B: a clip
+   rect grows along the segment (transform only) */
+.pair-clip { transform-box: fill-box; transform-origin: 0% 50%; animation: pairIn .45s var(--ease) backwards; }
+@keyframes pairIn { from { transform: scaleX(0); } to { transform: none; } }
 /* while dragging: the true adult footprint follows the finger under the
    lifted marker, so the space the plant will take is always visible */
 .drag-ring { fill: none; stroke-width: 1.5; stroke-dasharray: 6 4; opacity: .55; pointer-events: none; }
@@ -105,6 +114,9 @@ button.stat:hover { background: var(--line); }
 /* sheet — fixed (the page scrolls; the prototype's .app was viewport-height) */
 .scrim { position: fixed; inset: 0; z-index: 30; background: var(--scrim); opacity: 0; transition: opacity .15s var(--ease-in); }
 .scrim.show { opacity: 1; transition: opacity .28s var(--ease); }
+/* while the sun sheet is open the plan is the content: keep it readable
+   so the shadow sweep can be watched under the panel */
+.scrim.show.lite { opacity: .18; }
 .sheet {
   position: fixed; z-index: 31;
   left: max(0px, calc(50% - 230px)); right: max(0px, calc(50% - 230px)); bottom: 0; max-height: 84%;

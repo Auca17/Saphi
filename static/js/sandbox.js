@@ -61,6 +61,79 @@ const the = (pid) => `${ART[CATALOG[pid].g] || "la"} ${CATALOG[pid].name}`;
 const The = (pid) => the(pid).replace(/^l/, "L");
 const shadowLen = (h) => Math.round(h / (state.sun.tan_elevation || 1));
 
+/* ---------- sun ---------- */
+const D2R = Math.PI / 180;
+let sunHour = 12; // the plan rests on the noon shadow; the sun sheet sweeps the day
+function sunPos(hour) {
+  // coarse solar position — same declination estimate as saphi_rules/sun.py
+  const phi = (state.sun.latitude ?? -34.6) * D2R;
+  const n = state.sun.day_of_year ?? 172;
+  const decl = 23.44 * Math.sin((2 * Math.PI * (284 + n)) / 365) * D2R;
+  const w = 15 * (hour - 12) * D2R;
+  const sinE = Math.sin(phi) * Math.sin(decl) + Math.cos(phi) * Math.cos(decl) * Math.cos(w);
+  const elev = Math.asin(clamp(sinE, -1, 1)) / D2R;
+  // formula azimuth counts from south; +180 puts it clockwise from north
+  const az = (Math.atan2(Math.sin(w), Math.cos(w) * Math.sin(phi) - Math.tan(decl) * Math.cos(phi)) / D2R + 180) % 360;
+  return { elev, az };
+}
+
+/* One plant's cast shadow: footprint stretched along the shadow vector.
+   World azimuth az maps to plan angle az + 90 - orientation (screen angle,
+   clockwise from east, y down). */
+function shadeFor(p, hour) {
+  const { elev, az } = sunPos(hour);
+  if (elev <= 2) return "";
+  const len = Math.min(p.h / Math.tan(elev * D2R), 400);
+  const a = (az + 90 - (space.orientation_deg || 0)) * D2R;
+  const cx = Math.cos(a), sy = Math.sin(a);
+  const rx = Math.hypot((p.sx / 2) * cx, (p.sy / 2) * sy) + len / 2;
+  const ry = Math.hypot((p.sx / 2) * sy, (p.sy / 2) * cx);
+  const mx = p.x + (cx * len) / 2, my = p.y + (sy * len) / 2;
+  const op = (clamp(elev / 18, 0.15, 1) * 0.09).toFixed(2);
+  return `<ellipse class="shade" data-uid="${p.uid}" cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" rx="${rx.toFixed(1)}" ry="${ry.toFixed(1)}" transform="rotate(${(a / D2R).toFixed(1)} ${mx.toFixed(1)} ${my.toFixed(1)})" fill="var(--ink)" fill-opacity="${op}"/>`;
+}
+
+/* Re-aim every shadow in place — the sun sheet sweeps the hour without
+   rebuilding the svg (a handful of attribute writes per frame). */
+function updateShade(hour) {
+  sunHour = hour;
+  const { elev, az } = sunPos(hour);
+  const a = (az + 90 - (space.orientation_deg || 0)) * D2R;
+  const cx = Math.cos(a), sy = Math.sin(a);
+  const t = elev > 2 ? Math.tan(elev * D2R) : null;
+  for (const el of document.querySelectorAll("#stage .shade")) {
+    const p = plantByUid(+el.dataset.uid);
+    if (!p) continue;
+    if (!t) { el.setAttribute("display", "none"); continue; }
+    el.removeAttribute("display");
+    const len = Math.min(p.h / t, 400);
+    const mx = p.x + (cx * len) / 2, my = p.y + (sy * len) / 2;
+    el.setAttribute("cx", mx.toFixed(1)); el.setAttribute("cy", my.toFixed(1));
+    el.setAttribute("rx", (Math.hypot((p.sx / 2) * cx, (p.sy / 2) * sy) + len / 2).toFixed(1));
+    el.setAttribute("ry", Math.hypot((p.sx / 2) * sy, (p.sy / 2) * cx).toFixed(1));
+    el.setAttribute("transform", `rotate(${(a / D2R).toFixed(1)} ${mx.toFixed(1)} ${my.toFixed(1)})`);
+    el.setAttribute("fill-opacity", (clamp(elev / 18, 0.15, 1) * 0.09).toFixed(2));
+  }
+}
+
+let sweepRaf = null;
+function startShadeSweep() {
+  stopShadeSweep();
+  if (reduceMotion()) { updateShade(12); return; }
+  const T = 9000, t0 = performance.now();
+  const tick = (now) => {
+    updateShade(6 + (((now - t0) % T) / T) * 13); // 6:00 → 19:00 on a loop
+    sweepRaf = requestAnimationFrame(tick);
+  };
+  sweepRaf = requestAnimationFrame(tick);
+}
+function stopShadeSweep() {
+  if (sweepRaf) cancelAnimationFrame(sweepRaf);
+  sweepRaf = null;
+  updateShade(12);
+}
+let seenPairs = new Set(); // "a:b:sev" keys — pair lines draw once per session
+
 const potGlyph = () => `<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="flex:none"><circle cx="8" cy="8" r="6.5" fill="var(--pot-soil)" stroke="var(--pot)" stroke-width="2"/></svg>`;
 
 /* ---------- API ---------- */
@@ -194,22 +267,33 @@ function sandboxSVG(scale) {
   s += `<text class="ruler" x="${W - 14 * px}" y="${34 * px}" font-size="${fs}" text-anchor="middle">N</text>`;
 
   if (prefs.showShadows) {
-    const dir = state.sun.hemisphere === "south" ? 1 : -1;
-    s += `<g class="issue-layer" opacity=".9">`;
-    for (const p of space.plants) {
-      const len = Math.min(shadowLen(p.h), space.l * 2);
-      s += `<ellipse cx="${p.x}" cy="${p.y + dir * len / 2}" rx="${p.sx / 2}" ry="${p.sy / 2 + len / 2}" fill="var(--ink)" fill-opacity=".09"/>`;
-    }
+    s += `<g class="shade-layer" opacity=".9">`;
+    for (const p of space.plants) s += shadeFor(p, sunHour);
     s += `</g>`;
   }
   const flags = flagMap(issues);
   if (prefs.showIssues) {
     s += `<g class="issue-layer">`;
+    let pairIdx = 0;
     for (const it of issues) {
       const A = plantByUid(it.a), B = plantByUid(it.b);
-      if (!A || !B) continue;
+      if (!A || !B || it.a === it.b) continue;
       const col = it.sev === "good" ? "var(--good)" : it.sev === "crit" ? "var(--crit)" : "var(--warn)";
-      if (it.a !== it.b) s += `<line x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}" stroke="${col}" stroke-width="${2 * px}" stroke-dasharray="${it.sev === "good" ? `${1 * px} ${4 * px}` : `${6 * px} ${4 * px}`}" stroke-linecap="round"/>`;
+      const dash = it.sev === "good" ? `${1 * px} ${4 * px}` : `${6 * px} ${4 * px}`;
+      const line = `<line x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}" stroke="${col}" stroke-width="${2 * px}" stroke-dasharray="${dash}" stroke-linecap="round"`;
+      const pkey = `${it.a}:${it.b}:${it.sev}`;
+      if (seenPairs.has(pkey) || reduceMotion()) {
+        s += `${line}/>`;
+      } else {
+        seenPairs.add(pkey);
+        // reveal the line once from A to B: a clip rect grows along the
+        // segment so the ink draws itself like a pencil stroke
+        const dx = B.x - A.x, dy = B.y - A.y;
+        const L = Math.hypot(dx, dy), ang = (Math.atan2(dy, dx) / D2R).toFixed(2);
+        const id = `pc${pairIdx++}`;
+        s += `<clipPath id="${id}"><g transform="rotate(${ang} ${A.x} ${A.y})"><rect class="pair-clip" x="${A.x}" y="${A.y - 5 * px}" width="${L + 4 * px}" height="${10 * px}" style="animation-delay:${(pairIdx * 70).toFixed(0)}ms"/></g></clipPath>`;
+        s += `${line} clip-path="url(#${id})"/>`;
+      }
     }
     s += `</g>`;
   }
@@ -232,6 +316,8 @@ function sandboxSVG(scale) {
     }
     s += `<ellipse class="body" rx="${p.sx / 2}" ry="${p.sy / 2}" fill="${c.color}" stroke="${c.color}" stroke-width="${1.5 * px}"/>`;
     if (selected === p.uid) s += `<ellipse class="sel-ring" rx="${p.sx / 2 + 5 * px}" ry="${p.sy / 2 + 5 * px}" stroke-width="${2 * px}"/>`;
+    // footprint ring that breathes softly while the plant has an open issue
+    if (flag) s += `<ellipse class="breathe" rx="${p.sx / 2 + 4 * px}" ry="${p.sy / 2 + 4 * px}" stroke="var(--${flag})" stroke-width="${2 * px}"/>`;
     // top-down species drawing inscribed in the footprint; initial letter
     // when it can't fit
     const mw = Math.min(p.sx, p.sy) * 0.92;
@@ -696,7 +782,8 @@ function openSheet(html, onClose) {
 function closeSheet(silent) {
   if (!sheet.classList.contains("open")) return;
   sheet.classList.remove("open"); sheet.setAttribute("aria-hidden", "true");
-  scrim.classList.remove("show"); setTimeout(() => { if (!sheet.classList.contains("open")) scrim.hidden = true; }, 160);
+  stopShadeSweep();
+  scrim.classList.remove("show", "lite"); setTimeout(() => { if (!sheet.classList.contains("open")) scrim.hidden = true; }, 160);
   const cb = onSheetClose; onSheetClose = null;
   if (cb && !silent) cb();
   if (lastFocus && document.contains(lastFocus) && !silent) lastFocus.focus({ preventScroll: true });
@@ -900,7 +987,9 @@ function openSun() {
     <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
       <div><h2>Mostrar sombras del mediodía</h2><p class="muted" style="font-size:13px">Los avisos de sombra usan la misma estación.</p></div>
       <button class="switch" role="switch" aria-checked="${prefs.showShadows}" data-act="shadows" aria-label="Mostrar sombras del mediodía"></button>
-    </div>`);
+    </div>`, () => { stopShadeSweep(); scrim.classList.remove("lite"); });
+  scrim.classList.add("lite");
+  if (prefs.showShadows) startShadeSweep();
 }
 
 /* ---------- toast ---------- */
@@ -968,7 +1057,10 @@ document.addEventListener("click", (e) => {
     case "shadows":
       prefs.showShadows = !prefs.showShadows; savePrefs();
       b.setAttribute("aria-checked", prefs.showShadows);
-      viewMode = "top"; drawSpace(); break;
+      viewMode = "top"; drawSpace();
+      if (prefs.showShadows && sheet.classList.contains("open")) startShadeSweep();
+      else stopShadeSweep();
+      break;
     case "toggle-issues": prefs.showIssues = !prefs.showIssues; savePrefs(); drawSpace(); break;
     case "legend": setLegend(!$("#legend-pop").classList.contains("open")); break;
     case "undo": undo(); break;
