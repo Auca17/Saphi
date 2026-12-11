@@ -119,6 +119,15 @@ class TestPlantTask:
         mk_placed(foreign, "tomate", days_ago=None)
         assert not any(t["kind"] == "plant" for t in care.care_tasks(user, today=TODAY))
 
+    def test_garden_placements_not_asked(self, user):
+        """Sandbox placements without planted_at produce no task: the
+        plant sheet has no date input, so the task could not be solved."""
+        garden = Space.objects.create(
+            user=user, kind=Space.Kind.GARDEN, name="Frente", width_cm=400, length_cm=600
+        )
+        mk_placed(garden, "tomate", days_ago=None)
+        assert not any(t["kind"] == "plant" for t in care.care_tasks(user, today=TODAY))
+
 
 class TestHarvestWindowTask:
     def test_inside_window_lists_task(self, user, space):

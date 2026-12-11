@@ -2,6 +2,7 @@
 'when did you plant it' ask, the per-space Cosechas summary, and the
 Cosecha tab page itself."""
 
+import re
 from datetime import date, timedelta
 
 import pytest
@@ -230,6 +231,17 @@ class TestCosechaPage:
         mk_placed(foreign, "tomate", days_ago=77)
         html = logged.get("/cosecha/").content.decode()
         assert "Ajena" not in html
+
+    def test_percent_styles_are_not_localized(self, logged, space):
+        """es-AR renders decimals with commas ('83,5'), which is invalid
+        inside a CSS style attribute — inline percentages must always use
+        dots (regression: floatformat localized them and every bar/dot
+        silently collapsed)."""
+        pl = mk_placed(space, "tomate", days_ago=77)
+        HarvestEntry.objects.create(placement=pl, date=TODAY - timedelta(days=2))
+        html = logged.get("/cosecha/").content.decode()
+        assert not re.search(r'style="[^"]*,\d', html)
+        assert re.search(r'class="tl-dot" style="left:\d+\.\d%"', html)
 
 
 class TestSetPlanted:

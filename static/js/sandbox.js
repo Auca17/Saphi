@@ -556,6 +556,11 @@ function openSheet(html, onClose) {
   const wasOpen = sheet.classList.contains("open");
   if (!wasOpen) lastFocus = document.activeElement;
   sheetBody.innerHTML = html;
+  // Every sheet opens with an .sh-head h2 — let it name the dialog (axe
+  // aria-dialog-name) instead of a generic label that lies when reused.
+  const sheetTitle = sheetBody.querySelector(".sh-head h2");
+  if (sheetTitle) { sheetTitle.id = "sheet-title"; sheet.setAttribute("aria-labelledby", "sheet-title"); }
+  else sheet.removeAttribute("aria-labelledby");
   if (!wasOpen) { sheetBody.classList.add("enter"); clearTimeout(openSheet.t); openSheet.t = setTimeout(() => sheetBody.classList.remove("enter"), 450); }
   scrim.hidden = false; requestAnimationFrame(() => scrim.classList.add("show"));
   sheet.classList.add("open"); sheet.setAttribute("aria-hidden", "false");

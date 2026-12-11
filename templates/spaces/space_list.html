@@ -73,13 +73,13 @@
         {% else %}
           <div class="tl-track" role="img"
                aria-label="{% blocktranslate with age=r.age dmin=r.days_min dmax=r.days_max %}{{ r.name }}: día {{ age }} de {{ dmin }} a {{ dmax }}{% endblocktranslate %}">
-            <i class="tl-window" style="left:{{ r.window_start_pct|floatformat:1 }}%;width:{{ r.window_width_pct|floatformat:1 }}%"></i>
-            <i class="tl-fill{% if r.in_window %} ready{% endif %}" style="width:{{ r.today_pct|floatformat:1 }}%"></i>
+            <i class="tl-window" style="left:{{ r.window_start_pct|stringformat:".1f" }}%;width:{{ r.window_width_pct|stringformat:".1f" }}%"></i>
+            <i class="tl-fill{% if r.in_window %} ready{% endif %}" style="width:{{ r.today_pct|stringformat:".1f" }}%"></i>
             {% for e in r.entries %}
-              <i class="tl-dot" style="left:{{ e.pct|floatformat:1 }}%"
+              <i class="tl-dot" style="left:{{ e.pct|stringformat:".1f" }}%"
                  title="{% blocktranslate with d=e.date|date:"j/n" %}Cosecha {{ d }}{% endblocktranslate %}"></i>
             {% endfor %}
-            <i class="tl-today" style="left:{{ r.today_pct|floatformat:1 }}%"></i>
+            <i class="tl-today" style="left:{{ r.today_pct|stringformat:".1f" }}%"></i>
           </div>
           <p class="mono faint">
             {% blocktranslate with age=r.age dmin=r.days_min dmax=r.days_max %}Día {{ age }} de {{ dmin }}–{{ dmax }}{% endblocktranslate %}

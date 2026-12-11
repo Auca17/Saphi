@@ -104,21 +104,23 @@ def _derive(user, today) -> list[dict]:
     spaces = list(Space.objects.filter(user=user).prefetch_related("placements__plant"))
     cosecha_url = reverse("cosecha")
     for space in spaces:
-        for pl in space.placements.all():
-            if pl.planted_at is None:
-                tasks.append(
-                    _task(
-                        "plant",
-                        f"plant-{pl.pk}",
-                        _("¿Ya plantaste %(name)s?") % {"name": pl.plant.name},
-                        _("Anotá la fecha en %(space)s") % {"space": space.name},
-                        cosecha_url
-                        if space.kind == Space.Kind.HARVEST
-                        else reverse("sandbox", args=[space.pk]),
-                        today,
-                    )
-                )
         if space.kind == Space.Kind.HARVEST:
+            # Only harvest placements get the '¿Ya plantaste?' task: the
+            # Cosecha tab has the inline date form that resolves it; the
+            # sandbox sheet offers no date input, so asking there would
+            # be a dead end.
+            for pl in space.placements.all():
+                if pl.planted_at is None:
+                    tasks.append(
+                        _task(
+                            "plant",
+                            f"plant-{pl.pk}",
+                            _("¿Ya plantaste %(name)s?") % {"name": pl.plant.name},
+                            _("Anotá la fecha en %(space)s") % {"space": space.name},
+                            cosecha_url,
+                            today,
+                        )
+                    )
             for row in timeline_rows(space, today):
                 if row["in_window"]:
                     tasks.append(
