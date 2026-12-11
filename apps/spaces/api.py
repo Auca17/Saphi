@@ -6,19 +6,22 @@ stats. JSON bodies only; CSRF enforced by Django's middleware.
 """
 
 import json
+from decimal import Decimal, InvalidOperation
 
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from apps.catalog.models import Plant
 
 from .engine import compute_issues, find_free_spot, stats_dict
-from .models import Placement, Space
+from .models import HarvestEntry, Placement, Space
 from .serializers import (
+    harvest_dict,
     placement_dict,
     roots_payload,
     sheet_payload,
@@ -280,6 +283,79 @@ def placement_sheet_view(request, pk, pid):
     space = _space(request, pk)
     pl = get_object_or_404(space.placements.select_related("plant"), pk=pid)
     return JsonResponse(sheet_payload(pl))
+
+
+# --- harvest log -------------------------------------------------------
+
+
+def _harvests(space, pid):
+    """Scoped lookup: placement must live inside the user's space."""
+    return get_object_or_404(space.placements.select_related("plant"), pk=pid)
+
+
+@login_required
+@require_POST
+def harvest_create_view(request, pk, pid):
+    """'Registrar cosecha' on the plant sheet. Harvest spaces only — a
+    garden placement has nothing harvestable to log."""
+    space = _space(request, pk)
+    pl = _harvests(space, pid)
+    if space.kind != Space.Kind.HARVEST:
+        return _bad(_("Las cosechas se registran en espacios de cosecha."))
+    data = _json(request)
+    if data is None:
+        return _bad(_("JSON inválido."))
+
+    errors = {}
+    if data.get("date") in (None, ""):
+        when = timezone.localdate()
+    else:
+        from django.utils.dateparse import parse_date
+
+        when = parse_date(str(data["date"]))
+        if when is None:
+            errors["date"] = _("Fecha inválida (usá AAAA-MM-DD).")
+        elif when > timezone.localdate():
+            errors["date"] = _("La fecha no puede ser futura.")
+    amount = None
+    if data.get("amount") not in (None, ""):
+        if isinstance(data["amount"], bool) or not isinstance(data["amount"], int | float):
+            errors["amount"] = _("La cantidad debe ser un número.")
+        else:
+            try:
+                amount = Decimal(str(data["amount"]))
+            except InvalidOperation:
+                errors["amount"] = _("La cantidad debe ser un número.")
+            else:
+                if not Decimal(0) < amount <= Decimal(99999):
+                    errors["amount"] = _("La cantidad debe ser mayor que 0.")
+    unit = data.get("unit") or HarvestEntry.Unit.UNIDADES
+    if unit not in HarvestEntry.Unit.values:
+        errors["unit"] = _("Opción inválida.")
+
+    if errors:
+        return JsonResponse({"error": _("Revisá los campos."), "fields": errors}, status=400)
+    entry = HarvestEntry.objects.create(
+        placement=pl,
+        date=when,
+        amount=amount,
+        unit=unit,
+        note=str(data.get("note") or "")[:200],
+    )
+    return JsonResponse(
+        {"ok": True, "entry": harvest_dict(entry), "harvests": sheet_payload(pl)["harvests"]},
+        status=201,
+    )
+
+
+@login_required
+@require_http_methods(["DELETE"])
+def harvest_delete_view(request, pk, pid, hid):
+    space = _space(request, pk)
+    pl = _harvests(space, pid)
+    entry = get_object_or_404(pl.harvests, pk=hid)
+    entry.delete()
+    return JsonResponse({"ok": True, "harvests": sheet_payload(pl)["harvests"]})
 
 
 @login_required

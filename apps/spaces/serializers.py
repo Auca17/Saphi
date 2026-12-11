@@ -18,7 +18,7 @@ from saphi_art.render import W as ART_W
 
 from .engine import compute_issues, stats_dict, sun_dict
 from .growth import growth_stage
-from .models import Placement, Space
+from .models import HarvestEntry, Placement, Space
 
 
 def space_dict(space: Space) -> dict:
@@ -133,6 +133,21 @@ def sheet_payload(pl: Placement) -> dict:
         "stage_label": STAGE_LABELS[stage] if stage != "fruto" else species.final_stage_label,
         "art": plant_svg(key, stage, size=120),
         "strip": growth_strip_svg(key, current=stage),
+        # Latest first (model Meta ordering); only meaningful in harvest
+        # spaces, where the sheet shows the log.
+        "harvests": [harvest_dict(e) for e in pl.harvests.all()],
+    }
+
+
+def harvest_dict(entry: HarvestEntry) -> dict:
+    """One log row for the sheet and the timeline dots."""
+    return {
+        "id": entry.pk,
+        "date": entry.date.isoformat(),
+        "amount": float(entry.amount) if entry.amount is not None else None,
+        "unit": entry.unit,
+        "unit_label": entry.get_unit_display(),
+        "note": entry.note,
     }
 
 

@@ -1,0 +1,31 @@
+{% load i18n catalog_extras %}
+<div class="row{% if item.done %} task-done{% endif %}">
+  <form class="todo-form" method="post" action="{% url "task-done" item.key %}"
+        hx-post="{% url "task-done" item.key %}"
+        hx-target="closest .row" hx-swap="outerHTML">
+    {% csrf_token %}
+    <button class="check" type="submit" role="checkbox" aria-checked="{% if item.done %}true{% else %}false{% endif %}"
+            aria-label="{% blocktranslate %}Marcar “{{ item.short }}” como hecha{% endblocktranslate %}">
+      <svg class="ic"><use href="#i-check"/></svg>
+    </button>
+  </form>
+  <div class="grow">
+    <h3 class="wx"><svg class="ic sm" aria-hidden="true"><use href="#{{ item.icon }}"/></svg><span>{% gloss item.short %}</span></h3>
+    <p>{% gloss item.meta %}</p>
+  </div>
+  <form method="post" action="{% url "task-snooze" item.key %}"
+        hx-post="{% url "task-snooze" item.key %}"
+        hx-target="closest .row" hx-swap="delete">
+    {% csrf_token %}
+    <button class="icon-btn" type="submit"
+            aria-label="{% blocktranslate %}Posponer “{{ item.short }}” hasta mañana{% endblocktranslate %}">
+      <svg class="ic sm"><use href="#i-x"/></svg>
+    </button>
+  </form>
+  {% if item.url %}
+  <a class="icon-btn" href="{{ item.url }}"
+     aria-label="{% blocktranslate %}Abrir detalle de “{{ item.short }}”{% endblocktranslate %}">
+    <svg class="ic sm rot"><use href="#i-chev"/></svg>
+  </a>
+  {% endif %}
+</div>

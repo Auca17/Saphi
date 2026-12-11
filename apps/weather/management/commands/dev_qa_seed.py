@@ -17,7 +17,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
 
 from apps.spaces.example import seed_example
-from apps.spaces.models import Space
+from apps.spaces.models import HarvestEntry, Space
 from apps.waitlist.models import Nursery, Signup, Zone
 
 from ...models import Forecast
@@ -79,6 +79,25 @@ class Command(BaseCommand):
         harvest = seed_example(user, Space.Kind.HARVEST)
 
         today = timezone.localdate()
+
+        # Harvest-log fixture: one tomate inside its window (70–85 días)
+        # with two entries, so the Cosecha timeline shows the
+        # 'Lista para cosechar' badge, the dots and the season summary;
+        # hinojo keeps no planted_at so the honest inline ask renders.
+        tomate = harvest.placements.filter(plant__slug="tomate").first()
+        if tomate:
+            tomate.planted_at = today - timedelta(days=77)
+            tomate.save(update_fields=["planted_at"])
+            for off, amount, unit in ((6, "1.20", "kg"), (1, "0.80", "kg")):
+                HarvestEntry.objects.get_or_create(
+                    placement=tomate,
+                    date=today - timedelta(days=off),
+                    defaults={"amount": amount, "unit": unit},
+                )
+        hinojo = harvest.placements.filter(plant__slug="hinojo").first()
+        if hinojo:
+            hinojo.planted_at = None
+            hinojo.save(update_fields=["planted_at"])
         days = []
         for off, code, hi, lo, rain, prob, gusts, humidity in DAYS:
             day = today + timedelta(days=off)
