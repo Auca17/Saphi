@@ -70,13 +70,14 @@ class TestCrowding:
         assert i.confidence == "Medido"
         assert " se pisan 3 cm " in i.message
 
-    def test_identical_positions_report_infinity(self):
-        # Faithful to the prototype: r_at(0,0) = Infinity, so the copy reads
-        # "se pisan Infinity cm" — ugly but exactly what the JS emits.
+    def test_identical_positions_report_the_full_overlap(self):
+        # Deliberate divergence from the prototype, which printed
+        # "se pisan Infinity cm" (r_at(0,0) = Infinity): report the mean-radius
+        # overlap instead (60x60 + 60x60 at one spot -> 60 cm).
         s = space(placements=[placement("a", 50, 50), placement("b", 50, 50)])
         (i,) = compute_issues(s)
         assert i.kind == "crowding"
-        assert "se pisan Infinity cm" in i.message
+        assert "se pisan 60 cm" in i.message
 
     def test_pots_still_crowd(self):
         # Pots separate roots, not canopies: crowding still applies.
@@ -377,3 +378,16 @@ class TestIssueShape:
         assert i.params["overlap_cm"] == "30"
         assert i.type_label == "Muy juntas"
         assert i.fix is None
+
+
+def test_plants_on_the_same_spot_never_say_infinity():
+    # Two plants at identical coordinates: the center distance is 0 and the
+    # prototype's gap maths yields Infinity ("se pisan Infinity cm").
+    a = placement("mint", x=100, y=100)
+    b = placement("mint", x=100, y=100, pid_suffix="-2")
+    issues = compute_issues(space(placements=[a, b]))
+    crowd = [i for i in issues if i.kind == "crowding"]
+    assert crowd, issues
+    for i in crowd:
+        assert "Infinity" not in i.message and "NaN" not in i.message
+        assert "Infinity" not in str(i.params)
