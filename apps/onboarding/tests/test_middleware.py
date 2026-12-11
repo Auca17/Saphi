@@ -53,3 +53,15 @@ class TestRedirectRule:
         user.save(update_fields=["onboarding"])
         Space.objects.create(user=user, name="Patio", width_cm=300, length_cm=400)
         assert pending.get("/inicio/").status_code == 200
+
+
+class TestAccountControlsAreReachable:
+    """Privacy rights never depend on finishing the tutorial."""
+
+    def test_delete_account_and_export_are_not_hijacked(self, pending):
+        for path in ("/perfil/borrar/", "/perfil/datos.json"):
+            response = pending.get(path)
+            assert response.status_code == 200, path
+
+    def test_goodbye_page_is_exempt(self, pending):
+        assert pending.get("/cuenta-borrada/").status_code == 200

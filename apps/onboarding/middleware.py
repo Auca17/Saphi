@@ -3,7 +3,8 @@
 While ``user.onboarding == "pending"`` and the user still has no spaces,
 any GET to an app page redirects to ``/guia/``. Public surfaces (landing,
 catalog, glossary, privacy, QR/link arrivals, login) are exempt so the
-guide never hijacks a page that works logged out. HTMX requests get an
+guide never hijacks a page that works logged out. Account deletion and
+data export are exempt too: privacy rights never wait for the tutorial. HTMX requests get an
 ``HX-Redirect`` header instead of a 302 (same trick as accounts._redirect).
 """
 
@@ -24,6 +25,10 @@ _EXEMPT_PREFIXES = (
     "/v/",
     "/l/",
     "/privacidad/",
+    # Privacy rights never wait for the tutorial.
+    "/perfil/borrar/",
+    "/perfil/datos.json",
+    "/cuenta-borrada/",
 )
 _EXEMPT_EXACT = {"/", "/healthz", "/manifest.webmanifest", "/sw.js", "/favicon.ico"}
 
