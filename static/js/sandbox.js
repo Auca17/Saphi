@@ -80,32 +80,51 @@ async function fail(fn) {
   try { await fn(); } catch (e) { toast(e.message || "Algo salió mal."); drawSpace({ keepSheet: true }); }
 }
 
+/* Offline rule (F3): looking works from cache, but every edit waits for
+   the signal to come back — there is no sync queue, so nothing is applied
+   locally that the server cannot confirm. */
+const OFFLINE_MSG = "Estás sin conexión. Podés mirar tu espacio, pero los cambios esperan a que vuelva la señal.";
+const offline = () => !navigator.onLine;
+function blockEdit() { toast(OFFLINE_MSG); drawSpace({ keepSheet: true }); }
+
 /* ---------- history ---------- */
 function pushPatch(p) {
   history.push({ t: "patch", uid: p.uid, before: { x: p.x, y: p.y, sx: p.sx, sy: p.sy, h: p.h, pot: p.pot, count: p.count, planted: p.planted } });
 }
 async function undo() {
-  const h = history.pop();
+  const h = history[history.length - 1];
   if (!h) return;
+  // Offline: keep the entry. Popping it would silently lose the only record
+  // of what to send when the signal comes back.
+  if (offline()) { toast(OFFLINE_MSG); return; }
+  history.pop();
   updateUndoBtn();
+  const restore = (e) => { history.push(h); updateUndoBtn(); throw e; };
   if (h.t === "patch") {
     const p = plantByUid(h.uid); if (!p) return;
+    const after = { x: p.x, y: p.y, sx: p.sx, sy: p.sy, h: p.h, pot: p.pot, count: p.count, planted: p.planted };
     await fail(async () => {
-      Object.assign(p, h.before);
-      applyResponse(await api(`/plantas/${h.uid}/`, "PATCH", h.before));
+      try {
+        Object.assign(p, h.before);
+        applyResponse(await api(`/plantas/${h.uid}/`, "PATCH", h.before));
+      } catch (e) { Object.assign(p, after); restore(e); }
     });
     toast("Cambio deshecho");
   } else if (h.t === "created") {
     await fail(async () => {
-      applyResponse(await api(`/plantas/${h.uid}/`, "DELETE"));
-      space.plants = space.plants.filter((p) => p.uid !== h.uid);
-      drawSpace({ keepSheet: true });
+      try {
+        applyResponse(await api(`/plantas/${h.uid}/`, "DELETE"));
+        space.plants = space.plants.filter((p) => p.uid !== h.uid);
+        drawSpace({ keepSheet: true });
+      } catch (e) { restore(e); }
     });
     toast("Planta quitada");
   } else if (h.t === "removed") {
     await fail(async () => {
-      const res = await api(`/plantas/`, "POST", { pid: h.data.pid, x: h.data.x, y: h.data.y, sx: h.data.sx, sy: h.data.sy, h: h.data.h, pot: h.data.pot, count: h.data.count, planted_at: h.data.planted });
-      applyResponse(res);
+      try {
+        const res = await api(`/plantas/`, "POST", { pid: h.data.pid, x: h.data.x, y: h.data.y, sx: h.data.sx, sy: h.data.sy, h: h.data.h, pot: h.data.pot, count: h.data.count, planted_at: h.data.planted });
+        applyResponse(res);
+      } catch (e) { restore(e); }
     });
     toast("Planta recuperada");
   }
@@ -505,11 +524,23 @@ function bindSandbox(svg) {
   const commit = (d) => {
     svg.classList.remove("dragging");
     if (d.nx === d.p.x && d.ny === d.p.y) { settleUid = d.p.uid; drawSpace({ keepSheet: true }); return; }
+    if (offline()) { blockEdit(); return; } // drop the drag, keep the plan honest
     pushPatch(d.p);
     d.p.x = d.nx; d.p.y = d.ny;
     settleUid = d.p.uid;
     drawSpace({ keepSheet: true });
-    fail(async () => applyResponse(await api(`/plantas/${d.p.uid}/`, "PATCH", { x: d.nx, y: d.ny })));
+    fail(async () => {
+      try {
+        applyResponse(await api(`/plantas/${d.p.uid}/`, "PATCH", { x: d.nx, y: d.ny }));
+      } catch (e) {
+        // The signal died mid-edit: roll the plant back and drop the
+        // history entry so the plan never shows a change the server lost.
+        const h = history.pop();
+        if (h) Object.assign(d.p, h.before);
+        updateUndoBtn();
+        throw e;
+      }
+    });
     if (selected === d.p.uid) refreshPlantIssues();
   };
   const end = () => {
@@ -540,11 +571,21 @@ function bindSandbox(svg) {
     const mv = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
     if (!mv) return;
     e.preventDefault();
+    if (offline()) { blockEdit(); return; }
     pushPatch(p);
     p.x = clamp(p.x + mv[0] * space.cell, p.sx / 2, space.w - p.sx / 2);
     p.y = clamp(p.y + mv[1] * space.cell, p.sy / 2, space.l - p.sy / 2);
     drawSpace({ keepSheet: true });
-    fail(async () => applyResponse(await api(`/plantas/${p.uid}/`, "PATCH", { x: p.x, y: p.y })));
+    fail(async () => {
+      try {
+        applyResponse(await api(`/plantas/${p.uid}/`, "PATCH", { x: p.x, y: p.y }));
+      } catch (e) {
+        const h = history.pop();
+        if (h) Object.assign(p, h.before);
+        updateUndoBtn();
+        throw e;
+      }
+    });
     const again = document.querySelector(`.pl[data-uid="${p.uid}"]`); if (again) again.focus();
   });
 }
@@ -740,10 +781,14 @@ function toast(msg, action, actionLabel = "Deshacer") {
 /* ---------- actions ---------- */
 function defaultPot(p) { const c = cat(p); return clamp(Math.round(Math.max(p.sx, p.sy) * 0.6), 15, 60); }
 
+/* data-act values that write to the server — all blocked while offline. */
+const MUTATING = new Set(["place", "season", "irrigation", "pot-on", "pot-mode", "dup", "remove"]);
+
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-act]"); if (!b) return;
   const act = b.dataset.act, uid = b.dataset.uid ? +b.dataset.uid : null;
   const p = uid != null ? plantByUid(uid) : null;
+  if (offline() && MUTATING.has(act)) { blockEdit(); return; }
   switch (act) {
     case "close": closeSheet(); break;
     case "add": openCatalog(); break;
