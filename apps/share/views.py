@@ -23,6 +23,7 @@ from apps.waitlist.models import Signup
 from . import rate_limit
 from .models import ShareLink
 from .postal import postal_svg
+from .rasterpng import svg_to_png
 from .render import plan_svg
 
 NOINDEX = {"X-Robots-Tag": "noindex"}
@@ -123,10 +124,10 @@ def _postal(request, token, fmt: str):
             owner_name=ctx["owner_name"],
             nursery_name=ctx["nursery_name"],
         )
-        data = svg.encode()
+        data = svg.encode() if fmt == "svg" else svg_to_png(svg)
         cache.set(key, data, _POSTAL_TTL)
     slug = slugify(ctx["space"].name) or "patio"
-    response = HttpResponse(data, content_type="image/svg+xml")
+    response = HttpResponse(data, content_type="image/svg+xml" if fmt == "svg" else "image/png")
     response["Content-Disposition"] = f'attachment; filename="saphi-{slug}.{fmt}"'
     response["X-Robots-Tag"] = NOINDEX["X-Robots-Tag"]
     return response
@@ -135,3 +136,8 @@ def _postal(request, token, fmt: str):
 @require_GET
 def postal_svg_view(request, token):
     return _postal(request, token, "svg")
+
+
+@require_GET
+def postal_png_view(request, token):
+    return _postal(request, token, "png")

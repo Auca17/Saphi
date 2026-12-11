@@ -1,5 +1,6 @@
-"""Postal image: 1080×1350 server-rendered SVG, cached by version."""
+"""Postal image: 1080×1350 server-rendered SVG + PNG, cached by version."""
 
+import io
 import xml.etree.ElementTree as ET
 
 import pytest
@@ -83,6 +84,31 @@ class TestPostalSvg:
     def test_revoked_404(self, client, share_link):
         share_link.delete()
         assert client.get(postal_url(share_link, "svg")).status_code == 404
+
+
+class TestPostalPng:
+    def test_downloads_png(self, client, share_link, planted):
+        from PIL import Image
+
+        res = client.get(postal_url(share_link, "png"))
+        assert res.status_code == 200
+        assert res["Content-Type"] == "image/png"
+        assert "attachment" in res["Content-Disposition"]
+        img = Image.open(io.BytesIO(res.content))
+        assert (img.width, img.height) == (1080, 1350)
+
+    def test_png_has_content(self, client, share_link, planted):
+        """Not a blank canvas: the bed, plants and text leave real ink."""
+        from PIL import Image
+
+        res = client.get(postal_url(share_link, "png"))
+        img = Image.open(io.BytesIO(res.content)).convert("RGB")
+        colors = img.getcolors(maxcolors=10_000_000)
+        assert len(colors) > 200
+
+    def test_revoked_404(self, client, share_link):
+        share_link.delete()
+        assert client.get(postal_url(share_link, "png")).status_code == 404
 
 
 class TestPostalCache:
