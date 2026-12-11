@@ -14,6 +14,16 @@ import pytest
 QA_EMAIL = "qa-e2e@saphi.test"
 
 
+def pytest_collection_modifyitems(config, items):
+    """Browser tests are opt-in: skip them unless -m mentions 'browser'."""
+    if "browser" in (config.option.markexpr or ""):
+        return
+    skip = pytest.mark.skip(reason="browser tests are opt-in: run with -m browser")
+    for item in items:
+        if item.get_closest_marker("browser"):
+            item.add_marker(skip)
+
+
 class QaContext:
     def __init__(self, server, seed, cookie):
         self.server = server
