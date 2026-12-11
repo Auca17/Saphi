@@ -16,7 +16,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 
 from apps.catalog.models import Plant
 
-from .engine import compute_issues, find_free_spot, stats_dict
+from .engine import compute_issues, find_free_spot, stats_dict, to_rules_space
 from .models import Placement, Space
 from .serializers import (
     placement_dict,
@@ -58,8 +58,11 @@ def _num(data, key, lo, hi, required=False):
 
 
 def _refresh(space, extra=None):
-    issues = compute_issues(space)
-    out = {"ok": True, "issues": issues, "stats": stats_dict(space, issues)}
+    # Convert once: issues and stats share the same rules.Space so each
+    # mutation costs one placements query, not three.
+    rs = to_rules_space(space)
+    issues = compute_issues(space, rs)
+    out = {"ok": True, "issues": issues, "stats": stats_dict(space, issues, rs)}
     if extra:
         out.update(extra)
     return out
