@@ -1,7 +1,7 @@
 {% load i18n catalog_extras art_tags %}
 {% for plant in plants %}
 <a class="row cat-row" href="{% url "plant-detail" plant.slug %}">
-  <span class="cat-art" aria-hidden="true">{% plant_art plant.art_key "flor" 52 %}</span>
+  <span class="cat-art" aria-hidden="true" style="view-transition-name:plant-{{ plant.slug }}">{% plant_art plant.art_key "flor" 52 %}</span>
   <div class="grow">
     <h2>{{ plant.name }}
       {% if plant.native %}<span class="pill good">{% translate "Nativa" %}</span>{% endif %}
@@ -12,5 +12,8 @@
   <span class="fact" style="height:26px"><svg class="ic sm" aria-hidden="true"><use href="{% if plant.sun == "full" %}#i-sun{% else %}#i-leaf{% endif %}"/></svg>{{ plant.get_sun_display }}</span>
 </a>
 {% empty %}
-<p class="muted" style="padding:12px">{% translate "Ninguna planta coincide. Probá con el nombre común o el científico." %}</p>
+<div class="empty-state">
+  <span aria-hidden="true">{% sow_strip %}</span>
+  <p class="muted">{% translate "Ninguna planta coincide. Probá con el nombre común o el científico." %}</p>
+</div>
 {% endfor %}

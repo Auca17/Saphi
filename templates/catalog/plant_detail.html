@@ -1,7 +1,10 @@
 {% extends "base.html" %}
-{% load i18n catalog_extras %}
+{% load i18n catalog_extras art_tags static %}
 
 {% block title %}{{ plant.name }} · Saphi{% endblock %}
+
+{% block app_class %}pub pub-sheet{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/public.css' %}">{% endblock %}
 
 {% block content %}
 <header class="brand">
@@ -18,6 +21,11 @@
     </div>
     <a class="icon-btn" href="{% url "catalog-index" %}" aria-label="{% translate "Volver al catálogo" %}"><svg class="ic"><use href="#i-x"/></svg></a>
   </div>
+
+  <div class="sh-hero" style="view-transition-name:plant-{{ plant.slug }}">
+    {% plant_art plant.art_key hero_stage 140 %}
+  </div>
+  <div class="growth-strip">{% growth_strip plant.art_key 520 %}</div>
 
   <div class="facts">
     <span class="fact"><svg class="ic sm" aria-hidden="true"><use href="#i-sun"/></svg>{% gloss plant.get_sun_display %}</span>
@@ -48,6 +56,7 @@
     <div class="issues">
       {% for rel, other in relations %}
       <div class="issue {% if rel.kind == "good" %}good{% else %}warn{% endif %}">
+        <span class="rel-art" aria-hidden="true">{% plant_art other.art_key "flor" 40 %}</span>
         <svg class="ic" aria-hidden="true"><use href="{% if rel.kind == "good" %}#i-sprout{% else %}#i-alert{% endif %}"/></svg>
         <div class="grow">
           <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
