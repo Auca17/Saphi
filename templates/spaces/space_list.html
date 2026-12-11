@@ -1,8 +1,13 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n static %}
 
 {% block app_class %}has-nav{% endblock %}
 {% block title %}{{ page_title }} · Saphi{% endblock %}
+
+{% block extra_head %}
+<meta name="csrf" content="{{ csrf_token }}">
+<link rel="stylesheet" href="{% static 'css/share.css' %}">
+{% endblock %}
 
 {% block content %}
 <header class="topbar appbar">
@@ -12,14 +17,20 @@
 {% if spaces %}
 <section class="panel glass" aria-label="{{ page_title }}">
   {% for s in spaces %}
-  <a class="row space-row" href="{% url "sandbox" s.pk %}">
-    <div class="grow">
-      <h2>{{ s.name }}</h2>
-      <p class="mono">{{ s.dims_label }} ·
-        {{ s.placements.count }} {% if s.placements.count == 1 %}{% translate "planta" %}{% else %}{% translate "plantas" %}{% endif %}</p>
-    </div>
-    <svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg>
-  </a>
+  <div class="space-card">
+    <a class="row space-row" href="{% url "sandbox" s.pk %}">
+      <div class="grow">
+        <h2>{{ s.name }}</h2>
+        <p class="mono">{{ s.dims_label }} ·
+          {{ s.placements.count }} {% if s.placements.count == 1 %}{% translate "planta" %}{% else %}{% translate "plantas" %}{% endif %}</p>
+      </div>
+      <svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg>
+    </a>
+    <button class="icon-btn share-btn" data-share="{{ s.pk }}" aria-haspopup="dialog"
+      aria-label="{% blocktranslate %}Compartir {{ s.name }}{% endblocktranslate %}">
+      <svg class="ic" aria-hidden="true"><use href="#i-share"/></svg>
+    </button>
+  </div>
   {% endfor %}
 </section>
 {% else %}
@@ -78,3 +89,7 @@
 {% endblock %}
 
 {% block nav %}{% include "partials/nav.html" %}{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'js/share.js' %}" defer></script>
+{% endblock %}

@@ -7,13 +7,16 @@ per client IP to slow token enumeration, and every response is noindexed.
 """
 
 import hashlib
+import json
 from collections import Counter
 
+from django.contrib.auth.decorators import login_required
 from django.core.cache import cache
-from django.http import HttpResponse
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, render
+from django.urls import reverse
 from django.utils.text import slugify
-from django.views.decorators.http import require_GET
+from django.views.decorators.http import require_GET, require_POST
 
 from apps.accounts.rate_limit import client_ip
 from apps.spaces.engine import stats_dict
@@ -141,3 +144,42 @@ def postal_svg_view(request, token):
 @require_GET
 def postal_png_view(request, token):
     return _postal(request, token, "png")
+
+
+def _payload(request) -> dict:
+    """Owner endpoints take an optional JSON body; tolerate empty/invalid."""
+    if not request.body:
+        return {}
+    try:
+        data = json.loads(request.body)
+    except json.JSONDecodeError:
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+@login_required
+@require_POST
+def link_create(request, pk):
+    """Issue (or fetch) the space's share link; `show_name` toggles the
+    opt-in first-name display on the public page."""
+    space = get_object_or_404(Space, pk=pk, user=request.user)
+    data = _payload(request)
+    link = ShareLink.issue(space)
+    if "show_name" in data:
+        link.show_name = bool(data["show_name"])
+        link.save(update_fields=["show_name"])
+    return JsonResponse(
+        {
+            "url": request.build_absolute_uri(reverse("share-public", args=[link.token])),
+            "show_name": link.show_name,
+        }
+    )
+
+
+@login_required
+@require_POST
+def link_revoke(request, pk):
+    """ "Dejar de compartir": revoke — the link dies, the public URL 404s."""
+    space = get_object_or_404(Space, pk=pk, user=request.user)
+    ShareLink.objects.filter(space=space).delete()
+    return JsonResponse({"revoked": True})
