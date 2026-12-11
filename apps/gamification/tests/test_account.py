@@ -73,6 +73,32 @@ class TestExport:
         assert "no-store" in response["Cache-Control"]
         assert "private" in response["Cache-Control"]
 
+    def test_lists_active_share_links(self, user):
+        """Share links are part of the user's data: active ones are listed."""
+        from apps.share.models import ShareLink
+
+        space = mk_space(user, name="Mi patio")
+        other_space = mk_space(user, name="Sin link")
+        link = ShareLink.issue(space, show_name=True)
+
+        data = export_data(user)
+        assert data["share_links"] == [
+            {
+                "space": "Mi patio",
+                "url_path": link.get_absolute_url(),
+                "show_name": True,
+                "created_at": link.created_at.isoformat(),
+            }
+        ]
+        assert other_space.name not in [link_["space"] for link_ in data["share_links"]]
+
+    def test_revoked_links_are_not_listed(self, user):
+        from apps.share.models import ShareLink
+
+        link = ShareLink.issue(mk_space(user))
+        link.delete()
+        assert export_data(user)["share_links"] == []
+
     def test_includes_precautions_and_unlocks(self, user):
         """V3: the delete screen lists logros y avisos, so the export must
         contain them too."""
@@ -298,6 +324,17 @@ class TestDelete:
         assert str(user.pk) in lines[0]
         assert user.email not in lines[0]
         assert "signups=1" in lines[0]
+
+    def test_deletes_share_links_and_deadens_the_url(self, logged_client, user, client):
+        """A share link must not survive the account: user → space → link
+        cascades, and the public URL stops answering."""
+        from apps.share.models import ShareLink
+
+        link = ShareLink.issue(mk_space(user))
+        public = link.get_absolute_url()
+        logged_client.post("/perfil/borrar/", {"email": user.email})
+        assert ShareLink.objects.count() == 0
+        assert client.get(public).status_code == 404
 
 
 class TestGoodbye:

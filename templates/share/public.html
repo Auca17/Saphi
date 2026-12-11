@@ -1,0 +1,87 @@
+{% load static i18n %}<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>{{ space.name }} · Saphi</title>
+<meta name="description" content="{% translate "Un espacio planificado con Saphi, la app para armar tu jardín o huerta en Mendoza." %}">
+<link rel="stylesheet" href="{% static 'css/tokens.css' %}">
+<link rel="stylesheet" href="{% static 'css/fonts.css' %}">
+<link rel="stylesheet" href="{% static 'css/app.css' %}">
+<link rel="stylesheet" href="{% static 'css/share.css' %}">
+<script>
+/* Same day/night rule as the app: query param, stored choice, else 07:00-19:00. */
+(function () {
+  var m = null;
+  var q = new URLSearchParams(location.search).get("theme")
+       || new URLSearchParams(location.search).get("mode");
+  if (q === "dark") m = "night"; else if (q === "light") m = "day";
+  else if (q === "day" || q === "night") m = q;
+  if (!m) { try { m = localStorage.getItem("saphi-mode"); } catch (e) { /* storage unavailable */ } }
+  if (m !== "day" && m !== "night") {
+    var h = new Date().getHours();
+    m = h >= 7 && h < 19 ? "day" : "night";
+  }
+  document.documentElement.dataset.mode = m;
+})();
+</script>
+</head>
+<body>
+{% include "icons.html" %}
+<div class="app">
+  <main class="screens">
+    <div class="view">
+      <header class="brand">
+        <span class="mark" aria-hidden="true"><svg class="ic"><use href="#i-leaf"/></svg></span>
+        <b>Saphi</b>
+      </header>
+
+      <section class="section">
+        <h1>{{ space.name }}</h1>
+        <p class="muted">
+          {% if owner_name %}{% blocktranslate with name=owner_name %}El espacio de {{ name }}{% endblocktranslate %} · {% endif %}
+          {{ space.dims_label }} · {{ space.get_kind_display|lower }}
+        </p>
+      </section>
+
+      <div class="panel glass share-plan">{{ plan|safe }}</div>
+
+      <div class="trio glass" role="group" aria-label="{% translate "Resumen del espacio" %}">
+        <div>
+          <b>{{ placements|length }}</b>
+          <span>{% if placements|length == 1 %}{% translate "planta" %}{% else %}{% translate "plantas" %}{% endif %}</span>
+        </div>
+        <div>
+          <b>{{ stats.free_soil_pct }}%</b>
+          <span>{% translate "Tierra libre" %} · {{ free_soil_m2 }} m²</span>
+        </div>
+        <div>
+          <b>{{ stats.problem_count }}</b>
+          <span>{% if stats.problem_count %}{% translate "cosas para revisar" %}{% else %}{% translate "todo en orden" %}{% endif %}</span>
+        </div>
+      </div>
+
+      <section class="panel glass" aria-label="{% translate "Plantas del espacio" %}">
+        {% for p in plants %}
+        <div class="row">
+          <span class="swatch" style="--c:{{ p.color }}"></span>
+          <div class="grow"><h2>{{ p.name }}</h2></div>
+          {% if p.count > 1 %}<span class="mono">×{{ p.count }}</span>{% endif %}
+        </div>
+        {% endfor %}
+      </section>
+
+      <a class="btn primary share-cta" href="{% url "landing" %}?ref=share">
+        {% translate "Armá el tuyo gratis" %}
+      </a>
+
+      <footer class="foot share-foot">
+        <span class="faint">{% translate "Hecho con Saphi" %} · saphi.app</span>
+        {% if nursery_name %}<span class="faint">{% blocktranslate with name=nursery_name %}Plantas de {{ name }}{% endblocktranslate %}</span>{% endif %}
+      </footer>
+    </div>
+  </main>
+</div>
+</body>
+</html>

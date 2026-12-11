@@ -12,6 +12,7 @@ urlpatterns = [
     path("", include("apps.catalog.urls")),
     path("", include("apps.weather.urls")),
     path("", include("apps.spaces.urls")),
+    path("", include("apps.share.urls")),
     path("", include("apps.gamification.urls")),
     path("", include("apps.onboarding.urls")),
 ]
