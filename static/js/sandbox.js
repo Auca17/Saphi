@@ -134,21 +134,22 @@ function sunUi(hour) {
   if (s && document.activeElement !== s) s.value = hour;
 }
 
-let sweepRaf = null;
+/* The sweep runs on a 90 ms timer, not rAF: for a 9 s ambient drift
+   that's plenty smooth, and timers keep firing when the browser isn't
+   producing frames (background tab, headless capture). */
+let sweepTimer = null;
 function startShadeSweep() {
   stopShadeSweep();
   if (reduceMotion()) { updateShade(12); sunUi(12); return; }
   const T = 9000, t0 = performance.now();
-  const tick = (now) => {
-    const h = 6 + (((now - t0) % T) / T) * 13; // 6:00 → 19:00 on a loop
+  sweepTimer = setInterval(() => {
+    const h = 6 + (((performance.now() - t0) % T) / T) * 13; // 6:00 → 19:00 on a loop
     updateShade(h); sunUi(h);
-    sweepRaf = requestAnimationFrame(tick);
-  };
-  sweepRaf = requestAnimationFrame(tick);
+  }, 90);
 }
 function stopShadeSweep() {
-  if (sweepRaf) cancelAnimationFrame(sweepRaf);
-  sweepRaf = null;
+  if (sweepTimer) clearInterval(sweepTimer);
+  sweepTimer = null;
   updateShade(12); sunUi(12);
 }
 let seenPairs = new Set(); // "a:b:sev" keys — pair lines draw once per session
@@ -321,6 +322,7 @@ function sandboxSVG(scale) {
   const labels = [];
   const badges = []; // absolute badge boxes, so the label pass can avoid them
   const flaggedNow = new Set();
+  let breatheN = 0;
   const settleAge = settleUid == null ? 0 : performance.now() - settleAt;
   const settling = settleUid != null && settleAge < SETTLE_MS;
   for (const p of order) {
@@ -335,8 +337,11 @@ function sandboxSVG(scale) {
     }
     s += `<ellipse class="body" rx="${p.sx / 2}" ry="${p.sy / 2}" fill="${c.color}" stroke="${c.color}" stroke-width="${1.5 * px}"/>`;
     if (selected === p.uid) s += `<ellipse class="sel-ring" rx="${p.sx / 2 + 5 * px}" ry="${p.sy / 2 + 5 * px}" stroke-width="${2 * px}"/>`;
-    // footprint ring that breathes softly while the plant has an open issue
-    if (flag) s += `<ellipse class="breathe" rx="${p.sx / 2 + 4 * px}" ry="${p.sy / 2 + 4 * px}" stroke="var(--${flag})" stroke-width="${2 * px}"/>`;
+    // footprint ring that breathes softly while the plant has an open issue —
+    // capped like staggered entrances: a fully-flagged bed (the 200-plant
+    // stress case) must not keep 100+ pulse animations repainting forever
+    if (flag && breatheN < 8) s += `<ellipse class="breathe" rx="${p.sx / 2 + 4 * px}" ry="${p.sy / 2 + 4 * px}" stroke="var(--${flag})" stroke-width="${2 * px}" style="animation-delay:${breatheN * 400}ms"/>`;
+    if (flag) breatheN++;
     // top-down species drawing inscribed in the footprint; initial letter
     // when it can't fit
     const mw = Math.min(p.sx, p.sy) * 0.92;
@@ -615,8 +620,15 @@ async function drawRoots() {
     <section class="roots-list"><h2>Raíces en este corte</h2>${rows}</section></div>`;
   if (reduceMotion()) $(".roots", stage).classList.remove("reveal");
   stage.querySelectorAll(".rt").forEach((g) => {
-    g.addEventListener("click", () => { waterDrop(g); openPlant(g.dataset.uid); });
-    g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openPlant(g.dataset.uid); } });
+    // openPlant redraws the stage synchronously, so the droplet must be
+    // emitted on the fresh .rt node or it dies with the old DOM.
+    g.addEventListener("click", () => {
+      const uid = g.dataset.uid;
+      openPlant(+uid); // p.uid is a number; dataset.uid is a string
+      const ng = stage.querySelector(`.rt[data-uid="${uid}"]`);
+      if (ng) waterDrop(ng);
+    });
+    g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openPlant(+g.dataset.uid); } });
   });
 }
 
