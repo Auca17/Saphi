@@ -101,10 +101,21 @@ p { margin: 0; }
 .field .hint { font-size: 12px; color: var(--ink-3); }
 .err { color: var(--crit); font-size: 13px; }
 
-/* country selector + phone input on one compact row (375px) */
+/* country selector + phone input on one compact row (375px).
+   The visible pill shows only the dial code ("+54"); the real <select>
+   covers it invisibly and keeps the full "Argentina (+54)" options, so the
+   control stays native, keyboard- and screen-reader-accessible. */
 .phone-row { display: flex; gap: 8px; }
-.phone-row select { flex: 0 0 7.5rem; min-width: 0; padding: 0 6px; }
 .phone-row input { flex: 1; min-width: 0; }
+.dial-wrap { position: relative; flex: none; }
+.dial {
+  display: inline-flex; align-items: center; gap: 4px; height: 44px;
+  padding: 0 10px; border-radius: 12px; border: 1px solid var(--line);
+  background: var(--paper); font-weight: 600; font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.dial-wrap:focus-within .dial { border-color: var(--leaf); }
+.dial-select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
 
 /* consent checkbox: native input restyled like the prototype's .check */
 .consent { display: flex; align-items: flex-start; gap: 12px; padding: 10px; border-radius: 14px; cursor: pointer; }
