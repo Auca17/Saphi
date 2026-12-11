@@ -26,3 +26,12 @@ def test_todo_title_text_is_one_flex_item():
         for line in tpl.splitlines():
             if 'class="wx"' in line and "{% gloss" in line:
                 assert "<span>{% gloss" in line, (name, line.strip())
+
+
+def test_sticky_glossary_index_is_one_scrollable_row():
+    # A wrapped A-Z grid (3 rows) stayed sticky and covered ~1/3 of the screen.
+    css = (STATIC / "public.css").read_text(encoding="utf-8")
+    rule = css[css.index(".pub-glos nav.letters {") :]
+    rule = rule[: rule.index("}")]
+    assert "position: sticky" in rule
+    assert "flex-wrap: nowrap" in rule and "overflow-x: auto" in rule
