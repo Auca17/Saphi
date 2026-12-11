@@ -36,11 +36,16 @@ def to_rules_placement(pl: Placement) -> rules.Placement:
     )
 
 
-def to_rules_space(space: Space) -> rules.Space:
+def to_rules_space(space: Space, placements=None) -> rules.Space:
+    # select_related: every consumer reads pl.plant, so fetching placements
+    # without the join costs one lazy query per row (N+1). Callers that
+    # already hold placement rows can pass them in to skip the query.
+    if placements is None:
+        placements = space.placements.select_related("plant")
     return rules.Space(
         width_cm=space.width_cm,
         length_cm=space.length_cm,
-        placements=tuple(to_rules_placement(p) for p in space.placements.all()),
+        placements=tuple(to_rules_placement(p) for p in placements),
         cell_size_cm=space.cell_size_cm,
         depth_cm=space.depth_cm,
         orientation_deg=space.orientation_deg,
@@ -74,19 +79,33 @@ def issue_dict(it: rules.Issue, linker: GlossLinker | None = None) -> dict:
     }
 
 
-def compute_issues(space: Space) -> list[dict]:
+def issue_objects(
+    space: Space, *, placements=None, pairs: list[rules.PairSpec] | None = None
+) -> list[rules.Issue]:
+    """Raw engine issues for a space — no dict conversion or glossary links.
+
+    For callers that only inspect severity/ids (e.g. gamification's clean
+    spaces) so they never pay the GlossLinker query.
+    """
+    rs = to_rules_space(space, placements)
+    return rules.compute_issues(rs, pairs if pairs is not None else all_pair_specs())
+
+
+def compute_issues(space: Space, rs: rules.Space | None = None) -> list[dict]:
     # One GlossLinker per call: a term links only on its first occurrence
     # across the whole issues list — they all render on the same page.
     linker = GlossLinker()
-    return [
-        issue_dict(i, linker) for i in rules.compute_issues(to_rules_space(space), all_pair_specs())
-    ]
+    rs = rs if rs is not None else to_rules_space(space)
+    return [issue_dict(i, linker) for i in rules.compute_issues(rs, all_pair_specs())]
 
 
-def stats_dict(space: Space, issues: list[dict] | None = None) -> dict:
-    issues = issues if issues is not None else compute_issues(space)
-    fs = rules.free_soil(to_rules_space(space))
-    water = [p.plant.water for p in space.placements.all()]
+def stats_dict(
+    space: Space, issues: list[dict] | None = None, rs: rules.Space | None = None
+) -> dict:
+    rs = rs if rs is not None else to_rules_space(space)
+    issues = issues if issues is not None else compute_issues(space, rs)
+    fs = rules.free_soil(rs)
+    water = [p.plant.water for p in rs.placements]
     return {
         "free_soil_pct": fs.pct,
         "free_soil_m2": fs.area_m2,
@@ -99,9 +118,9 @@ def find_free_spot(space: Space, spread_x_cm: float, spread_y_cm: float) -> rule
     return rules.find_free_spot(to_rules_space(space), spread_x_cm, spread_y_cm)
 
 
-def sun_dict(space: Space) -> dict:
+def sun_dict(space: Space, rs: rules.Space | None = None) -> dict:
     """Sun inputs for the shadow layer (client computes shadow lengths)."""
-    rs = to_rules_space(space)
+    rs = rs if rs is not None else to_rules_space(space)
     elev = rules.noon_elevation(rs)
     return {
         "noon_elevation_deg": elev,

@@ -9,6 +9,12 @@
 <meta name="theme-color" content="#1F4A34">
 <link rel="icon" type="image/png" href="{% static 'icons/icon-192.png' %}">
 <link rel="apple-touch-icon" href="{% static 'icons/icon-192.png' %}">
+{% comment %}First-paint latin faces: preloading makes them available before
+the first text paint so font-display:swap never re-lays out (the sandbox
+coach card alone measured CLS 0.084). Latin-ext subsets stay lazy.{% endcomment %}
+<link rel="preload" href="{% static 'fonts/figtree-400-latin.woff2' %}" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="{% static 'fonts/figtree-600-latin.woff2' %}" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="{% static 'fonts/bricolage-grotesque-650-latin.woff2' %}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{% static 'css/tokens.css' %}">
 <link rel="stylesheet" href="{% static 'css/fonts.css' %}">
 <link rel="stylesheet" href="{% static 'css/app.css' %}">

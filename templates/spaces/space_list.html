@@ -16,7 +16,7 @@
     <div class="grow">
       <h2>{{ s.name }}</h2>
       <p class="mono">{{ s.dims_label }} ·
-        {{ s.placements.count }} {% if s.placements.count == 1 %}{% translate "planta" %}{% else %}{% translate "plantas" %}{% endif %}</p>
+        {{ s.plant_count }} {% if s.plant_count == 1 %}{% translate "planta" %}{% else %}{% translate "plantas" %}{% endif %}</p>
     </div>
     <svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg>
   </a>
