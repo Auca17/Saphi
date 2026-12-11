@@ -45,6 +45,40 @@
   animation: chip-pop .3s var(--ease) .1s backwards;
 }
 
+/* --- landing form: one contact field, optional data behind a <details> --- */
+.contact-pane { display: flex; flex-direction: column; gap: 6px; }
+.contact-pane[hidden] { display: none; }
+.contact-swap {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font: 500 13px var(--f-body);
+  color: var(--ink-2);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.contact-swap:hover { color: var(--ink); }
+.contact-swap:focus-visible,
+.more summary:focus-visible {
+  outline: 2px solid var(--leaf);
+  outline-offset: 2px;
+  border-radius: var(--r-sm);
+}
+.more summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.more-body { display: grid; gap: 12px; padding-top: 10px; }
+
 /* --- form feedback: soft leaf glow on focus --- */
 .field input, .field select, select.input, .dial, .search {
   transition: border-color .15s, box-shadow .2s var(--ease), background-color .15s;
@@ -149,21 +183,6 @@
 @keyframes tip-in { from { opacity: 0; transform: translateY(4px); } }
 
 /* --- glossary --- */
-/* the A-Z index stays reachable while the list scrolls */
-.pub-glos nav.letters {
-  position: sticky; top: 8px; z-index: 20;
-  margin-inline: -6px; padding: 4px 6px;
-  border-radius: var(--r-lg);
-  background: color-mix(in srgb, var(--paper) 80%, transparent);
-  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-  box-shadow: 0 10px 22px -16px var(--ink);
-  /* one scrollable row: a wrapped 3-row grid covered a third of a 375 px
-     screen while sticky */
-  flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
-  scroll-snap-type: x proximity; overscroll-behavior-x: contain;
-}
-.pub-glos nav.letters::-webkit-scrollbar { display: none; }
-.pub-glos nav.letters a { flex: none; scroll-snap-align: start; }
 .pub .chip { transition: transform .15s var(--ease), background-color .2s, color .2s; }
 .pub .chip:active { transform: scale(.95); }
 

@@ -1,6 +1,7 @@
 """Template helpers for catalog and glossary pages."""
 
 from django import template
+from django.utils.translation import gettext_lazy as _
 
 from ..glosslink import GlossLinker
 
@@ -21,6 +22,35 @@ def rng(minimum, maximum):
     if minimum == maximum:
         return str(minimum)
     return f"{minimum}–{maximum}"
+
+
+def _metres(cm):
+    """cm -> metres with a comma decimal and no trailing zeros (120 -> '1,2')."""
+    return str(round(cm / 100, 2)).rstrip("0").rstrip(".").replace(".", ",")
+
+
+@register.filter
+def msize(minimum, maximum):
+    """A beginner-readable size range: metres once it reaches 1 m
+    ("8 m", "1–1,5 m"), centimetres below ("60 cm", "30–80 cm")."""
+    if maximum >= 100:
+        unit, fmt = " m", _metres
+    else:
+        unit, fmt = " cm", str
+    if minimum == maximum:
+        return f"{fmt(minimum)}{unit}"
+    return f"{fmt(minimum)}–{fmt(maximum)}{unit}"
+
+
+@register.simple_tag
+def riego(water):
+    """Beginner word for the 1–10 water score. Thresholds: 7+ 'seguido'
+    (water often), 4–6 'medio', 1–3 'poco' (it mostly looks after itself)."""
+    if water >= 7:
+        return _("seguido")
+    if water >= 4:
+        return _("medio")
+    return _("poco")
 
 
 @register.filter

@@ -14,7 +14,7 @@
 
 <section class="section">
   <h1>{% translate "Glosario" %}</h1>
-  <p class="muted">{% translate "Las palabras de la huerta y de Saphi, explicadas simple." %}</p>
+  <p class="muted">{% translate "Las palabras de la huerta, en criollo." %}</p>
 </section>
 
 <form method="get" action="{% url "glossary-index" %}" role="search"
@@ -39,12 +39,6 @@
      aria-current="{{ category|current:value }}">{{ label }}</a>
   {% endfor %}
 </div>
-
-{% if not q and not category %}
-<nav class="letters" aria-label="{% translate "Ir a la letra" %}">
-  {% for letter in letters %}<a href="#letra-{{ letter }}">{{ letter }}</a>{% endfor %}
-</nav>
-{% endif %}
 
 <div class="panel glass" id="glosario-lista" style="padding:0" aria-live="polite">
   {% include "catalog/_term_list.html" %}

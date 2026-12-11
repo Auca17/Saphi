@@ -97,10 +97,25 @@ class TestGlossaryPages:
         response = client.get("/glosario/", {"q": "zonda"}, headers={"HX-Request": "true"})
         assert "<html" not in response.content.decode()
 
-    def test_letter_anchors(self, client):
+    def test_letter_groups_stay_but_the_az_bar_is_gone(self, client):
+        """The sticky A–Z index left (85-letter chrome over real content);
+        the quiet letter group headers stay for scannability."""
         html = client.get("/glosario/").content.decode()
         assert 'id="letra-Z"' in html
-        assert 'href="#letra-A"' in html
+        assert 'href="#letra-A"' not in html
+        assert "Ir a la letra" not in html
+
+    def test_rows_have_no_per_term_category_pill(self, client):
+        """85 repeated pills were noise; the category chips on top keep
+        the same job one tap away."""
+        html = client.get("/glosario/").content.decode()
+        assert 'class="pill plain"' not in html
+        assert 'class="chip on"' in html  # "Todas" stays active
+
+    def test_subtitle_speaks_criollo(self, client):
+        html = client.get("/glosario/").content.decode()
+        assert "Las palabras de la huerta, en criollo." in html
+        assert "explicadas simple" not in html
 
     def test_term_detail(self, client):
         term = GlossaryTerm.objects.get(term="Zonda")

@@ -94,7 +94,10 @@ class TestNoInternalProvenance:
             assert "prototype/" not in html, f"{url} leaks a repo path"
             assert ".html" not in html, f"{url} leaks a file name"
 
-    def test_plant_sheet_shows_human_source_label(self, client):
+    def test_plant_sheet_keeps_sources_off_the_page(self, client):
+        """Evidence is a glossary tap behind the confidence pill now —
+        no footnote paragraphs, no provenance labels."""
         html = client.get("/catalogo/tomate/").content.decode()
-        assert "Fuentes: guías de horticultura" in html
+        assert "Fuentes:" not in html
         assert "prototype" not in html
+        assert "/glosario/relacion-entre-plantas/" in html

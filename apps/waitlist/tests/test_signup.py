@@ -1,5 +1,7 @@
 """Signup form: validation rules, HTMX success state, attribution."""
 
+import re
+
 import pytest
 
 from apps.waitlist.models import Nursery, Signup
@@ -81,6 +83,60 @@ class TestContactField:
             {**VALID, "name": "Juan", "whatsapp": "261 555 9999", "email": "juan@example.com"},
         )
         assert Signup.objects.count() == 2
+
+
+class TestOneContactField:
+    """Distill pass: one contact input, swapped between WhatsApp and email."""
+
+    def test_whatsapp_is_the_only_contact_input_offered(self, client):
+        html = client.get("/").content.decode()
+        assert 'id="contact-whatsapp">' in html
+        # the email alternative ships hidden — one field, not two boxes
+        assert 'id="contact-email" hidden' in html
+
+    def test_swap_button_offers_email_and_back(self, client):
+        html = client.get("/").content.decode()
+        assert "Prefiero que me escriban por email" in html
+        assert "Prefiero que me escriban por WhatsApp" in html
+        assert "data-contact-toggle" in html
+
+    def test_the_either_or_suffixes_are_gone(self, client):
+        html = client.get("/").content.decode()
+        assert "o tu email" not in html
+        assert "o tu WhatsApp" not in html
+
+    def test_email_side_survives_a_failed_post(self, client):
+        """A posted contact=email marker (or an email value) re-renders the
+        email input visible instead of bouncing the user back to WhatsApp."""
+        data = {**VALID, "whatsapp": "", "email": "ana@example.com", "contact": "email"}
+        del data["consent"]
+        html = client.post("/", data).content.decode()
+        assert 'id="contact-email">' in html
+        assert 'id="contact-whatsapp" hidden' in html
+
+
+class TestOptionalDetails:
+    """'Cómo regás' and 'Te interesa' live collapsed under 'Contame más'."""
+
+    def test_optional_fields_move_into_a_collapsed_details(self, client):
+        html = client.get("/").content.decode()
+        assert "Contame más" in html
+        body = re.search(r"<details[^>]*>(.*?)</details>", html, re.DOTALL)
+        assert body, "no <details> block"
+        assert 'id="id_irrigation"' in body.group(1)
+        assert 'name="interests"' in body.group(1)
+
+    def test_details_is_collapsed_by_default_and_before_the_button(self, client):
+        html = client.get("/").content.decode()
+        details = html.index("<details")
+        assert "open" not in html[details : html.index(">", details)]
+        assert details < html.index('id="id_consent"') < html.index("Avisame")
+
+    def test_details_opens_when_optional_data_was_posted(self, client):
+        data = {**VALID}
+        del data["consent"]
+        html = client.post("/", data).content.decode()
+        assert re.search(r"<details[^>]*\bopen\b", html)
 
 
 class TestCountrySelector:
