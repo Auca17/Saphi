@@ -880,6 +880,37 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closeShe
   grab.addEventListener("pointercancel", release);
 }
 
+/* Long-press a rail button (~TIP_MS) to read its name — the aria-label
+   that hover users get for free. Moving off or lifting clears it, and
+   contextmenu is suppressed so Android's hold menu doesn't fight the tip. */
+const TIP_MS = 520;
+{
+  const rail = $(".tools");
+  if (rail) {
+    let tipT = 0, tipEl = null, downX = 0, downY = 0;
+    const hideTip = () => { clearTimeout(tipT); tipEl?.remove(); tipEl = null; };
+    rail.addEventListener("pointerdown", (e) => {
+      const b = e.target.closest(".tool");
+      hideTip();
+      if (!b || b.disabled) return;
+      downX = e.clientX; downY = e.clientY;
+      tipT = setTimeout(() => {
+        const label = b.getAttribute("aria-label") || "";
+        if (!label) return;
+        tipEl = document.createElement("span");
+        tipEl.className = "tool-tip";
+        tipEl.textContent = label;
+        b.appendChild(tipEl);
+      }, TIP_MS);
+    });
+    rail.addEventListener("pointermove", (e) => {
+      if ((tipT || tipEl) && Math.hypot(e.clientX - downX, e.clientY - downY) > 10) hideTip();
+    });
+    for (const ev of ["pointerup", "pointercancel", "pointerleave"]) rail.addEventListener(ev, hideTip);
+    rail.addEventListener("contextmenu", (e) => e.preventDefault());
+  }
+}
+
 function setLegend(on) {
   const pop = $("#legend-pop"), btn = $("#legend-btn"); if (!pop || !btn) return;
   if (on) {
@@ -1152,7 +1183,12 @@ document.addEventListener("click", (e) => {
       break;
     case "toggle-issues": prefs.showIssues = !prefs.showIssues; savePrefs(); drawSpace(); break;
     case "legend": setLegend(!$("#legend-pop").classList.contains("open")); break;
-    case "undo": undo(); break;
+    case "undo": {
+      const ub = $("#undo-btn");
+      ub?.classList.add("rewinding");
+      Promise.resolve(undo()).finally(() => setTimeout(() => ub?.classList.remove("rewinding"), 120));
+      break;
+    }
     case "roots":
       switchView(viewMode === "roots" ? "top" : "roots");
       break;

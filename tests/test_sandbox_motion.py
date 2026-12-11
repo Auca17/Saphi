@@ -389,6 +389,37 @@ class TestWaterDrop:
         assert m, "waterDrop must no-op under prefers-reduced-motion"
 
 
+class TestRailCraft:
+    def test_tool_has_a_pressed_state(self):
+        """Every rail button compresses under the thumb — deeper than the
+        global .96 press so the rail feels tactile."""
+        m = re.search(r"\.tool:active:not\(:disabled\)\s*\{([^}]*)\}", CSS)
+        assert m, "no :active pressed state on .tool"
+        assert "scale" in m.group(1)
+
+    def test_long_press_shows_a_tooltip(self):
+        """aria-labels are invisible on touch — a ~500 ms hold pops a
+        .tool-tip bubble next to the button."""
+        assert "tool-tip" in JS, "no tooltip emitter on the rail"
+        assert re.search(r"\.tool-tip\s*\{[^}]*pointer-events:\s*none", CSS)
+        assert re.search(r"pointerdown", JS), "tooltips need a pointerdown timer"
+        m = re.search(r"TIP_MS\s*=\s*(\d+)", JS)
+        assert m and 300 <= int(m.group(1)) <= 800, (
+            "long-press delay should sit near 500 ms"
+        )
+        assert "contextmenu" in JS, (
+            "Android long-press fires contextmenu — the rail must suppress it"
+        )
+
+    def test_undo_rewinds_its_icon(self):
+        """Undo plays a rewind: the icon counter-rotates while the undo
+        request is in flight."""
+        assert 'classList.add("rewinding")' in JS
+        body = _keyframes("undoRewind")
+        assert "rotate" in body
+        assert re.search(r"#undo-btn\.rewinding", CSS)
+
+
 class TestReducedMotion:
     def test_global_rule_neutralizes_new_keyframes(self):
         """The app.css prefers-reduced-motion block force-shortens every

@@ -27,6 +27,15 @@
 .tool[aria-pressed="true"], .tool[aria-expanded="true"] { color: var(--leaf); background: var(--good-bg); }
 .tool:disabled { opacity: .35; cursor: default; }
 .tool .badge { position: absolute; top: 2px; right: 1px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--crit); color: var(--paper); font-size: 10px; font-weight: 600; display: grid; place-items: center; }
+/* thumb press compresses the rail deeper than the global .96 */
+.tool:active:not(:disabled) { transform: scale(.88); }
+/* long-press tooltip: the rail's aria-labels are invisible on touch —
+   a ~500 ms hold pops the name beside the button */
+.tool-tip { position: absolute; right: calc(100% + 10px); top: 50%; translate: 0 -50%; z-index: 5; white-space: nowrap; background: var(--ink); color: var(--paper); font-size: 12px; font-weight: 600; padding: 7px 11px; border-radius: 9px; pointer-events: none; box-shadow: 0 6px 18px -8px rgba(0,0,0,.4); animation: tipIn .15s var(--ease) both; }
+@keyframes tipIn { from { opacity: 0; transform: translateX(6px) scale(.9); } }
+/* undo: the icon counter-rotates while the request is in flight */
+#undo-btn.rewinding .ic { animation: undoRewind .5s var(--ease); }
+@keyframes undoRewind { to { transform: rotate(-360deg); } }
 
 .pl { cursor: grab; }
 .pl:active { cursor: grabbing; }

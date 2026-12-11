@@ -46,6 +46,7 @@ never move in sync.
 | camera tilt | `#stage` on `switchView` (rail "Ver raíces" toggle) | WAAPI, no keyframes — out `perspective(1000px) rotateX(0→-68°)` .24 s `ease-in`, in `rotateX(36°→0)` .28 s `ease-out`, both hinged at `50% 100%` | The bed tips away and the soil cross-section swings up — the camera dips to the roots. Cross-fade fallback where `preserve-3d`/WAAPI is missing; instant swap under reduced motion |
 | water drop | `.water-drop` circle appended to the tapped `.rt` column | WAAPI translateY 0→root-zone length, 400–720 ms `cubic-bezier(.5,.05,.9,.5)` with a fade tail | Tapping a root column sends water down to the roots; skipped under reduced motion |
 | sheet drag | `.grab` handle on `#sheet` + `#share-sheet` | no keyframes — pointer-driven `translateY(dy)` while `.dragging` kills the transition, release snaps to `.full` (84 %), back to peek, or past the dismiss threshold to the normal close | Bottom sheets feel native: pull down to dismiss, pull up for the tall snap point |
+| `tipIn` + `undoRewind` | `.tool-tip` on `.tools`; `#undo-btn.rewinding .ic` | .15 s pop beside the button; .5 s icon counter-rotation while the undo request flies | Long-press (~520 ms) names a rail tool (touch has no hover); undo reads as rewinding |
 | `follow`, `soildrop` | sheet / roots view | transform/opacity | Pre-existing sheet and roots-view entrances |
 
 ## Catalog list (`app.css` + `static/js/catalog.js`)
