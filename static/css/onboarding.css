@@ -21,15 +21,16 @@
   transition: width .3s var(--ease), background-color .3s;
 }
 .dots i.on { width: 20px; background: var(--forest); }
-.guide h2 { font-size: 24px; }
+.guide h1 { font-size: 24px; }
 .guide form { display: flex; flex-direction: column; gap: 16px; }
 
-.guide-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.guide-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .guide-nav .link {
   display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px;
 }
 .guide-nav .btn:not(.primary) { min-width: 84px; }
-.guide-nav .btn.primary { flex: none; padding: 0 22px; }
+.guide-nav a.btn { color: var(--ink); text-decoration: none; }
+.guide-nav .btn.primary { flex: 1 1 160px; padding: 0 22px; }
 
 .guide-greeting {
   padding: 10px 14px; border-radius: var(--r-md);
@@ -37,9 +38,14 @@
   font-weight: 600; font-size: 14px;
 }
 
-/* step 2: one preset group per space type (script toggles `hidden`) */
+/* step 2: one preset group per space type (script toggles `hidden`);
+   the display rule would otherwise override the attribute. */
 .preset-grid { display: flex; flex-direction: column; gap: 12px; }
+.preset-grid[hidden] { display: none; }
 .preset-grid .choices .opt { border-radius: 14px; }
+/* custom dimension inputs appear only when "Otras medidas" is checked */
+.preset-grid .custom-dims { display: none; }
+.preset-grid:has(input[name="preset"][value="custom"]:checked) .custom-dims { display: grid; }
 .custom-dims { grid-template-columns: 1fr 1fr; }
 
 /* step 3: checkbox cards with the species art */
