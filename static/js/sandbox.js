@@ -791,6 +791,37 @@ function closeSheet(silent) {
 scrim.addEventListener("click", () => closeSheet());
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closeSheet(); setLegend(false); } });
 
+/* The grab handle drags like a native sheet: while the finger is down the
+   panel tracks it 1:1; release past the pull-down threshold closes, a
+   strong pull-up snaps to .full, a pull-down from .full snaps back. */
+{
+  const grab = sheet.querySelector(".grab");
+  let startY = 0, dy = 0, grabbing = false;
+  grab.addEventListener("pointerdown", (e) => {
+    if (!sheet.classList.contains("open")) return;
+    grabbing = true; startY = e.clientY; dy = 0;
+    grab.setPointerCapture(e.pointerId);
+    sheet.classList.add("dragging");
+  });
+  grab.addEventListener("pointermove", (e) => {
+    if (!grabbing) return;
+    dy = e.clientY - startY;
+    const y = dy > 0 ? dy : sheet.classList.contains("full") ? 0 : dy * 0.25;
+    sheet.style.transform = `translateY(${y}px)`;
+  });
+  const release = () => {
+    if (!grabbing) return;
+    grabbing = false;
+    sheet.classList.remove("dragging");
+    sheet.style.transform = "";
+    if (dy > Math.min(160, sheet.offsetHeight * 0.35)) { closeSheet(); }
+    else if (dy < -72 && !sheet.classList.contains("full")) sheet.classList.add("full");
+    else if (dy > 72 && sheet.classList.contains("full")) sheet.classList.remove("full");
+  };
+  grab.addEventListener("pointerup", release);
+  grab.addEventListener("pointercancel", release);
+}
+
 function setLegend(on) {
   const pop = $("#legend-pop"), btn = $("#legend-btn"); if (!pop || !btn) return;
   if (on) {

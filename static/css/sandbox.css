@@ -133,7 +133,14 @@ button.stat:hover { background: var(--line); }
 .sheet-body.enter > :nth-child(3) { animation-delay: 60ms; }
 .sheet-body.enter > :nth-child(n+4) { animation-delay: 90ms; }
 @keyframes follow { from { opacity: .2; transform: translateY(14px); } }
-.sheet .grab { width: 40px; height: 5px; border-radius: 3px; background: var(--line); margin: 8px auto 0; flex: none; }
+/* grab handle: 5 px pill inside a thumb-sized drag strip; pull down past
+   the dismiss threshold to close, up to the .full snap point */
+.sheet .grab { display: block; height: 26px; margin: 0; position: relative; flex: none; cursor: grab; touch-action: none; }
+.sheet .grab::before { content: ""; position: absolute; left: 50%; top: 9px; width: 40px; height: 5px; margin-left: -20px; border-radius: 3px; background: var(--line); }
+.sheet .grab:active { cursor: grabbing; }
+.sheet.full { height: 84%; }
+.sheet.full .sheet-body { flex: 1 1 auto; min-height: 0; }
+.sheet.dragging { transition: none; }
 .sheet-body { overflow-y: auto; padding: 10px max(18px, env(safe-area-inset-right, 0px)) 22px max(18px, env(safe-area-inset-left, 0px)); display: flex; flex-direction: column; gap: 16px; }
 .sheet-art { display: flex; justify-content: center; }
 .sheet-art svg { height: 110px; width: auto; }

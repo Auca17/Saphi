@@ -302,6 +302,52 @@ class TestPairLinesDrawThemselves:
         assert "transform" in body
 
 
+class TestSheetGrabSnap:
+    SHARE = (ROOT / "static/js/share.js").read_text(encoding="utf-8")
+    SHARE_CSS = (ROOT / "static/css/share.css").read_text(encoding="utf-8")
+
+    def test_grab_handle_is_draggable(self):
+        """The .grab pill is the sheet's drag affordance: touch-action:none
+        (pointer events alone don't suppress scrolling), a grab cursor and
+        pointer capture so the move stream survives past the handle."""
+        assert re.search(r"\.sheet \.grab\s*\{[^}]*touch-action:\s*none", CSS)
+        assert re.search(r"\.sheet \.grab\s*\{[^}]*cursor:\s*grab", CSS)
+        assert "setPointerCapture" in JS
+        assert "setPointerCapture" in self.SHARE, "share sheet grab must drag too"
+
+    def test_grab_hit_area_is_a_touch_target(self):
+        """The visible pill is 5 px but the tappable strip must be a real
+        thumb target (>= 24 px tall)."""
+        m = re.search(r"\.sheet \.grab\s*\{([^}]*)\}", CSS)
+        h = re.search(r"height:\s*(\d+)px", m.group(1)) if m else None
+        assert h and int(h.group(1)) >= 24, "grab hit area must be thumb-sized"
+
+    def test_two_snap_points(self):
+        """Peek (natural content height) and .full (~84%) snap points."""
+        assert re.search(r"\.sheet\.full\s*\{[^}]*height:\s*84%", CSS)
+        assert 'classList.add("full")' in JS
+        assert 'classList.remove("full")' in JS
+
+    def test_pull_down_past_threshold_closes(self):
+        """A downward pull released beyond the dismiss threshold routes
+        through the normal close path (scrim/focus cleanup included)."""
+        assert re.search(r"dy\s*>[^;\n]*\{[^}]*closeSheet\(\)", JS), (
+            "no pull-down dismiss threshold wired to closeSheet()"
+        )
+
+    def test_drag_disables_the_snap_transition(self):
+        """While the finger is down the sheet tracks 1:1 — transitions off."""
+        assert re.search(r"\.sheet\.dragging\s*\{[^}]*transition:\s*none", CSS)
+        assert 'classList.add("dragging")' in JS
+
+    def test_share_sheet_matches(self):
+        """The injected share sheet gets the same snap points + drag-off
+        transition kill."""
+        assert re.search(r"#share-sheet\.full\s*\{[^}]*height:\s*84%", self.SHARE_CSS)
+        assert re.search(r"#share-sheet\.dragging\s*\{[^}]*transition:\s*none", self.SHARE_CSS)
+        assert 'classList.add("full")' in self.SHARE
+
+
 class TestReducedMotion:
     def test_global_rule_neutralizes_new_keyframes(self):
         """The app.css prefers-reduced-motion block force-shortens every

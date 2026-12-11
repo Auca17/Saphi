@@ -43,6 +43,7 @@ never move in sync.
 | `pairIn` | `.pair-clip` — a `clipPath` rect over each new pair-relation line | .45 s `var(--ease)` `backwards`, scaleX 0→1 along the A→B segment, staggered 70 ms per pair | A new pair line "draws itself" once like a pencil stroke (JS keeps an `a:b:sev` seen-set so redraws don't replay it; skipped under reduced motion) |
 | shade sweep | `.shade` ellipses in `.shade-layer` | no keyframes — `updateShade(hour)` rewrites cx/cy/rx/ry/rotation per rAF tick while the sun sheet is open (6:00→19:00 over 9 s) | Shadows stretch and rotate with the solar hour so the shade map reads as time passing; rests at noon when the sheet closes |
 | `rootreveal` | `.roots.reveal .rt-clip` — a per-plant `clipPath` rect over the root zone | .7 s `var(--ease)` `both`, scaleY 0→1 from the soil line, staggered 70 ms per plant | Roots grow downward progressively (clip reveal, transform-only; `stroke-dashoffset` is also whitelisted in the guard for root strokes). Under reduced motion `.reveal` is removed, so clips stay fully open |
+| sheet drag | `.grab` handle on `#sheet` + `#share-sheet` | no keyframes — pointer-driven `translateY(dy)` while `.dragging` kills the transition, release snaps to `.full` (84 %), back to peek, or past the dismiss threshold to the normal close | Bottom sheets feel native: pull down to dismiss, pull up for the tall snap point |
 | `follow`, `soildrop` | sheet / roots view | transform/opacity | Pre-existing sheet and roots-view entrances |
 
 ## Catalog list (`app.css` + `static/js/catalog.js`)
