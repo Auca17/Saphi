@@ -1,8 +1,26 @@
 {% load i18n %}
-{# Bottom tab bar from the prototype: Inicio · Jardín · Cosecha · Perfil. #}
+{# Bottom tab bar from the prototype: Inicio · Jardín · Cosecha · Perfil.
+   The active link holds .navpill — the single element named `navpill`
+   for cross-document View Transitions, so the pill glides between tabs
+   where the browser supports it and simply renders as the active
+   background elsewhere. Each tab class drives a small icon motion on
+   activation (app.css): door opens home, leaf sways, basket bounces,
+   person nods. #}
 <nav class="nav glass" aria-label="{% translate "Principal" %}">
-  <a href="{% url "inicio" %}" {% if nav_active == "inicio" %}aria-current="page"{% endif %}><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg>{% translate "Inicio" %}</a>
-  <a href="{% url "jardin" %}" {% if nav_active == "jardin" %}aria-current="page"{% endif %}><svg class="ic" aria-hidden="true"><use href="#i-leaf"/></svg>{% translate "Jardín" %}</a>
-  <a href="{% url "cosecha" %}" {% if nav_active == "cosecha" %}aria-current="page"{% endif %}><svg class="ic" aria-hidden="true"><use href="#i-basket"/></svg>{% translate "Cosecha" %}</a>
-  <a href="{% url "perfil" %}" {% if nav_active == "perfil" %}aria-current="page"{% endif %}><svg class="ic" aria-hidden="true"><use href="#i-user"/></svg>{% translate "Perfil" %}</a>
+  <a class="n-inicio" href="{% url "inicio" %}" {% if nav_active == "inicio" %}aria-current="page"{% endif %}>
+    {% if nav_active == "inicio" %}<i class="navpill" aria-hidden="true"></i>{% endif %}
+    <svg class="ic" aria-hidden="true"><use href="#i-home"/><rect class="nav-light" x="10" y="14.6" width="4" height="5.9" rx=".5"/><rect class="nav-door" x="10" y="14.6" width="4" height="5.9" rx=".5"/></svg>
+    {% translate "Inicio" %}</a>
+  <a class="n-jardin" href="{% url "jardin" %}" {% if nav_active == "jardin" %}aria-current="page"{% endif %}>
+    {% if nav_active == "jardin" %}<i class="navpill" aria-hidden="true"></i>{% endif %}
+    <svg class="ic" aria-hidden="true"><use href="#i-leaf"/></svg>
+    {% translate "Jardín" %}</a>
+  <a class="n-cosecha" href="{% url "cosecha" %}" {% if nav_active == "cosecha" %}aria-current="page"{% endif %}>
+    {% if nav_active == "cosecha" %}<i class="navpill" aria-hidden="true"></i>{% endif %}
+    <svg class="ic" aria-hidden="true"><use href="#i-basket"/></svg>
+    {% translate "Cosecha" %}</a>
+  <a class="n-perfil" href="{% url "perfil" %}" {% if nav_active == "perfil" %}aria-current="page"{% endif %}>
+    {% if nav_active == "perfil" %}<i class="navpill" aria-hidden="true"></i>{% endif %}
+    <svg class="ic" aria-hidden="true"><use href="#i-user"/></svg>
+    {% translate "Perfil" %}</a>
 </nav>

@@ -257,24 +257,92 @@ a.gloss::after { content: ""; position: absolute; inset: -13px -8px; }
   letter-spacing: 0.5em; padding-left: 0.5em;
 }
 
-/* bottom navigation (ported from the prototype's .nav) */
+/* bottom navigation (ported from the prototype's .nav)
+   The active tab's background is a separate .navpill element named for
+   View Transitions: on supporting browsers it glides to the next tab on
+   navigation; elsewhere it is simply the pill behind icon and label. */
 .nav {
   position: fixed; z-index: 20; bottom: max(12px, env(safe-area-inset-bottom, 0px));
   left: 50%; transform: translateX(-50%);
   width: min(436px, calc(100% - 24px));
   display: grid; grid-template-columns: repeat(4, 1fr); padding: 6px; border-radius: 26px;
   background: var(--glass-strong);
+  view-transition-name: nav;
 }
-.nav a { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 0 6px; border-radius: 20px; color: var(--ink-3); text-decoration: none; font-size: 11.5px; font-weight: 600; transition: color .15s, background-color .15s, transform .1s var(--ease); }
-.nav a[aria-current="page"] { color: var(--forest); background: var(--good-bg); }
+.nav a { position: relative; isolation: isolate; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 0 6px; border-radius: 20px; color: var(--ink-3); text-decoration: none; font-size: 11.5px; font-weight: 600; transition: color .15s, background-color .15s, transform .1s var(--ease); }
+.nav a[aria-current="page"] { color: var(--forest); }
 .nav a:hover { color: var(--ink); }
+.navpill {
+  position: absolute; inset: 0; z-index: -1; border-radius: 20px;
+  background: var(--good-bg); view-transition-name: navpill;
+}
+/* a tiny meaningful motion on each tab's activation — one short take,
+   transform-only, parked on a natural rest pose */
+.n-inicio .nav-door { fill: currentColor; transform-box: fill-box; transform-origin: left center; }
+.n-inicio .nav-light { fill: var(--warn); opacity: 0; }
+.n-inicio[aria-current="page"] .nav-door { animation: nav-door .5s .05s var(--ease) both; }
+.n-inicio[aria-current="page"] .nav-light { animation: nav-light .4s .3s both; }
+@keyframes nav-door {
+  0% { transform: scaleX(1); }
+  100% { transform: scaleX(.14); opacity: .15; }
+}
+@keyframes nav-light { from { opacity: 0; } to { opacity: .8; } }
+.n-jardin[aria-current="page"] .ic {
+  transform-origin: 22% 92%;
+  animation: nav-leaf .7s var(--ease) both;
+}
+@keyframes nav-leaf {
+  0% { transform: rotate(0); }
+  35% { transform: rotate(-11deg); }
+  70% { transform: rotate(6deg); }
+  100% { transform: rotate(0); }
+}
+.n-cosecha[aria-current="page"] .ic {
+  transform-origin: 50% 100%;
+  animation: nav-basket .55s var(--ease) both;
+}
+@keyframes nav-basket {
+  0% { transform: translateY(0) scale(1); }
+  35% { transform: translateY(-4px) scale(1.02, .96); }
+  65% { transform: translateY(0) scale(.98, 1.05); }
+  100% { transform: translateY(0) scale(1); }
+}
+.n-perfil[aria-current="page"] .ic {
+  transform-origin: 50% 100%;
+  animation: nav-nod .55s var(--ease) both;
+}
+@keyframes nav-nod {
+  0% { transform: rotate(0); }
+  40% { transform: rotate(-8deg); }
+  100% { transform: rotate(0); }
+}
 /* content above the fixed nav needs room to breathe */
 .has-nav .screens { padding-bottom: 110px; }
+
+/* Cross-document View Transitions (progressive enhancement): tab and
+   page switches cross-fade/slide the content while the nav — and its
+   sliding pill — stay put. Unsupported engines just do a normal load. */
+@view-transition { navigation: auto; }
+.screens { view-transition-name: screen; }
+::view-transition-old(root) { animation: vt-leave .16s var(--ease-in) both; }
+::view-transition-new(root) { animation: vt-arrive .24s var(--ease) both; }
+::view-transition-old(screen) { animation: vt-screen-out .18s var(--ease-in) both; }
+::view-transition-new(screen) { animation: vt-screen-in .26s var(--ease) both; }
+@keyframes vt-leave { to { opacity: 0; } }
+@keyframes vt-arrive { from { opacity: 0; } }
+@keyframes vt-screen-out { to { opacity: 0; transform: translateY(8px); } }
+@keyframes vt-screen-in { from { opacity: 0; transform: translateY(12px); } }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(*), ::view-transition-new(*), ::view-transition-group(*) {
+    animation-duration: .01ms !important; animation-delay: 0s !important;
+  }
+}
 
 /* home + weather (M4; component classes ported from the prototype) */
 .greet { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 .greet p { margin-top: 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
 .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: 6px; }
+
 .forecast { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 4px; }
 .fday { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 2px; border-radius: 14px; text-align: center; text-decoration: none; color: inherit; }
 .fday:hover { background: var(--line); }
