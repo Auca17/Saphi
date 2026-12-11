@@ -18,6 +18,8 @@ from apps.weather import views as wx_views
 from apps.weather.models import Forecast
 from saphi_art.descriptors import SPECIES
 
+from .pwa import SHELL_STATIC, sw_version
+
 
 def healthz(request):
     """Liveness probe for Render and uptime checks."""
@@ -42,11 +44,22 @@ def privacy(request):
 
 @require_GET
 def service_worker(request):
-    """Minimal service worker. Must live at / to control the whole scope."""
-    response = render(request, "core/sw.js", content_type="application/javascript")
+    """Versioned service worker. Must live at / to control the whole scope."""
+    response = render(
+        request,
+        "core/sw.js",
+        {"sw_version": sw_version(), "shell_static": SHELL_STATIC},
+        content_type="application/javascript",
+    )
     response["Service-Worker-Allowed"] = "/"
     response["Cache-Control"] = "no-cache"
     return response
+
+
+@require_GET
+def offline(request):
+    """Friendly fallback the SW serves for pages never seen while online."""
+    return render(request, "core/offline.html")
 
 
 @login_required

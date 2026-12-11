@@ -10,7 +10,7 @@ from django.http import HttpResponse
 from django.shortcuts import redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
-from django.views.decorators.http import require_http_methods, require_POST
+from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from .emails import send_login_code
 from .forms import CodeForm, EmailForm
@@ -107,6 +107,16 @@ def codigo(request):
 
 @require_POST
 def salir(request):
-    """Log out — POST only, so it can never be triggered by a link."""
+    """Log out — POST only, so it can never be triggered by a link.
+
+    Lands on /salida/, a page that wipes the service worker caches before
+    anything else: cached authenticated pages must not survive the session.
+    """
     logout(request)
-    return _redirect(request, "/")
+    return _redirect(request, "/salida/")
+
+
+@require_GET
+def salida(request):
+    """Post-logout page: clears the SW caches, then links back home."""
+    return render(request, "accounts/salida.html")

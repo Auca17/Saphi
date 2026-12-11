@@ -1,4 +1,4 @@
-{% load i18n %}
+{% load i18n waitlist_tags %}
 <form method="post" action="{{ request.path }}"
       hx-post="{{ request.path }}" hx-target="#signup-box" hx-swap="outerHTML"
       novalidate>
@@ -15,14 +15,33 @@
     <div class="field full">
       <label for="id_whatsapp">{% translate "Tu WhatsApp" %} <span class="faint">({% translate "o tu email" %})</span></label>
       <div class="phone-row">
-        <select name="country" id="id_country" aria-label="{% translate "País del número" %}">
-          {% for value, label in form.fields.country.choices %}
-            <option value="{{ value }}" {% if form.country.value == value or not form.country.value and value == "AR" %}selected{% endif %}>{{ label }}</option>
-          {% endfor %}
-        </select>
+        <span class="dial-wrap">
+          <span class="dial" aria-hidden="true">
+            <span class="dial-code" id="id_dial_code">{{ form.country.value|dial_code|default:"+54" }}</span>
+            <svg class="ic sm" aria-hidden="true"><use href="#i-chev"/></svg>
+          </span>
+          <select name="country" id="id_country" class="dial-select" aria-label="{% translate "País del número" %}">
+            {% for value, label in form.fields.country.choices %}
+              <option value="{{ value }}" {% if form.country.value == value or not form.country.value and value == "AR" %}selected{% endif %} data-dial="{{ value|dial_code }}">{{ label }}</option>
+            {% endfor %}
+          </select>
+        </span>
         <input type="tel" name="whatsapp" id="id_whatsapp" inputmode="tel"
                autocomplete="tel-national" value="{{ form.whatsapp.value|default:"" }}">
       </div>
+      <script>
+      /* Compact country picker: the pill shows just the dial code while the
+         native <select> keeps the full "Argentina (+54)" options. */
+      (function () {
+        var sel = document.getElementById("id_country");
+        var view = document.getElementById("id_dial_code");
+        if (!sel || !view) return;
+        sel.addEventListener("change", function () {
+          var opt = sel.selectedOptions[0];
+          if (opt && opt.dataset.dial) view.textContent = opt.dataset.dial;
+        });
+      })();
+      </script>
       <span class="hint">{% translate "Ej: 261 555 1234" %}</span>
       {% for e in form.country.errors %}<span class="err">{{ e }}</span>{% endfor %}
       {% for e in form.whatsapp.errors %}<span class="err">{{ e }}</span>{% endfor %}

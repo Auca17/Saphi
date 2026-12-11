@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "Sin conexión" %} · Saphi{% endblock %}
+
+{% block content %}
+<header class="brand">
+  <span class="mark" aria-hidden="true"><svg class="ic"><use href="#i-leaf"/></svg></span>
+  <b>Saphi</b>
+</header>
+
+<section class="panel glass pad">
+  <div class="success" role="status">
+    <span class="bfig" aria-hidden="true"><svg class="ic"><use href="#i-cloud"/></svg></span>
+    <h1>{% translate "Estás sin conexión" %}</h1>
+    <p class="muted">{% translate "Lo que ya viste sigue acá; los cambios se guardan cuando vuelva la señal." %}</p>
+    <a class="btn primary" href="{% url "landing" %}">{% translate "Volver al inicio" %}</a>
+  </div>
+</section>
+{% endblock %}

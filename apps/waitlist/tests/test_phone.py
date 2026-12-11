@@ -62,14 +62,18 @@ class TestRegionChoices:
 
     def test_the_rest_are_sorted_alphabetically_by_spanish_name(self):
         rest = [label for _, label in region_choices()[10:]]
-        names = [label.split(" ", 2)[2] for label in rest]  # "flag +dial Name"
+        names = [label.rsplit(" (", 1)[0] for label in rest]  # "Name (+dial)"
         assert names == sorted(names, key=str.casefold)
 
-    def test_every_label_has_flag_and_dial_code(self):
+    def test_every_label_is_name_plus_dial_code(self):
+        """Labels are "Argentina (+54)": flags render as letters on Windows
+        and the closed selector shows the compact dial code instead."""
         for region, label in region_choices():
             dial = str(__import__("phonenumbers").country_code_for_region(region))
-            assert label.startswith(chr(0x1F1E6 + ord(region[0]) - ord("A")))
-            assert f"+{dial} " in label
+            assert label.endswith(f"(+{dial})")
+
+    def test_argentina_label(self):
+        assert dict(region_choices())["AR"] == "Argentina (+54)"
 
     def test_covers_every_supported_region(self):
         import phonenumbers
