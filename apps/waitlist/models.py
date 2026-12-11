@@ -48,6 +48,7 @@ class Visit(models.Model):
         QR = "qr", _("QR")
         LINK = "link", _("Link")
         DIRECT = "direct", _("Direct")
+        SHARE = "share", _("Compartido")
 
     nursery = models.ForeignKey(
         Nursery,

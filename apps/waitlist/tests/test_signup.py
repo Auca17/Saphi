@@ -189,6 +189,10 @@ class TestSuccess:
         client.post("/l/vivero-x/", VALID)
         assert Signup.objects.get().source == "link"
 
+    def test_ref_share_signup_uses_share_source(self, client):
+        client.post("/?ref=share", VALID)
+        assert Signup.objects.get().source == "share"
+
     def test_post_does_not_record_a_visit(self, client, nursery):
         from apps.waitlist.models import Visit
 

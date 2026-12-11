@@ -80,4 +80,4 @@ class TestVisit:
         assert visit.nursery is None
 
     def test_source_choices(self):
-        assert {c for c, _ in Visit.Source.choices} == {"qr", "link", "direct"}
+        assert {c for c, _ in Visit.Source.choices} == {"qr", "link", "direct", "share"}
