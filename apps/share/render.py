@@ -10,8 +10,9 @@ is self-contained and rasterizable to PNG.
 """
 
 import math
-from xml.sax.saxutils import escape
 
+from apps.share.xmlsafe import attr as xml_attr
+from apps.share.xmlsafe import text as xml_text
 from apps.spaces.models import Space
 from saphi_art import plant_inner_svg
 from saphi_art.render import H as ART_H
@@ -189,7 +190,7 @@ def plan_markup(space: Space, placements, palette: dict, scale: float, *, max_la
             s += (
                 f'<text y="{_n(2.6 * px)}" font-size="{_n(8 * px)}" font-family="{P["f_body"]}" '
                 f'font-weight="700" fill="{P["paper"]}" text-anchor="middle">'
-                f"{escape(c.name[0])}{count if count and count > 1 else ''}</text>"
+                f"{xml_text(c.name[0])}{count if count and count > 1 else ''}</text>"
             )
         s += "</g>"
         wpx = min(pl.sx, pl.sy) * scale
@@ -207,7 +208,7 @@ def plan_markup(space: Space, placements, palette: dict, scale: float, *, max_la
     row_end = [None, None, None, None]
     for lbl in sorted(labels, key=lambda lbl: lbl["pl"].x_cm):
         pl = lbl["pl"]
-        label = escape(lbl["label"])
+        label = xml_text(lbl["label"])
         count = f" ×{lbl['count']}" if lbl["count"] and lbl["count"] > 1 else ""
         lbl_attrs = (
             f'font-family="{P["f_body"]}" font-weight="600" fill="{P["ink"]}" '
@@ -272,6 +273,6 @@ def plan_svg(
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" '
         f'viewBox="{_n(vbx)} {_n(vby)} {_n(vbw)} {_n(vbh)}" '
-        f'role="group" aria-label="{escape(aria)}" '
+        f'role="group" aria-label="{xml_attr(aria)}" '
         f'style="width:100%;height:auto;display:block">{inner}</svg>'
     )

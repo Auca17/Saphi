@@ -133,6 +133,11 @@ def _postal(request, token, fmt: str):
     response = HttpResponse(data, content_type="image/svg+xml" if fmt == "svg" else "image/png")
     response["Content-Disposition"] = f'attachment; filename="saphi-{slug}.{fmt}"'
     response["X-Robots-Tag"] = NOINDEX["X-Robots-Tag"]
+    # Defense in depth: even if the SVG is opened directly, nothing in it may
+    # run script or fetch anything (fonts and images are embedded as data:).
+    response["Content-Security-Policy"] = (
+        "default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:; sandbox"
+    )
     return response
 
 
@@ -166,7 +171,8 @@ def link_create(request, pk):
     data = _payload(request)
     link = ShareLink.issue(space)
     if "show_name" in data:
-        link.show_name = bool(data["show_name"])
+        value = data["show_name"]
+        link.show_name = value is True or str(value).lower() in {"true", "1", "on"}
         link.save(update_fields=["show_name"])
     return JsonResponse(
         {

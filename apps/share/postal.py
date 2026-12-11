@@ -8,11 +8,12 @@ in WhatsApp, the gallery and the PNG rasterizer.
 """
 
 import base64
-from xml.sax.saxutils import escape
 
 from django.conf import settings
 
 from .render import POSTAL_PALETTE, plan_markup, plan_viewbox
+from .xmlsafe import attr as xml_attr
+from .xmlsafe import text as xml_text
 
 W, H = 1080, 1350
 MARGIN = 56
@@ -68,7 +69,7 @@ def _text(x, y, size, content, *, family, fill, anchor="start", weight=None) -> 
     w = f' font-weight="{weight}"' if weight else ""
     return (
         f'<text x="{_n(x)}" y="{_n(y)}" font-size="{_n(size)}" font-family="{family}" '
-        f'fill="{fill}" text-anchor="{anchor}"{w}>{escape(content)}</text>'
+        f'fill="{fill}" text-anchor="{anchor}"{w}>{xml_text(content)}</text>'
     )
 
 
@@ -92,7 +93,7 @@ def postal_svg(
     P = POSTAL_PALETTE
     s = (
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" '
-        f'width="{W}" height="{H}" role="img" aria-label="Postal de {escape(space.name)}">'
+        f'width="{W}" height="{H}" role="img" aria-label="Postal de {xml_attr(space.name)}">'
     )
     s += _embedded_fonts()
 
