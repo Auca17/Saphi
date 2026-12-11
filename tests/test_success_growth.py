@@ -25,9 +25,7 @@ def test_stages_are_stacked_layers():
 
 def test_layers_crossfade_in_order():
     for layer in ("sg2", "sg3", "sg4"):
-        m = re.search(
-            rf"\.{layer}[^{{]*\{{[^}}]*animation:\s*sg-in\s+([\d.]+)s\s+([\d.]+)s", CSS
-        )
+        m = re.search(rf"\.{layer}[^{{]*\{{[^}}]*animation:\s*sg-in\s+([\d.]+)s\s+([\d.]+)s", CSS)
         assert m, f"{layer} never fades in"
 
 
@@ -35,9 +33,7 @@ def test_sequence_lands_near_1_4_seconds():
     """Last layer finishes ≈1.4 s after the success state swaps in."""
     ends = []
     for layer in ("sg2", "sg3", "sg4"):
-        m = re.search(
-            rf"\.{layer}[^{{]*\{{[^}}]*animation:\s*sg-in\s+([\d.]+)s\s+([\d.]+)s", CSS
-        )
+        m = re.search(rf"\.{layer}[^{{]*\{{[^}}]*animation:\s*sg-in\s+([\d.]+)s\s+([\d.]+)s", CSS)
         assert m, f"{layer} never fades in"
         ends.append(float(m.group(1)) + float(m.group(2)))
     assert 1.2 <= max(ends) <= 1.6, f"growth takes {max(ends)}s"

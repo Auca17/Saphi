@@ -42,12 +42,14 @@ def growth_strip_svg(species_key: str, size: int = 520, current: str | None = No
     for i, stage in enumerate(STAGES):
         x = i * (cell + gap)
         on = stage == current
-        cells.append(f'<g class="strip-cell" style="animation-delay:{i * 90}ms">')
+        cells.append(f'<g class="strip-cell sc{i}" style="animation-delay:{i * 90}ms">')
         if on:
             cells.append(
                 f'<rect class="strip-on" x="{x - 4}" y="-4" width="{cell + 8}" '
                 f'height="{th - 4}" rx="14" fill="var(--good-bg)" '
                 f'stroke="var(--leaf)" stroke-width="1.5"/>'
+                f'<path class="strip-here" d="M{x + cell // 2 - 5} -15h10l-5 8z" '
+                f'fill="var(--leaf)"/>'
             )
         cells.append(
             f'<svg x="{x}" y="0" width="{cell}" height="{H}" viewBox="0 0 {W} {H}">'
@@ -57,18 +59,30 @@ def growth_strip_svg(species_key: str, size: int = 520, current: str | None = No
             f'fill="var(--{"leaf" if on else "ink-2"})">'
             f"{_stage_label(sp, stage)}</text></g>"
         )
-    h = round(size * th / tw)
+    # 16px headroom above the strip for the "you are here" marker
+    h = round(size * (th + 16) / tw)
     label = f"{sp.name} — etapas de crecimiento"
+    # the four stages share one wind style but sway off-beat (sc{i} delay)
+    desync = "".join(
+        f".sc{i} .w{k}{{animation-delay:{-0.6 - i * 0.55:.2f}s}}" for i in range(len(STAGES))
+    )
     strip_css = (
         ".strip-cell{animation:cellIn .4s ease-out backwards}"
         ".strip-on{transform-box:fill-box;transform-origin:center;"
         "animation:stripOn .5s ease-out .3s backwards}"
+        ".strip-here{transform-box:fill-box;transform-origin:center;"
+        "animation:hereIn .45s ease-out .55s backwards,"
+        "hereBob 2.6s ease-in-out 1.2s infinite alternate}"
         "@keyframes cellIn{from{opacity:0;transform:translateY(8px)}}"
         "@keyframes stripOn{from{opacity:0;transform:scale(.6)}}"
-        "@media (prefers-reduced-motion:reduce){.strip-cell,.strip-on{animation:none}}"
+        "@keyframes hereIn{from{opacity:0;transform:translateY(-7px)}}"
+        "@keyframes hereBob{from{transform:translateY(0)}to{transform:translateY(1.5px)}}"
+        f"{desync}"
+        "@media (prefers-reduced-motion:reduce)"
+        "{.strip-cell,.strip-on,.strip-here{animation:none}}"
     )
     return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {tw} {th}" '
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -16 {tw} {th + 16}" '
         f'width="{size}" height="{h}" role="img" aria-label="{label}">'
         f"<title>{label}</title>{style}<style>{strip_css}</style>"
         f"{''.join(cells)}</svg>"

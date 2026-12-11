@@ -32,7 +32,7 @@ class TestGrowthStrip:
     def test_cells_reveal_left_to_right(self):
         """Each stage cell fades in on open, staggered left-to-right."""
         svg = growth_strip_svg("zea-mays")
-        assert svg.count('class="strip-cell"') == len(STAGES)
+        assert len(re.findall(r'class="strip-cell', svg)) == len(STAGES)
         delays = [float(d) for d in re.findall(r"animation-delay:([\d.]+)ms", svg)]
         assert len(delays) == len(STAGES)
         assert all(a < b for a, b in zip(delays, delays[1:], strict=False))
@@ -43,6 +43,29 @@ class TestGrowthStrip:
         assert "strip-on" in svg
         assert "@keyframes" in svg
         assert "prefers-reduced-motion" in svg
+
+    def test_current_stage_gets_a_here_marker_that_slides_in(self):
+        """The 'you are here' pointer slides down onto the current stage."""
+        svg = growth_strip_svg("solanum-lycopersicum", current="flor")
+        assert svg.count('class="strip-here"') == 1
+        assert "@keyframes hereIn" in svg
+        blocks = re.findall(r"@media \(prefers-reduced-motion[^)]*\)\{([^}]*)\}", svg)
+        assert any("strip-here" in b for b in blocks)
+
+    def test_marker_moves_with_the_current_stage(self):
+        flor = growth_strip_svg("solanum-lycopersicum", current="flor")
+        brote = growth_strip_svg("solanum-lycopersicum", current="brote")
+        assert flor != brote
+        for stage in STAGES:
+            assert 'class="strip-here"' in growth_strip_svg("solanum-lycopersicum", current=stage)
+
+    def test_each_stage_sways_off_beat(self):
+        """All four stage plants share the species wind style but get a
+        staggered delay so they don't bob in unison."""
+        svg = growth_strip_svg("zea-mays")
+        delays = [float(d) for d in re.findall(r"\.sc\d \.w\d+\{animation-delay:([-\d.]+)s\}", svg)]
+        assert len(delays) == len(STAGES)
+        assert len(set(delays)) == len(STAGES)
 
 
 class TestRoots:
