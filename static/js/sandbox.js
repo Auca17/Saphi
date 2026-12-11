@@ -232,12 +232,12 @@ function sandboxSVG(scale) {
     }
     s += `<ellipse class="body" rx="${p.sx / 2}" ry="${p.sy / 2}" fill="${c.color}" stroke="${c.color}" stroke-width="${1.5 * px}"/>`;
     if (selected === p.uid) s += `<ellipse class="sel-ring" rx="${p.sx / 2 + 5 * px}" ry="${p.sy / 2 + 5 * px}" stroke-width="${2 * px}"/>`;
-    // species illustration as the marker; initial letter when it can't fit
-    const mw = Math.min(p.sx, p.sy * 0.8) * 0.9;
-    if (mw * scale >= 15 && c.marker) {
-      const [aw, ah] = c.art_viewbox;
-      const w = mw, h = w * ah / aw;
-      s += `<svg class="art" x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" viewBox="0 0 ${aw} ${ah}">${c.marker}</svg>`;
+    // top-down species drawing inscribed in the footprint; initial letter
+    // when it can't fit
+    const mw = Math.min(p.sx, p.sy) * 0.92;
+    if (mw * scale >= 15 && c.marker_top) {
+      const [tw, th] = c.top_viewbox;
+      s += `<svg class="art" x="${-mw / 2}" y="${-mw / 2}" width="${mw}" height="${mw}" viewBox="0 0 ${tw} ${th}">${c.marker_top}</svg>`;
     } else {
       const r = Math.max(4.5 * px, Math.min(p.sx, p.sy) * 0.12);
       s += `<circle r="${r}" fill="${c.color}"/>`;

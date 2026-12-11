@@ -11,7 +11,15 @@ from django.utils import timezone
 
 from apps.catalog.glosslink import GlossLinker
 from apps.catalog.models import Plant
-from saphi_art import get_species, growth_strip_svg, plant_inner_svg, plant_svg, root_frag
+from saphi_art import (
+    TOP_D,
+    get_species,
+    growth_strip_svg,
+    plant_inner_svg,
+    plant_svg,
+    root_frag,
+    top_marker_inner_svg,
+)
 from saphi_art.descriptors import STAGE_LABELS
 from saphi_art.render import H as ART_H
 from saphi_art.render import W as ART_W
@@ -70,9 +78,11 @@ def plant_dict(plant, *, marker: bool = True) -> dict:
         "root_spread_cm": plant.root_spread_cm_max,
         "art_key": plant.art_key,
         "art_viewbox": [ART_W, ART_H],
+        "top_viewbox": [TOP_D, TOP_D],
     }
     if marker:
         d["marker"] = plant_inner_svg(plant.art_key, "fruto")
+        d["marker_top"] = top_marker_inner_svg(plant.art_key)
     return d
 
 
