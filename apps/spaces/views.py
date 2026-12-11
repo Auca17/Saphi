@@ -14,6 +14,7 @@ from django.views.decorators.http import require_POST
 
 from . import care
 from .example import GARDEN_NAME, HARVEST_NAME, seed_example
+from .miniplan import mini_plan_svg
 from .models import CareTaskState, Space
 from .serializers import space_state
 from .timeline import harvest_summary, timeline_rows
@@ -30,7 +31,13 @@ def space_list(request, kind):
     The Cosecha tab also renders the harvest timeline and the per-space
     'Cosechas' season summary for every harvest space (PRD CR-11)."""
     meta = _KIND_META[kind]
-    spaces = list(request.user.spaces.filter(kind=kind).annotate(plant_count=Count("placements")))
+    spaces = list(
+        request.user.spaces.filter(kind=kind)
+        .annotate(plant_count=Count("placements"))
+        .prefetch_related("placements__plant")
+    )
+    for s in spaces:
+        s.preview = mini_plan_svg(s, s.placements.all())
     timelines = None
     if kind == Space.Kind.HARVEST:
         timelines = [

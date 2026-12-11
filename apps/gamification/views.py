@@ -23,12 +23,15 @@ def perfil(request):
     items = services.collection(user)
     placed = [i for i in items if i.placed]
     undiscovered = [i for i in items if not i.placed]
+    level = services.level_info(user)
     return render(
         request,
         "gamification/perfil.html",
         {
             "nav_active": "perfil",
-            "level": services.level_info(user),
+            "level": level,
+            # filled length of the level ring inside the avatar (r=26 → C≈163.4)
+            "ring_fill": f"{163.4 * level.pct:.1f}",
             "streak": services.activity_streak_weeks(user),
             # discovered species first; at most 4 silhouettes out in the
             # open, the rest collapsed behind 'Ver las N por descubrir'

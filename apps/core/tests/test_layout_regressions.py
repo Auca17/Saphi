@@ -35,3 +35,15 @@ def test_sticky_glossary_index_is_one_scrollable_row():
     rule = rule[: rule.index("}")]
     assert "position: sticky" in rule
     assert "flex-wrap: nowrap" in rule and "overflow-x: auto" in rule
+
+
+def test_no_multiline_django_comments_in_templates():
+    # Django's {# #} comment is single-line only: a multi-line one renders as
+    # visible text (it leaked into the bottom nav and the login page).
+    root = Path(settings.BASE_DIR) / "templates"
+    offenders = []
+    for tpl in root.rglob("*.html"):
+        for n, line in enumerate(tpl.read_text(encoding="utf-8").splitlines(), 1):
+            if "{#" in line and "#}" not in line[line.index("{#") :]:
+                offenders.append(f"{tpl.relative_to(root)}:{n}")
+    assert offenders == [], offenders
