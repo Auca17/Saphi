@@ -66,6 +66,12 @@
 @keyframes badgeBye { to { transform: scale(.2); opacity: 0; } }
 @keyframes sparkIn { 0% { transform: scale(.2); opacity: 0; } 30% { transform: scale(1.15); opacity: 1; } 55% { transform: scale(1); } 80% { opacity: 1; } 100% { transform: scale(1); opacity: 0; } }
 @keyframes sparkRing { 0% { transform: scale(.5); opacity: .9; } 100% { transform: scale(1.8); opacity: 0; } }
+/* while dragging: the true adult footprint follows the finger under the
+   lifted marker, so the space the plant will take is always visible */
+.drag-ring { fill: none; stroke-width: 1.5; stroke-dasharray: 6 4; opacity: .55; pointer-events: none; }
+/* a plant added from the catalog "plants itself": seed dot -> footprint */
+.pl.planted .pl-b { transform-origin: center; animation: plantIn .4s var(--ease); }
+@keyframes plantIn { 0% { transform: scale(.06); opacity: 0; } 55% { transform: scale(1.06); opacity: 1; } 100% { transform: none; } }
 
 /* map key popover */
 .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--ink-2); }

@@ -140,3 +140,45 @@ class TestIssueResolved:
         assert re.search(r"animation:\s*badgeBye[^;}]*forwards", CSS), (
             "the old badge must shrink away and stay gone"
         )
+
+
+class TestDragLiftRing:
+    def test_lift_scales_and_shadows_marker(self):
+        m = re.search(r"\.pl\.lift \.pl-b\s*\{[^}]*\}", CSS)
+        assert m and "scale(1.04)" in m.group(0) and "drop-shadow" in m.group(0)
+
+    def test_footprint_ring_follows_the_drag(self):
+        """While dragging, a dashed ring at real adult size tracks the
+        finger so the beginner sees the space the plant will take."""
+        assert '"drag-ring"' in JS or "drag-ring" in JS, "no footprint ring emitted during drag"
+        assert re.search(r'createElementNS\([^)]*"ellipse"\)', JS), (
+            "the ring should be a live ellipse updated on pointermove"
+        )
+        assert re.search(r"ring\.setAttribute\(\"rx\", p\.sx / 2\)", JS), (
+            "ring must use the plant's real adult size"
+        )
+        m = re.search(r"\.drag-ring\s*\{[^}]*\}", CSS)
+        assert m and "dasharray" in m.group(0), "ring should read as a dashed outline"
+
+    def test_ring_removed_on_drop(self):
+        assert re.search(r"ring\?\.remove\(\)|ring\.remove\(\)", JS), (
+            "the ring must be removed when the drag ends"
+        )
+
+
+class TestPlantIn:
+    def test_planted_class_on_the_marker(self):
+        """A plant added from the catalog sheet 'plants itself': the
+        marker node gets .planted so it grows from a seed dot."""
+        assert re.search(r'classList\.add\("planted"\)', JS)
+        assert re.search(r"\.pl\.planted \.pl-b\s*\{[^}]*animation:\s*plantIn", CSS)
+
+    def test_plant_in_keyframes(self):
+        body = _keyframes("plantIn")
+        assert "transform" in body and "opacity" in body
+        m = re.search(r"animation:\s*plantIn\s+([\d.]+)s", CSS)
+        assert m and 0.3 <= float(m.group(1)) <= 0.5, "plant-in should last ~400 ms"
+
+    def test_reduced_motion_skips_plant_in(self):
+        m = re.search(r"if\s*\(!reduceMotion\(\)\)[\s\S]{0,120}classList\.add\(\"planted\"\)", JS)
+        assert m, "plant-in must be skipped under prefers-reduced-motion"

@@ -544,6 +544,7 @@ function drawInfo() {
 }
 
 /* ---------- drag / keyboard ---------- */
+const SVGNS = "http://www.w3.org/2000/svg";
 function bindSandbox(svg) {
   let drag = null;
   const toCm = (e) => { const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; return pt.matrixTransform(svg.getScreenCTM().inverse()); };
@@ -566,6 +567,17 @@ function bindSandbox(svg) {
     if (!drag.moved) { drag.moved = true; svg.classList.add("dragging"); }
     const at = toCm(e);
     const { p } = drag;
+    // footprint ring at real adult size tracking the finger, so the true
+    // space the plant will take stays visible under the lifted marker
+    if (!drag.ring || !drag.ring.isConnected) {
+      const ring = document.createElementNS(SVGNS, "ellipse");
+      ring.setAttribute("class", "drag-ring");
+      ring.setAttribute("rx", p.sx / 2);
+      ring.setAttribute("ry", p.sy / 2);
+      ring.setAttribute("stroke", cat(p).color);
+      svg.insertBefore(ring, svg.querySelector(".lbl-layer"));
+      drag.ring = ring;
+    }
     const rx = at.x - drag.dx, ry = at.y - drag.dy;
     const loX = Math.min(p.sx / 2, space.w / 2), hiX = Math.max(space.w - p.sx / 2, space.w / 2);
     const loY = Math.min(p.sy / 2, space.l / 2), hiY = Math.max(space.l - p.sy / 2, space.l / 2);
@@ -574,6 +586,8 @@ function bindSandbox(svg) {
     const bx = band(rx, loX, hiX), by = band(ry, loY, hiY);
     drag.vx = bx == null ? drag.nx : bx; drag.vy = by == null ? drag.ny : by;
     drag.g.setAttribute("transform", `translate(${drag.vx} ${drag.vy})`);
+    drag.ring.setAttribute("cx", drag.vx);
+    drag.ring.setAttribute("cy", drag.vy);
   });
   const commit = (d) => {
     svg.classList.remove("dragging");
@@ -602,6 +616,7 @@ function bindSandbox(svg) {
     if (!drag) return;
     const d = drag; drag = null;
     d.g.classList.remove("lift");
+    d.ring?.remove();
     svg.classList.remove("dragging");
     if (d.moved) {
       const fx = d.vx, fy = d.vy;
@@ -888,6 +903,13 @@ function toast(msg, action, actionLabel = "Deshacer") {
 /* ---------- actions ---------- */
 function defaultPot(p) { const c = cat(p); return clamp(Math.round(Math.max(p.sx, p.sy) * 0.6), 15, 60); }
 
+/* A new plant "plants itself": grow the marker from a seed dot to its
+   footprint. Added on the live node after the last redraw so the whole
+   animation plays once (redraws would restart it). */
+const plantIn = (uid) => {
+  if (!reduceMotion()) document.querySelector(`.pl[data-uid="${uid}"]`)?.classList.add("planted");
+};
+
 /* data-act values that write to the server — all blocked while offline. */
 const MUTATING = new Set(["place", "season", "irrigation", "pot-on", "pot-mode", "dup", "remove"]);
 
@@ -909,6 +931,7 @@ document.addEventListener("click", (e) => {
         closeSheet(true); selected = res.placement.uid; drawSpace({ keepSheet: true });
         toast(`${The(c.slug)} quedó en el plano`);
         openPlant(res.placement.uid);
+        plantIn(res.placement.uid);
       });
       break;
     }
@@ -980,6 +1003,7 @@ document.addEventListener("click", (e) => {
         applyResponse(res);
         history.push({ t: "created", uid: res.placement.uid }); updateUndoBtn();
         closeSheet(true); selected = res.placement.uid; drawSpace();
+        plantIn(res.placement.uid);
         toast(`Duplicaste ${the(p.pid)}`);
       });
       break;
