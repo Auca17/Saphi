@@ -602,6 +602,52 @@ function issueHTML(it, withJump) {
   return `<div class="issue ${it.sev}">${icon(ic)}<div class="grow"><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><b>${it.type}</b><span class="pill plain">${it.conf}</span></div><span>${it.text_html || esc(it.text)}</span><div class="actions" style="gap:14px">${fixP ? `<button class="link" data-act="pot-on" data-uid="${it.fix}" style="display:inline-flex;align-items:center;gap:6px">${potGlyph()}Poner ${esc(the(fixP.pid))} en maceta</button>` : ""}${withJump ? `<button class="link" data-act="jump" data-uid="${it.a}">Ver en el plano</button>` : ""}</div></div></div>`;
 }
 
+/* ---------- harvest log ---------- */
+const localToday = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+const fmtD = (iso) => { const [, m, d] = iso.split("-"); return `${+d}/${+m}`; };
+
+function harvestListHTML(list) {
+  if (!list || !list.length)
+    return `<p class="muted" style="padding:4px 10px">Todavía no registraste cosechas.</p>`;
+  return `<div class="panel glass" style="padding:0 6px">${list.map((h) => `
+    <div class="row">
+      <div class="grow"><h3>${h.amount != null ? `${dec(h.amount)} ${esc(h.unit_label)}` : esc(h.unit_label)}</h3>
+      <p class="mono">${fmtD(h.date)}${h.note ? ` · ${esc(h.note)}` : ""}</p></div>
+      <button class="icon-btn" data-act="harvest-del" data-hid="${h.id}" aria-label="Borrar la cosecha del ${fmtD(h.date)}">${icon("trash")}</button>
+    </div>`).join("")}</div>`;
+}
+
+function harvestFormHTML(uid) {
+  const today = localToday();
+  return `<div class="panel glass sheet-panel" id="harvest-form-box-inner">
+    <div class="form">
+      <div class="field"><label for="hv-date">Fecha</label><input id="hv-date" type="date" value="${today}" max="${today}"></div>
+      <div class="field"><label for="hv-amount">Cantidad (opcional)</label><input id="hv-amount" inputmode="decimal" placeholder="12" autocomplete="off"></div>
+      <div class="field"><label for="hv-unit">Unidad</label><select id="hv-unit">
+        <option value="unidades">unidades</option><option value="g">g</option><option value="kg">kg</option><option value="atados">atados</option>
+      </select></div>
+      <div class="field"><label for="hv-note">Nota (opcional)</label><input id="hv-note" maxlength="200" placeholder="para salsa" autocomplete="off"></div>
+    </div>
+    <p class="err" id="hv-err" hidden></p>
+    <div class="actions"><button class="btn primary" data-act="harvest-save" data-uid="${uid}">Guardar cosecha</button></div>
+  </div>`;
+}
+
+function harvestSection(uid, sheetData) {
+  if (space.kind !== "harvest") return "";
+  return `<div class="section">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <h2>Cosechas</h2>
+      <button class="chip" data-act="harvest-form" data-uid="${uid}">${icon("plus", "sm")}Registrar cosecha</button>
+    </div>
+    <div id="harvest-box">${harvestListHTML(sheetData ? sheetData.harvests : [])}</div>
+    <div id="harvest-form-box"></div>
+  </div>`;
+}
+
 /* ---------- plant sheet ---------- */
 async function openPlant(uid) {
   selected = uid;
@@ -633,6 +679,7 @@ async function openPlant(uid) {
         ${sl("sx", "Ancho", 10, Math.max(400, c.sx * 2))}${sl("sy", "Largo", 10, Math.max(400, c.sy * 2))}${sl("h", "Alto", 10, Math.max(500, c.h * 2))}
       </div></div>
     </div>
+    ${harvestSection(uid, sheetData)}
     <div class="actions">
       <button class="btn icon" data-act="dup" data-uid="${uid}" aria-label="Duplicar ${esc(the(p.pid))}">${icon("copy")}</button>
       <button class="btn icon danger" data-act="remove" data-uid="${uid}" aria-label="Quitar ${esc(the(p.pid))}">${icon("trash")}</button>
@@ -839,6 +886,44 @@ document.addEventListener("click", (e) => {
         space.plants = space.plants.filter((q) => q.uid !== p.uid);
         closeSheet(true); selected = null; drawSpace();
         toast(`${The(p.pid)} quedó fuera del plano`, () => { /* toast undo */ undo(); });
+      });
+      break;
+    }
+    case "harvest-form": {
+      const box = $("#harvest-form-box"); if (!box) break;
+      if (box.innerHTML) { box.innerHTML = ""; break; }
+      box.innerHTML = harvestFormHTML(uid);
+      const f = $("#hv-date"); if (f) f.focus({ preventScroll: true });
+      break;
+    }
+    case "harvest-save": if (p) {
+      const raw = ($("#hv-amount")?.value || "").trim().replace(",", ".");
+      const body = {
+        date: $("#hv-date")?.value || "",
+        amount: raw === "" ? null : +raw,
+        unit: $("#hv-unit")?.value,
+        note: $("#hv-note")?.value || "",
+      };
+      (async () => {
+        try {
+          const res = await api(`/plantas/${p.uid}/cosechas/`, "POST", body);
+          const box = $("#harvest-box");
+          if (box) box.innerHTML = harvestListHTML(res.harvests);
+          const fb = $("#harvest-form-box"); if (fb) fb.innerHTML = "";
+          toast(`Cosecha de ${the(p.pid)} registrada`);
+        } catch (e2) {
+          const err = $("#hv-err");
+          if (err) { err.textContent = e2.message; err.hidden = false; }
+          else toast(e2.message || "Algo salió mal.");
+        }
+      })();
+      break;
+    }
+    case "harvest-del": if (p) {
+      fail(async () => {
+        const res = await api(`/plantas/${p.uid}/cosechas/${b.dataset.hid}/`, "DELETE");
+        const box = $("#harvest-box");
+        if (box) box.innerHTML = harvestListHTML(res.harvests);
       });
       break;
     }

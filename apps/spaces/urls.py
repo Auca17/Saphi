@@ -21,5 +21,15 @@ urlpatterns = [
         api.placement_sheet_view,
         name="api-placement-sheet",
     ),
+    path(
+        "api/espacios/<int:pk>/plantas/<int:pid>/cosechas/",
+        api.harvest_create_view,
+        name="api-harvest-create",
+    ),
+    path(
+        "api/espacios/<int:pk>/plantas/<int:pid>/cosechas/<int:hid>/",
+        api.harvest_delete_view,
+        name="api-harvest-delete",
+    ),
     path("api/espacios/<int:pk>/editar/", api.space_view, name="api-space-edit"),
 ]

@@ -122,3 +122,38 @@ class Placement(models.Model):
     @property
     def potted(self):
         return bool(self.pot_diameter_cm)
+
+
+class HarvestEntry(models.Model):
+    """One logged harvest on a placement (PRD CR-11, harvest milestone).
+
+    Only date is required — amount and note are optional so the log stays
+    a two-tap action. User scoping goes through ``placement.space.user``;
+    there is no user FK on purpose. Deleting the placement cascades, so a
+    removed plant takes its log with it.
+    """
+
+    class Unit(models.TextChoices):
+        UNIDADES = "unidades", _("unidades")
+        G = "g", _("g")
+        KG = "kg", _("kg")
+        ATADOS = "atados", _("atados")
+
+    placement = models.ForeignKey(Placement, on_delete=models.CASCADE, related_name="harvests")
+    date = models.DateField(_("fecha"))
+    amount = models.DecimalField(
+        _("cantidad"), max_digits=8, decimal_places=2, null=True, blank=True
+    )
+    unit = models.CharField(_("unidad"), max_length=10, choices=Unit.choices, default=Unit.UNIDADES)
+    note = models.CharField(_("nota"), max_length=200, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-date", "-id"]
+
+    def __str__(self):
+        return f"{self.plant_name} · {self.date}"
+
+    @property
+    def plant_name(self):
+        return self.placement.plant.name
