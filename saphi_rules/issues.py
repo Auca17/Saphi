@@ -166,6 +166,10 @@ def compute_issues(space: Space, relations: Iterable[PairSpec] = ()) -> list[Iss
                 sxs[j],
                 sys_[j],
             )
+            if not math.isfinite(gap):
+                # Same center: the prototype divides by zero and printed
+                # "se pisan Infinity cm". Report the full mean-radius overlap.
+                gap = -((sxs[i] + sys_[i]) / 4 + (sxs[j] + sys_[j]) / 4)
             if gap < -2:
                 out.append(
                     Issue(

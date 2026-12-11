@@ -209,18 +209,6 @@ def test_j3_drag_updates_issues(cdp, qa):
         bh.close_tab(cdp, target)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "BUG-undo-count-null: undo PATCHes the full placement snapshot "
-        "(sandbox.js:141 api(`/plantas/{uid}/`, 'PATCH', h.before)); "
-        "plants without a count send `count: null`, which hits `int(None)` "
-        "in apps/spaces/api.py::_placement_fields (the "
-        "`int(v) if key in ('pot','count')` branch — `pot` has a null "
-        "guard, `count` does not) -> 500 -> restore() re-arms undo while "
-        "the toast still says 'Cambio deshecho'."
-    ),
-)
 def test_j3_undo_restores(cdp, qa):
     target, s = bh.open_tab(cdp, qa.url(f"/espacios/{qa.seed['garden_pk']}/"), cookie=qa.cookie)
     try:
