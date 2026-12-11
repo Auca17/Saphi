@@ -197,7 +197,9 @@ class TestRootsReveal:
     def test_reveal_keyframes_top_down(self):
         body = _keyframes("rootreveal")
         assert "scaleY" in body and "transform" in body
-        m = re.search(r"\.roots\.reveal \.rt-clip\s*\{[^}]*animation:\s*rootreveal\s+([\d.]+)s", CSS)
+        m = re.search(
+            r"\.roots\.reveal \.rt-clip\s*\{[^}]*animation:\s*rootreveal\s+([\d.]+)s", CSS
+        )
         assert m and 0.55 <= float(m.group(1)) <= 0.9, "reveal should last ~700 ms"
         assert re.search(r"\.rt-clip\s*\{[^}]*transform-origin:\s*50% 0", CSS), (
             "the clip must grow from the soil line down (origin top)"
@@ -212,6 +214,22 @@ class TestRootsReveal:
         """Existing guard: .reveal is dropped under reduced motion, and
         without it .rt-clip carries no animation (full clip = shown)."""
         assert 'classList.remove("reveal")' in JS
+
+
+class TestMotionReviewScenes:
+    SCRIPT = (ROOT / "scripts/motion_review.py").read_text(encoding="utf-8")
+
+    def test_sandbox_scenes_registered(self):
+        for key in ('"sandbox-drop"', '"sandbox-add"', '"roots-reveal"'):
+            assert key in self.SCRIPT, f"motion_review.py missing scene {key}"
+
+    def test_sandbox_scenes_dismiss_coach(self):
+        """Every sandbox scene goes through _sandbox_page, which dismisses
+        the first-run coach mark before interacting."""
+        assert "dismiss_coach" in self.SCRIPT
+        for fn in ("scene_sandbox_drop", "scene_sandbox_add", "scene_roots_reveal"):
+            body = re.search(rf"def {fn}\(.*?\n(?:.*\n)*?    return", self.SCRIPT)
+            assert body and "_sandbox_page" in body.group(0), fn
 
 
 class TestReducedMotion:
