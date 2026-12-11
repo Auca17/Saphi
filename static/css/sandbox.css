@@ -77,6 +77,8 @@
    rect grows along the segment (transform only) */
 .pair-clip { transform-box: fill-box; transform-origin: 0% 50%; animation: pairIn .45s var(--ease) backwards; }
 @keyframes pairIn { from { transform: scaleX(0); } to { transform: none; } }
+/* tap a root column: a droplet falls along its root zone (WAAPI move) */
+.water-drop { fill: #4C8BC0; pointer-events: none; }
 /* while dragging: the true adult footprint follows the finger under the
    lifted marker, so the space the plant will take is always visible */
 .drag-ring { fill: none; stroke-width: 1.5; stroke-dasharray: 6 4; opacity: .55; pointer-events: none; }

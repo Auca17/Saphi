@@ -348,6 +348,47 @@ class TestSheetGrabSnap:
         assert 'classList.add("full")' in self.SHARE
 
 
+class TestViewTransition:
+    def test_view_switch_is_a_camera_tilt(self):
+        """top -> roots tips the bed like a camera dropping to the soil
+        line: the stage rotates on a perspective rotateX hinged at the
+        bottom edge, then the new view swings up from the fold."""
+        assert "switchView" in JS, "view switching is still an instant swap"
+        assert re.search(r"perspective\(\d+px\)", JS), "no perspective on the tilt"
+        assert "rotateX" in JS, "no rotateX on the tilt"
+        assert re.search(r"50% 100%", JS), "the tilt must hinge at the soil line (bottom edge)"
+
+    def test_crossfade_fallback(self):
+        """Where 3D transforms or WAAPI are missing (or reduced motion is
+        on) the same switch degrades to a clean opacity cross-fade."""
+        assert "CSS.supports" in JS, "no feature check for the tilt"
+        assert re.search(r"\{ opacity: 1 \}, \{ opacity: 0 \}", JS), "missing fade-out fallback frames"
+        assert re.search(r"\{ opacity: 0 \}, \{ opacity: 1 \}", JS), "missing fade-in fallback frames"
+        assert re.search(r"reduceMotion\(\)[^|&]*\|\|[^|&]*!stage\.animate|!stage\.animate[^|&]*\|\|[^|&]*reduceMotion\(\)", JS), (
+            "reduced motion must bypass the tilt entirely"
+        )
+
+    def test_roots_button_uses_the_transition(self):
+        m = re.search(r'case "roots":[\s\S]{0,80}?switchView\(', JS)
+        assert m, "the rail button must route through switchView, not a raw redraw"
+
+
+class TestWaterDrop:
+    def test_tap_sends_a_drop_down_the_column(self):
+        """Tapping a root column sends a droplet down the root zone —
+        water finding the roots you just touched."""
+        assert "waterDrop" in JS, "no water-drop emitter"
+        assert re.search(r'"water-drop"', JS), "drop node must be tagged .water-drop"
+        assert re.search(r"\.water-drop\s*\{[^}]*pointer-events:\s*none", CSS)
+        assert re.search(r'createElementNS\([^)]*"circle"\)', JS), (
+            "the drop should be a live svg circle animated by WAAPI"
+        )
+
+    def test_reduced_motion_skips_drop(self):
+        m = re.search(r"function waterDrop\([^)]*\)\s*\{[\s\S]{0,200}?reduceMotion\(\)", JS)
+        assert m, "waterDrop must no-op under prefers-reduced-motion"
+
+
 class TestReducedMotion:
     def test_global_rule_neutralizes_new_keyframes(self):
         """The app.css prefers-reduced-motion block force-shortens every

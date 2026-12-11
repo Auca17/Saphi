@@ -596,9 +596,31 @@ async function drawRoots() {
     <section class="roots-list"><h2>Raíces en este corte</h2>${rows}</section></div>`;
   if (reduceMotion()) $(".roots", stage).classList.remove("reveal");
   stage.querySelectorAll(".rt").forEach((g) => {
-    g.addEventListener("click", () => openPlant(g.dataset.uid));
+    g.addEventListener("click", () => { waterDrop(g); openPlant(g.dataset.uid); });
     g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openPlant(g.dataset.uid); } });
   });
+}
+
+/* Tapping a root column sends a droplet down the root zone — the water
+   you just gave it finding the roots. WAAPI-driven, no keyframes needed. */
+function waterDrop(g) {
+  if (reduceMotion()) return;
+  const svg = g.ownerSVGElement;
+  const hit = g.querySelector("rect"); // the invisible hit column
+  if (!svg || !hit || !g.animate) return;
+  const cx = +hit.getAttribute("x") + +hit.getAttribute("width") / 2;
+  const y0 = +hit.getAttribute("y") + 22;   // column top + the marker art
+  const len = Math.max(24, +hit.getAttribute("height") - 22);
+  const d = document.createElementNS(SVGNS, "circle");
+  d.setAttribute("class", "water-drop");
+  d.setAttribute("cx", cx); d.setAttribute("cy", y0); d.setAttribute("r", 3.2);
+  svg.appendChild(d);
+  d.animate(
+    [{ transform: "translateY(0)", opacity: 0.95, offset: 0 },
+     { transform: `translateY(${len}px)`, opacity: 0.95, offset: 0.82 },
+     { transform: `translateY(${len}px)`, opacity: 0, offset: 1 }],
+    { duration: clamp(len * 6, 400, 720), easing: "cubic-bezier(.5,.05,.9,.5)" },
+  ).onfinish = () => d.remove();
 }
 
 /* ---------- layout ---------- */
@@ -613,7 +635,8 @@ function drawSpace(o = {}) {
   // Re-rendering the stage drops a focused plant — restore it afterwards so
   // keyboard users can keep moving it (arrows) after each redraw.
   const focusUid = document.activeElement?.closest?.(".pl, .rt")?.dataset.uid;
-  if (viewMode === "roots") { drawRoots(); }
+  let render;
+  if (viewMode === "roots") { render = drawRoots(); }
   else {
     const scale = stageScale(stage);
     stage.innerHTML = sandboxSVG(scale);
@@ -632,6 +655,41 @@ function drawSpace(o = {}) {
   const sb = $("#sun-btn"); if (sb) sb.setAttribute("aria-pressed", prefs.showShadows);
   const rb = $("#roots-btn"); if (rb) rb.setAttribute("aria-pressed", viewMode === "roots");
   updateUndoBtn();
+  return render || Promise.resolve();
+}
+
+/* top <-> roots as a camera tilt: the current view tips away around the
+   soil line (bottom edge, perspective rotateX) and the new view swings up
+   from the fold. Where 3D transforms or WAAPI are unavailable it degrades
+   to a clean opacity cross-fade; reduced motion swaps instantly. */
+const VIEW_TILT_MS = 240;
+async function switchView(mode) {
+  const stage = $("#stage");
+  const old = viewMode;
+  if (old === mode) { drawSpace(); return; }
+  viewMode = mode;
+  if (reduceMotion() || !stage.animate) { drawSpace(); return; }
+  const tilt = CSS.supports && CSS.supports("transform-style", "preserve-3d");
+  const origin = "50% 100%", p = "perspective(1000px) rotateX";
+  const outKf = tilt
+    ? [{ transform: `${p}(0deg)`, transformOrigin: origin, opacity: 1 },
+       { transform: `${p}(-68deg)`, transformOrigin: origin, opacity: 0 }]
+    : [{ opacity: 1 }, { opacity: 0 }];
+  const inKf = tilt
+    ? [{ transform: `${p}(36deg)`, transformOrigin: origin, opacity: 0 },
+       { transform: `${p}(0deg)`, transformOrigin: origin, opacity: 1 }]
+    : [{ opacity: 0 }, { opacity: 1 }];
+  const out = stage.animate(outKf, { duration: tilt ? VIEW_TILT_MS : 140, easing: "ease-in", fill: "forwards" });
+  if (mode === "roots") {
+    const render = drawSpace(); // the roots fetch overlaps the tip-away
+    try { await out.finished; } catch (e) { /* cancelled */ }
+    await render;
+  } else {
+    try { await out.finished; } catch (e) { /* cancelled */ }
+    drawSpace();
+  }
+  out.cancel();
+  try { await stage.animate(inKf, { duration: tilt ? 280 : 180, easing: "ease-out" }).finished; } catch (e) { /* cancelled */ }
 }
 
 function drawInfo() {
@@ -1096,8 +1154,7 @@ document.addEventListener("click", (e) => {
     case "legend": setLegend(!$("#legend-pop").classList.contains("open")); break;
     case "undo": undo(); break;
     case "roots":
-      viewMode = viewMode === "roots" ? "top" : "roots";
-      drawSpace();
+      switchView(viewMode === "roots" ? "top" : "roots");
       break;
     case "rt-pick": // tap a row in "Raíces en este corte": highlight its root
       selected = selected === uid ? null : uid;
