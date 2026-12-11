@@ -127,6 +127,12 @@
     {% endif %}
   </div>
   {% endif %}
+  <div class="scrim" id="day-scrim" hidden></div>
+  <section class="sheet" id="day-sheet" role="dialog" aria-modal="true" aria-hidden="true"
+           aria-label="{% translate "Clima del día" %}">
+    <div class="grab" aria-hidden="true"></div>
+    <div class="sheet-body" id="day-sheet-body"></div>
+  </section>
 </section>
 {% endblock %}
 

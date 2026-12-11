@@ -105,6 +105,12 @@ class TestHoyList:
         tray = html.split('class="done-box"', 1)[1]
         assert 'aria-checked="true"' in tray
 
+    def test_counter_and_sheet_scaffold(self, logged):
+        html = logged.get("/inicio/").content.decode()
+        assert 'id="hoy-count"' in html
+        assert 'id="day-sheet"' in html and 'id="day-sheet-body"' in html
+        assert 'class="grab"' in html
+
     def test_expand_link_swaps_the_panel(self, logged, user):
         # 4 unplanted harvest placements -> 4 pending 'plant' tasks -> 'Ver todas'
         from apps.spaces.models import Placement
