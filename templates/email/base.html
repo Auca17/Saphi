@@ -1,0 +1,58 @@
+{% load i18n %}<!doctype html>
+<html lang="es-AR" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>Saphi</title>
+<!-- Clients that honor prefers-color-scheme (Apple Mail, some Android
+     clients) get the night garden; the rest keep the light layout, which
+     stays readable when inverted. Inline styles are the source of truth —
+     this block only re-tints. -->
+<style>
+  @media (prefers-color-scheme: dark) {
+    .e-bg { background-color: #0B1310 !important; }
+    .e-card { background-color: #111B16 !important; border-color: #2A3B32 !important; }
+    .e-ink { color: #E6EEE8 !important; }
+    .e-mut { color: #A0AEA4 !important; }
+    .e-well { background-color: #0B1310 !important; border-color: #35503F !important; }
+    .e-code { color: #A9DBBB !important; }
+    .e-rule { border-color: #2A3B32 !important; }
+    .e-cta { background-color: #A9DBBB !important; color: #0B1310 !important; }
+    .e-cta a { color: #0B1310 !important; }
+  }
+</style>
+</head>
+<body class="e-bg" style="margin:0;padding:0;background-color:#F8FAF6;">
+  <div style="display:none;max-height:0;overflow:hidden;mso-hide:all;">{% block preheader %}{% endblock %}&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="e-bg" style="background-color:#F8FAF6;">
+    <tr>
+      <td align="center" style="padding:28px 14px 40px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:480px;">
+          <tr>
+            <td style="padding:0 4px 18px;">
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td width="40"><img src="cid:saphi-leaf" width="40" height="40" alt="Saphi" style="display:block;border-radius:12px;"></td>
+                  <td class="e-ink" style="padding-left:10px;font-family:Figtree,'Segoe UI',system-ui,sans-serif;font-size:18px;font-weight:700;color:#1B2620;">Saphi</td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td class="e-card" style="background-color:#FFFFFF;border:1px solid #E4EBE2;border-radius:22px;padding:26px 24px;">
+              {% block content %}{% endblock %}
+            </td>
+          </tr>
+          <tr>
+            <td class="e-mut" style="padding:18px 10px 0;font-family:Figtree,'Segoe UI',system-ui,sans-serif;font-size:12px;line-height:18px;color:#65726A;">
+              {% block footer %}{% translate "Saphi · tu jardín y tu huerta, en Mendoza" %}{% endblock %}
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

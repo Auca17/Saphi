@@ -1,0 +1,5 @@
+{% load i18n %}{% translate "Usá este código para entrar a Saphi:" %}
+
+{{ code }}
+
+{% translate "Vence en 10 minutos. Si no lo pediste vos, ignorá este correo." %}

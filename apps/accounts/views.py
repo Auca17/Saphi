@@ -12,7 +12,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
-from .emails import send_login_code
+from .emails import send_login_code, send_welcome
 from .forms import CodeForm, EmailForm
 from .models import EmailLoginCode
 from .rate_limit import client_ip, code_request_limited, verify_attempt_limited
@@ -91,9 +91,14 @@ def codigo(request):
             result = row.verify(form.cleaned_data["code"]) if row else EmailLoginCode.Result.INVALID
         if result == EmailLoginCode.Result.OK:
             # create_user, not get_or_create: it sets an unusable password.
-            user = User.objects.filter(email=email).first() or User.objects.create_user(email)
+            user = User.objects.filter(email=email).first()
+            created = user is None
+            if created:
+                user = User.objects.create_user(email)
             if user.is_active:
                 login(request, user)
+                if created:
+                    send_welcome(user)
                 request.session.pop(PENDING_EMAIL_KEY, None)
                 next_url = request.session.pop(NEXT_KEY, "")
                 return _redirect(request, next_url or "/inicio/")

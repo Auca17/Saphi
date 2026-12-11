@@ -7,6 +7,7 @@ from django.shortcuts import redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods
 
+from apps.accounts.emails import send_account_deleted
 from apps.waitlist.models import Signup, Zone
 
 from . import services
@@ -86,7 +87,9 @@ def borrar(request):
     if request.method == "POST":
         typed = request.POST.get("email", "").strip().lower()
         if typed == request.user.email.lower():
+            email = request.user.email
             services.delete_account(request.user)
+            send_account_deleted(email)
             logout(request)
             return redirect("adios")
         return render(

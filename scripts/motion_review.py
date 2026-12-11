@@ -509,7 +509,24 @@ def scene_code_cells(cdp, base, cookie, args):
     return s, clip, [("cells", clip)], 1.0
 
 
+def scene_install_card(cdp, base, cookie, args):
+    # ?install-demo forces the card; the sway loop is 2.8 s so ~3.4 s of
+    # frames captures a full swing of the leaf plus the entrance settle.
+    _, s = open_page(cdp, f"{base}/?install-demo", cookie=cookie, dark=args.dark)
+    wait_for(
+        cdp,
+        s,
+        '!!document.getElementById("install-prompt") '
+        '&& !document.getElementById("install-prompt").hidden',
+        8,
+    )
+    clip = rect(cdp, s, ".install-prompt")
+    specs = [("card", ".ip-card"), ("leaf", ".ip-leaf svg")]
+    return s, clip, element_clips(cdp, s, specs) or [("card", clip)], 1.0
+
+
 SCENES = {
+    "install-card": ("install-card", "install card sway", scene_install_card, 17, 0.2, 6),
     "entrance": ("landing-entrance", "landing entrance", scene_landing_entrance, 12, 0.09, 6),
     "catalog-swap": ("catalog-swap", "catalog search swap", scene_catalog_swap, 16, 0.08, 8),
     "sheet-hero": ("sheet-hero", "plant sheet hero", scene_sheet_hero, 12, 0.09, 6),
