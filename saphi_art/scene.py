@@ -99,7 +99,11 @@ def patio_scene_svg(size: int = 348) -> str:
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {SCENE_W} {SCENE_H}" '
         f'width="{size}" height="{h}" role="img" aria-label="{label}" class="patio-art">'
         f"<title>{label}</title>{_SCENE_STYLE}{sun}{motes}{soil}"
-        f"{''.join(_plant_cell(*p) for p in _PLANTS)}</svg>"
+        # plants paint over the soil band: clip anything drawn below their base
+        f'<clipPath id="patio-above"><rect x="-40" y="-60" width="{SCENE_W + 80}" '
+        f'height="{SOIL_Y + 60 + 1}"/></clipPath>'
+        f'<g clip-path="url(#patio-above)">'
+        f"{''.join(_plant_cell(*p) for p in _PLANTS)}</g></svg>"
     )
 
 

@@ -77,3 +77,21 @@ class TestSowStrip:
         """The strip reads brote -> cosecha: later cells are taller."""
         assert 'data-stage="brote"' in sow_strip_svg()
         assert 'data-stage="fruto"' in sow_strip_svg()
+
+
+def test_plants_are_clipped_at_the_soil_line():
+    """Plants are painted after the soil band; parts drawn below their base
+    (lettuce rosette, carrot pinnae) showed over the soil as green 'underground
+    leaves'. They must be clipped to the area above the soil line."""
+    import re
+
+    from saphi_art.scene import SOIL_Y, patio_scene_svg
+
+    patio_scene_svg.cache_clear()
+    svg = patio_scene_svg()
+    clip = re.search(r'<clipPath id="([^"]+)"><rect[^>]*height="([0-9.]+)"', svg)
+    assert clip, "scene needs an above-soil clipPath"
+    plants = svg[svg.index(f'clip-path="url(#{clip.group(1)})"') :]
+    assert "<svg x=" in plants  # the plant cells live inside the clipped group
+    top = re.search(r'<clipPath id="[^"]+"><rect[^>]*y="(-?[0-9.]+)"', svg).group(1)
+    assert float(top) + float(clip.group(2)) <= SOIL_Y + 2

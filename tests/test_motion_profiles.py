@@ -99,3 +99,24 @@ def test_reduced_motion_stops_every_layer(key):
     block = m.group(1)
     for cls in (".w", ".v", ".g", ".t"):
         assert cls in block, f"{key}: {cls} keeps animating under reduced-motion"
+
+
+def test_root_vegetable_leaves_stay_above_the_soil():
+    """Carrot fronds were drawn nearly horizontal, so their pinnae and the
+    wind sway pushed foliage below the soil line, over the orange root."""
+    import re
+
+    from saphi_art.archetypes import SY
+    from saphi_art.render import plant_svg
+
+    for stage in ("crecimiento", "flor", "fruto"):
+        svg = plant_svg("daucus-carota", stage)
+        # leaf transforms are translate(x y)rotate(a)scale(s) anchored at the soil line
+        leaf_rot = [
+            float(m.group(2))
+            for m in re.finditer(r"translate\([0-9.]+ ([0-9.]+)\)rotate\((-?[0-9.]+)\)scale", svg)
+            if abs(float(m.group(1)) - (SY - 1)) < 0.6
+        ]
+        assert len(leaf_rot) >= 9, (stage, leaf_rot)
+        # every frond points upward, at least 20 degrees above horizontal
+        assert all(-160 <= a <= -20 for a in leaf_rot), (stage, leaf_rot)

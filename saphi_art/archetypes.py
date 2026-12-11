@@ -636,7 +636,9 @@ def veg_root(sp, stage, sc, cls, tip=""):
     out = []
     rng = _rng(sp, stage)
     for i in range(9):
-        a = -90 + (i - 4) * 22 + rng(-6, 6)
+        # a fan of +-60 deg keeps every frond (and its pinnae, and the wind
+        # sway) above the soil line; wider fans dipped foliage underground
+        a = -90 + (i - 4) * 15 + rng(-5, 5)
         out.append(_t(tip, i, leaf(sp.leaf_shape, sp.leaf_color, CX, SY - 1, a, 1.45 * sc + 0.35)))
     if stage == "flor":  # white lacy umbel on a thin stalk
         out.append(_stem(CX, SY - 4, CX, SY - 58 * sc, 1.6))
