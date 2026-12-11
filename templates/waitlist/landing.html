@@ -1,5 +1,8 @@
 {% extends "base.html" %}
-{% load i18n art_tags %}
+{% load i18n art_tags static %}
+
+{% block app_class %}pub pub-landing{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/public.css' %}">{% endblock %}
 
 {% block content %}
 <header class="brand">

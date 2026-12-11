@@ -325,6 +325,45 @@ def scene_success(cdp, base, cookie, args):
     return s, clip, element_clips(cdp, s, specs), 1.0
 
 
+def scene_landing_entrance(cdp, base, cookie, args):
+    """The hero choreography on first paint: scene fades up, the five
+    plants sprout back-to-front. Reload so frame 0 lands mid-sprout."""
+    _, s = open_page(cdp, "about:blank", dark=args.dark)
+    sep = "&" if "?" in f"{base}/" else "?"
+    cdp.call(
+        "Page.navigate",
+        {"url": f"{base}/{sep}theme={'dark' if args.dark else 'light'}"},
+        s,
+    )
+    wait_for(cdp, s, "!!document.querySelector('.patio')")
+    clip = rect(cdp, s, ".patio")
+    specs = [(f"plant{i}", f".patio-art > svg:nth-of-type({i})") for i in range(1, 6)]
+    return s, clip, element_clips(cdp, s, specs) or [("patio", clip)], 0.72
+
+
+def scene_catalog_swap(cdp, base, cookie, args):
+    """Search-as-you-type: old results dim, new rows rise in staggered."""
+    _, s = open_page(cdp, f"{base}/catalogo/", dark=args.dark)
+    clip = rect(cdp, s, "#catalogo-lista")
+    cdp.eval(
+        """(() => { const i = document.getElementById('cat-q');
+        i.value = 'to'; i.dispatchEvent(new Event('input', {bubbles: true}));
+        return true; })()""",
+        s,
+    )
+    return s, clip, [("lista", clip)], 1.0
+
+
+def scene_sheet_hero(cdp, base, cookie, args):
+    """The plant sheet hero sprouting in on arrival."""
+    _, s = open_page(cdp, "about:blank", dark=args.dark)
+    url = f"{base}/catalogo/tomate/?theme={'dark' if args.dark else 'light'}"
+    cdp.call("Page.navigate", {"url": url}, s)
+    wait_for(cdp, s, "!!document.querySelector('.sh-hero')")
+    clip = rect(cdp, s, ".sh-hero")
+    return s, clip, [("hero", clip)], 1.0
+
+
 def scene_inicio(cdp, base, cookie, args):
     _, s = open_page(cdp, f"{base}/inicio/", cookie=cookie, dark=args.dark)
     clip = rect(cdp, s, ".forecast")
@@ -367,6 +406,109 @@ def scene_sheet(cdp, base, cookie, args):
     return s, clip, element_clips(cdp, s, specs) or [("strip", clip)], 1.0
 
 
+def vrect(cdp, s, selector):
+    """Page-space rect without scrollIntoView — for position:fixed elements
+    (scrolling under them corrupts both the rect and the capture)."""
+    r = cdp.eval(
+        f"""(() => {{ const e = document.querySelector({json.dumps(selector)});
+        if (!e) return null; const b = e.getBoundingClientRect();
+        return {{x: b.x + scrollX, y: b.y + scrollY, width: b.width, height: b.height}}; }})()""",
+        s,
+    )
+    if not r:
+        raise RuntimeError(f"missing {selector}")
+    return r
+
+
+def replay_anims(cdp, s, scope):
+    """Restart CSS entrance animations inside ``scope`` (they ran during
+    page load, before frame capture starts)."""
+    cdp.eval(
+        f"""(() => {{ const els = document.querySelectorAll({json.dumps(scope)});
+        els.forEach((e) => {{ e.style.animation = 'none'; }});
+        void document.body.offsetWidth;
+        els.forEach((e) => {{ e.style.animation = ''; }}); return els.length; }})()""",
+        s,
+    )
+
+
+def scene_task_check(cdp, base, cookie, args):
+    _, s = open_page(cdp, f"{base}/inicio/?tareas=1", cookie=cookie, dark=args.dark)
+    wait_for(cdp, s, '!!document.querySelector(".stg .row:not(.task-done) .check")', 8)
+    pt = _el_center(cdp, s, ".stg .row:not(.task-done) .check")
+    _tap(cdp, s, pt["x"], pt["y"])
+    # optimistic draw fires at once; the fold-to-tray follows the HTMX swap
+    clip = rect(cdp, s, "#today-panel")
+    elements = element_clips(
+        cdp,
+        s,
+        [("panel", "#today-panel"), ("count", "#hoy-count")],
+    )
+    return s, clip, elements or [("panel", clip)], 1.0
+
+
+def scene_day_sheet(cdp, base, cookie, args):
+    _, s = open_page(cdp, f"{base}/inicio/", cookie=cookie, dark=args.dark)
+    cdp.eval("document.querySelector('.forecast .fday').click()", s)
+    wait_for(cdp, s, '!!document.querySelector("#day-sheet.open")', 8)
+    time.sleep(0.5)  # let the slide-up settle so the rect is the open box
+    clip = vrect(cdp, s, "#day-sheet")
+    # close then re-tap the day so a real populated slide-up lands
+    # mid-capture (the first open finishes while the clip is measured)
+    cdp.eval(
+        "setTimeout(() => { window.SaphiSheet.close();"
+        " setTimeout(() => document.querySelector('.forecast .fday').click(), 450); }, 150)",
+        s,
+    )
+    return s, clip, [("sheet", clip)], 1.0
+
+
+def scene_ring_fill(cdp, base, cookie, args):
+    _, s = open_page(cdp, f"{base}/perfil/", cookie=cookie, dark=args.dark)
+    replay_anims(cdp, s, ".lvl-arc")
+    clip = rect(cdp, s, ".me .avatar")
+    return s, clip, [("ring", clip)], 1.0
+
+
+def scene_medal_shine(cdp, base, cookie, args):
+    _, s = open_page(cdp, f"{base}/perfil/logros/", cookie=cookie, dark=args.dark)
+    wait_for(cdp, s, '!!document.querySelector(".medal")', 8)
+    clip = rect(cdp, s, ".medal")
+    return s, clip, [("medal", clip)], 1.0
+
+
+def scene_confetti(cdp, base, cookie, args):
+    _, s = open_page(cdp, f"{base}/perfil/logros/", cookie=cookie, dark=args.dark)
+    cdp.eval("window.SaphiConfetti && window.SaphiConfetti()", s)
+    clip = {"x": 0, "y": 0, "width": 375, "height": 640}
+    return s, clip, [("stage", clip)], 1.0
+
+
+def scene_guide_step(cdp, base, cookie, args):
+    _, s = open_page(cdp, f"{base}/guia/plantas/", cookie=cookie, dark=args.dark)
+    wait_for(cdp, s, '!!document.querySelector(".gwrap, .gstep, .dots")', 8)
+    replay_anims(cdp, s, ".gwrap *, .gstep *")
+    clip = rect(cdp, s, "main")
+    return s, clip, [("step", clip)], 1.0
+
+
+def scene_code_cells(cdp, base, cookie, args):
+    pending = manage("dev_login_cookie", "--email", EMAIL, "--pending-email")
+    _, s = open_page(cdp, f"{base}/entrar/codigo/", cookie=pending, dark=args.dark)
+    wait_for(cdp, s, '!!document.querySelector(".code-cells input")', 8)
+    cdp.eval(
+        """(() => { const bs = [...document.querySelectorAll('.code-cells input')];
+        bs.slice(0, 4).forEach((b, i) => setTimeout(() => {
+            b.value = String(i + 1);
+            b.dispatchEvent(new Event('input', {bubbles: true}));
+        }, i * 160)); return bs.length; })()""",
+        s,
+    )
+    time.sleep(0.15)
+    clip = rect(cdp, s, ".code-cells")
+    return s, clip, [("cells", clip)], 1.0
+
+
 def scene_install_card(cdp, base, cookie, args):
     # ?install-demo forces the card; the sway loop is 2.8 s so ~3.4 s of
     # frames captures a full swing of the leaf plus the entrance settle.
@@ -385,6 +527,9 @@ def scene_install_card(cdp, base, cookie, args):
 
 SCENES = {
     "install-card": ("install-card", "install card sway", scene_install_card, 17, 0.2, 6),
+    "entrance": ("landing-entrance", "landing entrance", scene_landing_entrance, 12, 0.09, 6),
+    "catalog-swap": ("catalog-swap", "catalog search swap", scene_catalog_swap, 16, 0.08, 8),
+    "sheet-hero": ("sheet-hero", "plant sheet hero", scene_sheet_hero, 12, 0.09, 6),
     "hero": ("hero-wind", "landing hero wind", scene_hero, 24, 0.5, 6),
     "success": ("success-growth", "success seedling", scene_success, 24, 0.07, 6),
     "inicio": ("weather-icons", "inicio 5-day strip", scene_inicio, 18, 0.15, 6),
@@ -392,6 +537,13 @@ SCENES = {
     "sandbox-drop": ("sandbox-drop", "drop squash + soil puff", scene_sandbox_drop, 16, 0.06, 8),
     "sandbox-add": ("sandbox-add", "catalog plant-in", scene_sandbox_add, 16, 0.06, 8),
     "roots-reveal": ("roots-reveal", "roots grow-in", scene_roots_reveal, 18, 0.07, 9),
+    "task-check": ("task-check", "check draw + fold to tray", scene_task_check, 16, 0.08, 8),
+    "day-sheet": ("day-sheet", "forecast sheet slide-up", scene_day_sheet, 16, 0.07, 8),
+    "ring-fill": ("ring-fill", "level ring entrance", scene_ring_fill, 16, 0.09, 8),
+    "medal-shine": ("medal-shine", "tier medal sheen", scene_medal_shine, 18, 0.11, 9),
+    "confetti": ("confetti", "leaf confetti burst", scene_confetti, 18, 0.12, 9),
+    "guide-step": ("guide-step", "guide step entrance", scene_guide_step, 14, 0.08, 7),
+    "code-cells": ("code-cells", "per-digit code cells", scene_code_cells, 14, 0.09, 7),
 }
 
 

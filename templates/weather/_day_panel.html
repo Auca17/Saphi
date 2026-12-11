@@ -8,7 +8,7 @@
     </div>
     {% if htmx %}
     <button class="icon-btn" type="button"
-            onclick="document.getElementById('day-sheet').innerHTML=''"
+            onclick="window.SaphiSheet && window.SaphiSheet.close()"
             aria-label="{% translate "Cerrar" %}">
       <svg class="ic"><use href="#i-x"/></svg>
     </button>
