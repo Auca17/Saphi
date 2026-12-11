@@ -189,9 +189,7 @@ def main():
         r["path"] = path
         results.append(r)
         failed |= r["status"] != 200
-        print(
-            f"{label:<22}{r['status']:>7}{r['queries']:>8.0f}{r['ms']:>9.1f}{r['bytes']:>9}"
-        )
+        print(f"{label:<22}{r['status']:>7}{r['queries']:>8.0f}{r['ms']:>9.1f}{r['bytes']:>9}")
         if r["status"] != 200:
             print(f"    -> {path} returned {r['status']} — measurement invalid")
 

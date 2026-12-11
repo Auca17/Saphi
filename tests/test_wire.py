@@ -61,8 +61,6 @@ class TestConditionalGet:
         client.force_login(user)
         response = client.get(f"/api/espacios/{space.pk}/")
         assert response.status_code == 200
-        revalidated = client.get(
-            f"/api/espacios/{space.pk}/", HTTP_IF_NONE_MATCH=response["ETag"]
-        )
+        revalidated = client.get(f"/api/espacios/{space.pk}/", HTTP_IF_NONE_MATCH=response["ETag"])
         assert revalidated.status_code == 304
         assert not revalidated.content
