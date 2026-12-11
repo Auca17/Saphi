@@ -28,29 +28,21 @@
 
 <section class="panel glass" aria-label="{% translate "Logros" %}">
   <div class="stg">
-    {% for chain in chains %}
-    <div class="row ach{% if not chain.tier %} locked{% endif %}">
-      <span class="medal t{{ chain.tier }}{% if chain.key in new_keys %} pop{% endif %}" aria-hidden="true">
-        <span class="medal-in"><svg class="ic"><use href="#i-{% if chain.tier %}{{ chain.icon }}{% else %}lock{% endif %}"/></svg></span>
-        {% if chain.tier %}<span class="num-badge">{{ chain.tier_roman }}</span>{% endif %}
-      </span>
-      <div class="grow">
-        <div class="ach-head">
-          <h3>{{ chain.name }}{% if chain.tier %} · {{ chain.tier_name }}{% endif %}</h3>
-          <span class="mono faint num">{% if chain.next %}{{ chain.value }}/{{ chain.next }}{% else %}{% translate "Listo" %}{% endif %}</span>
-        </div>
-        <p>{% if chain.next %}{% blocktranslate with u=chain.unit_one p=chain.unit_many count n=chain.remaining %}Falta {{ n }} {{ u }}{% plural %}Faltan {{ n }} {{ p }}{% endblocktranslate %}{% else %}{% blocktranslate with u=chain.unit_one p=chain.unit_many count n=chain.value %}Completo · {{ n }} {{ u }}{% plural %}Completo · {{ n }} {{ p }}{% endblocktranslate %}{% endif %}</p>
-        <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"
-             aria-valuenow="{% widthratio chain.pct 1 100 %}"
-             aria-label="{% blocktranslate with n=chain.name %}Progreso de {{ n }}{% endblocktranslate %}">
-          <i style="width:{% widthratio chain.pct 1 100 %}%"></i>
-        </div>
-      </div>
-    </div>
+    {% for chain in chains|slice:":3" %}
+    {% include "gamification/_ach_row.html" %}
     {% endfor %}
   </div>
+  {% if chains|length > 3 %}
+  <details class="ach-more">
+    <summary>{% translate "Ver todos" %}</summary>
+    <div class="stg">
+      {% for chain in chains|slice:"3:" %}
+      {% include "gamification/_ach_row.html" %}
+      {% endfor %}
+    </div>
+  </details>
+  {% endif %}
 </section>
-<p class="note">{% translate "Los logros se calculan con tu actividad real; no se pueden inflar." %}</p>
 {% endblock %}
 
 {% block nav %}{% include "partials/nav.html" %}{% endblock %}
