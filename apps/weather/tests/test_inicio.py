@@ -134,10 +134,33 @@ class TestDayDetail:
 class TestHoy:
     def test_zonda_precaution_is_listed(self, zoned_client):
         client, _ = zoned_client
-        mkday("capital", 1, temperature_max_c=35, wind_gusts_kmh=55, humidity_min_pct=10)
+        mkday("capital", 0, temperature_max_c=35, wind_gusts_kmh=55, humidity_min_pct=10)
         html = client.get("/inicio/").content.decode()
         assert "Hoy" in html
         assert "Regá temprano" in html
+
+    def test_only_todays_precautions_become_rows(self, zoned_client):
+        """Distill: tomorrow's Zonda is a mention in the week line, not a
+        task row — 'Hoy' shows only today's items."""
+        client, _ = zoned_client
+        mkday("capital", 0)
+        mkday("capital", 1, temperature_max_c=35, wind_gusts_kmh=55, humidity_min_pct=10)
+        html = client.get("/inicio/").content.decode()
+        assert "Regá temprano" not in html
+
+    def test_upcoming_alerts_fold_into_the_week_line(self, zoned_client):
+        client, _ = zoned_client
+        mkday("capital", 0)
+        mkday("capital", 1, weather_code=99, precipitation_mm=25)  # granizo mañana
+        mkday("capital", 2)
+        mkday("capital", 3)
+        mkday("capital", 4, temperature_min_c=0.5)  # helada
+        html = client.get("/inicio/").content.decode()
+        assert "Esta semana:" in html
+        assert "granizo mañana" in html
+        # each mention links to its day sheet
+        d1 = TODAY + timedelta(days=1)
+        assert f"/clima/dia/{d1}/" in html
 
     def test_max_three_then_ver_todas(self, zoned_client, monkeypatch):
         client, _ = zoned_client
@@ -156,6 +179,20 @@ class TestHoy:
         mkday("capital", 2, precipitation_mm=10)
         mkday("capital", 3)
         mkday("capital", 4, temperature_min_c=0.5)
+        # 4 unplanted harvest placements -> 4 'plant' tasks -> 'Ver todas'
+        from apps.catalog.models import Plant
+        from apps.spaces.models import Placement, Space
+
+        space = Space.objects.create(
+            user=zoned_client[1],
+            kind=Space.Kind.HARVEST,
+            name="Huerta",
+            width_cm=300,
+            length_cm=400,
+        )
+        plant = Plant.objects.filter(kind="harvest").first()
+        for i in range(4):
+            Placement.objects.create(space=space, plant=plant, x_cm=50 + i * 60, y_cm=50)
         html = client.get("/inicio/").content.decode()
         assert "Ver todas" in html
         expanded = client.get("/inicio/?tareas=1").content.decode()
@@ -163,8 +200,8 @@ class TestHoy:
 
     def test_toggle_marks_done_and_back(self, zoned_client):
         client, _ = zoned_client
-        mkday("capital", 1, temperature_max_c=35, wind_gusts_kmh=55, humidity_min_pct=10)
-        key = f"zonda-{TODAY + timedelta(days=1):%Y-%m-%d}"
+        mkday("capital", 0, temperature_max_c=35, wind_gusts_kmh=55, humidity_min_pct=10)
+        key = f"zonda-{TODAY:%Y-%m-%d}"
         response = client.post(f"/clima/precaucion/{key}/")
         assert response.status_code == 302
         assert PrecautionDone.objects.filter(key=key).exists()

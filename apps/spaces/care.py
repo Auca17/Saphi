@@ -12,29 +12,25 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 
-from apps.catalog.models import Plant
-
 from . import engine
 from .models import CareTaskState, IssueSighting, Space
 from .timeline import timeline_rows
 
-# How long an issue sits before it becomes a task, and how many sowing
-# options Inicio suggests (a nudge, not a wall).
+# How long an issue sits before it becomes a task.
 ISSUE_TASK_AFTER_DAYS = 7
-SOW_TASK_LIMIT = 3
 
 _ROW_TEMPLATE = "spaces/_task_row.html"
 
 _ICONS = {
-    "sow": "i-sprout",
     "plant": "i-leaf",
     "harvest": "i-basket",
     "issue": "i-alert",
 }
 
 # Display order behind the dated weather precautions: ready-to-harvest
-# first, then nagging issues, missing data, and sowing suggestions last.
-_KIND_ORDER = {"harvest": 0, "issue": 1, "plant": 2, "sow": 3}
+# first, then nagging issues and missing data. Sowing suggestions are
+# not tasks — the "Sembrá en <mes>" carousel already covers them.
+_KIND_ORDER = {"harvest": 0, "issue": 1, "plant": 2}
 
 
 def issue_key(issue: dict) -> str:
@@ -97,22 +93,6 @@ def _task(kind, key, short, meta, url, today):
 def _derive(user, today) -> list[dict]:
     """The raw task list, before done/snooze state is applied."""
     tasks = []
-    month = f"{today:%Y%m}"
-    for plant in Plant.objects.all():
-        if len(tasks) >= SOW_TASK_LIMIT:
-            break
-        if today.month in (plant.sowing_months or []):
-            tasks.append(
-                _task(
-                    "sow",
-                    f"sow-{plant.slug}-{month}",
-                    _("Sembrá %(name)s") % {"name": plant.name},
-                    _("Mes de siembra en Mendoza"),
-                    reverse("plant-detail", args=[plant.slug]),
-                    today,
-                )
-            )
-
     spaces = list(Space.objects.filter(user=user).prefetch_related("placements__plant"))
     cosecha_url = reverse("cosecha")
     for space in spaces:

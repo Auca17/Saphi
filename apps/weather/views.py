@@ -31,9 +31,11 @@ def set_zone(request):
 
 
 def todo_items(user, days=None):
-    """The Inicio 'Hoy' list: precaution rows with their done state.
+    """The Inicio 'Hoy' list: TODAY's precaution rows with done state.
 
-    Precautions come from the plants in the user's spaces.
+    Precautions come from the plants in the user's spaces. Only today's
+    precautions become rows — upcoming alert days are summarized in one
+    'Esta semana' line under the list (see weather_extras.week_mentions).
     """
     today = timezone.localdate()
     if days is None:
@@ -47,6 +49,8 @@ def todo_items(user, days=None):
     by_date = {d.date: d for d in days}
     items = []
     for p in precs:
+        if p.date != today:
+            continue
         day = by_date.get(p.date)
         alerts = services.alerts_for_day(day) if day else []
         meta = services.day_label(p.date, today)

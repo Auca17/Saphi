@@ -13,15 +13,6 @@
     <h3 class="wx"><svg class="ic sm" aria-hidden="true"><use href="#{{ item.icon }}"/></svg><span>{% gloss item.short %}</span></h3>
     <p>{% gloss item.meta %}</p>
   </div>
-  <form method="post" action="{% url "task-snooze" item.key %}"
-        hx-post="{% url "task-snooze" item.key %}"
-        hx-target="closest .row" hx-swap="delete">
-    {% csrf_token %}
-    <button class="icon-btn" type="submit"
-            aria-label="{% blocktranslate %}Posponer “{{ item.short }}” hasta mañana{% endblocktranslate %}">
-      <svg class="ic sm"><use href="#i-x"/></svg>
-    </button>
-  </form>
   {% if item.url %}
   <a class="icon-btn" href="{{ item.url }}"
      aria-label="{% blocktranslate %}Abrir detalle de “{{ item.short }}”{% endblocktranslate %}">
