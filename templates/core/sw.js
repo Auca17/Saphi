@@ -9,6 +9,9 @@ const VERSION = "{{ sw_version }}";
 const CACHE = "saphi-" + VERSION;
 const OFFLINE_URL = "/offline/";
 const NAV_TIMEOUT_MS = 3000;
+// Pages that are never kept for offline use: the full data export, account
+// deletion, staff admin and the login flow (one-time codes).
+const NEVER_CACHE_PREFIXES = ["/perfil/datos.json", "/perfil/borrar/", "/admin/", "/entrar/"];
 
 const SHELL = [
   "/",
@@ -34,15 +37,27 @@ self.addEventListener("activate", (event) => {
   );
 });
 
-// The logout and account-deletion pages post this; drop every cache so
-// nothing from the session can leak to whoever uses the device next.
+// Logout, account deletion and the login page post this; drop every cache
+// so nothing from a session can leak to whoever uses the device next, then
+// restore the public shell so the offline fallback keeps working.
 self.addEventListener("message", (event) => {
   if (event.data === "CLEAR_CACHES") {
     event.waitUntil(
-      caches.keys().then((keys) => Promise.all(keys.map((key) => caches.delete(key))))
+      caches
+        .keys()
+        .then((keys) => Promise.all(keys.map((key) => caches.delete(key))))
+        .then(() => caches.open(CACHE))
+        .then((cache) => cache.addAll(SHELL))
     );
   }
 });
+
+function cacheablePage(request, response) {
+  if (!response.ok) return false;
+  if ((response.headers.get("Cache-Control") || "").includes("no-store")) return false;
+  const path = new URL(request.url).pathname;
+  return !NEVER_CACHE_PREFIXES.some((prefix) => path.startsWith(prefix));
+}
 
 /* Pages: network first, but a patio signal is slow — after ~3 s fall back
    to the last cached copy of that page, else the friendly offline page. */
@@ -52,7 +67,7 @@ function networkFirstPage(request) {
   return fetch(request, { signal: controller.signal })
     .then((response) => {
       clearTimeout(timer);
-      if (response.ok) {
+      if (cacheablePage(request, response)) {
         const copy = response.clone();
         caches.open(CACHE).then((cache) => cache.put(request, copy));
       }

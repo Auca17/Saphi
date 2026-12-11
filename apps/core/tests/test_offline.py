@@ -116,3 +116,34 @@ class TestCacheClearingOnSignOut:
         html = client.get("/cuenta-borrada/").content.decode()
         assert "caches.keys()" in html
         assert "CLEAR_CACHES" in html
+
+
+class TestNoCrossUserPageCache:
+    """Cached pages must never carry one user's data to the next person."""
+
+    def _sw(self, client):
+        return client.get("/sw.js").content.decode()
+
+    def test_no_store_responses_are_never_cached(self, client):
+        # /perfil/datos.json (the full data export) is @never_cache.
+        assert 'includes("no-store")' in self._sw(client)
+
+    def test_sensitive_paths_are_excluded_from_the_page_cache(self, client):
+        sw = self._sw(client)
+        for path in ("/perfil/datos.json", "/perfil/borrar/", "/admin/", "/entrar/"):
+            assert f'"{path}"' in sw, path
+        assert "NEVER_CACHE_PREFIXES" in sw
+
+    def test_wiping_caches_restores_the_public_shell(self, client):
+        # Otherwise the offline fallback page is gone until the next install.
+        sw = self._sw(client)
+        handler = sw[sw.index('"CLEAR_CACHES"') :]
+        assert "addAll(SHELL)" in handler
+
+    def test_login_page_clears_caches_left_by_an_expired_session(self, client):
+        # A 60-day session can expire without logout; the next person to
+        # sign in on that phone must not find the previous user's pages.
+        html = client.get("/entrar/").content.decode()
+        assert "CLEAR_CACHES" in html
+        title = html[html.index("<title>") : html.index("</title>")]
+        assert "<script" not in title and "CLEAR_CACHES" not in title
