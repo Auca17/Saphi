@@ -6,10 +6,13 @@ owner's email, other spaces, or edit endpoints. Lookups are rate-limited
 per client IP to slow token enumeration, and every response is noindexed.
 """
 
+import hashlib
 from collections import Counter
 
+from django.core.cache import cache
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, render
+from django.utils.text import slugify
 from django.views.decorators.http import require_GET
 
 from apps.accounts.rate_limit import client_ip
@@ -19,9 +22,11 @@ from apps.waitlist.models import Signup
 
 from . import rate_limit
 from .models import ShareLink
+from .postal import postal_svg
 from .render import plan_svg
 
 NOINDEX = {"X-Robots-Tag": "noindex"}
+_POSTAL_TTL = 30 * 24 * 3600  # a month; the versioned key does the eviction
 
 
 def _too_many():
@@ -84,3 +89,49 @@ def public_space(request, token):
     response = render(request, "share/public.html", ctx)
     response["X-Robots-Tag"] = NOINDEX["X-Robots-Tag"]
     return response
+
+
+def _postal_key(link: ShareLink, ctx: dict, fmt: str) -> str:
+    """Cache key versioned by everything that can change the postal:
+    space + placement timestamps (and pk set, for deletions), the opt-in
+    name flag, and the nursery credit."""
+    parts = [
+        str(link.pk),
+        ctx["space"].updated_at.isoformat(),
+        ",".join(f"{p.pk}:{p.updated_at.isoformat()}" for p in ctx["placements"]),
+        str(link.show_name),
+        ctx["owner_name"] or "",
+        ctx["nursery_name"] or "",
+        fmt,
+    ]
+    digest = hashlib.sha256("|".join(parts).encode()).hexdigest()[:32]
+    return f"share:postal:{digest}"
+
+
+def _postal(request, token, fmt: str):
+    link = _lookup_link(request, token)
+    if link is None:
+        return _too_many()
+    ctx = _share_context(link)
+    key = _postal_key(link, ctx, fmt)
+    data = cache.get(key)
+    if data is None:
+        svg = postal_svg(
+            ctx["space"],
+            ctx["placements"],
+            stats=ctx["stats"],
+            owner_name=ctx["owner_name"],
+            nursery_name=ctx["nursery_name"],
+        )
+        data = svg.encode()
+        cache.set(key, data, _POSTAL_TTL)
+    slug = slugify(ctx["space"].name) or "patio"
+    response = HttpResponse(data, content_type="image/svg+xml")
+    response["Content-Disposition"] = f'attachment; filename="saphi-{slug}.{fmt}"'
+    response["X-Robots-Tag"] = NOINDEX["X-Robots-Tag"]
+    return response
+
+
+@require_GET
+def postal_svg_view(request, token):
+    return _postal(request, token, "svg")
