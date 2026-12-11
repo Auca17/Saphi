@@ -4,6 +4,7 @@ the sandbox page itself. JSON lives in api.py."""
 from datetime import timedelta
 
 from django.contrib.auth.decorators import login_required
+from django.db.models import Count
 from django.http import Http404, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -29,7 +30,7 @@ def space_list(request, kind):
     The Cosecha tab also renders the harvest timeline and the per-space
     'Cosechas' season summary for every harvest space (PRD CR-11)."""
     meta = _KIND_META[kind]
-    spaces = list(request.user.spaces.filter(kind=kind))
+    spaces = list(request.user.spaces.filter(kind=kind).annotate(plant_count=Count("placements")))
     timelines = None
     if kind == Space.Kind.HARVEST:
         timelines = [
