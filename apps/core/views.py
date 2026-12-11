@@ -18,7 +18,7 @@ from apps.weather import views as wx_views
 from apps.weather.models import Forecast
 from saphi_art.descriptors import SPECIES
 
-from .pwa import SHELL_STATIC, sw_version
+from .pwa import SHELL_STATIC, SHORTCUT_URLS, sw_version
 
 
 def healthz(request):
@@ -48,7 +48,7 @@ def service_worker(request):
     response = render(
         request,
         "core/sw.js",
-        {"sw_version": sw_version(), "shell_static": SHELL_STATIC},
+        {"sw_version": sw_version(), "shell_static": SHELL_STATIC, "shortcuts": SHORTCUT_URLS},
         content_type="application/javascript",
     )
     response["Service-Worker-Allowed"] = "/"
@@ -104,6 +104,15 @@ def inicio(request):
     greeting = (
         _("Buen día") if hour < 12 else _("Buenas tardes") if hour < 19 else _("Buenas noches")
     )
+    # The little sky next to the greeting follows local time; on alert
+    # days it takes the hazard tint so the weather reads at a glance.
+    sky_kind = "day" if 7 <= hour < 18 else "dusk" if 18 <= hour < 21 else "night"
+    sky_alert = bool(day_entries and day_entries[0]["date"] == today and day_entries[0]["alerts"])
+
+    # Done rows still render (aria-checked) but rest inside the collapsed
+    # 'Hechas hoy' tray — the open list only shows what still needs doing.
+    pending = [i for i in items if not i["done"]]
+    done_items = [i for i in items if i["done"]]
 
     # Crops sowable this month (southern hemisphere months are stored as-is).
     # Filtered in Python — JSONField contains works on Postgres, not SQLite.
@@ -119,13 +128,17 @@ def inicio(request):
         {
             "nav_active": "inicio",
             "greeting": greeting,
+            "sky_kind": sky_kind,
+            "sky_alert": sky_alert,
             "date_str": date_format(today, r"l j \d\e F").capitalize(),
             "zone_missing": not user.zone,
             "zone_label": user.get_zone_display() if user.zone else "",
             "zone_choices": Zone.choices,
             "days": day_entries,
             "items": items,
-            "shown": items if expanded else items[:3],
+            "shown": pending if expanded else pending[:3],
+            "done_items": done_items,
+            "pending_count": len(pending),
             "expanded": expanded,
             "done_count": sum(1 for i in items if i["done"]),
             "sow": sow[:5],

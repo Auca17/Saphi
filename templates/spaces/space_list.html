@@ -19,6 +19,7 @@
   {% for s in spaces %}
   <div class="space-card">
     <a class="row space-row" href="{% url "sandbox" s.pk %}">
+      <span class="space-thumb" aria-hidden="true">{{ s.preview }}</span>
       <div class="grow">
         <h2>{{ s.name }}</h2>
         <p class="mono">{{ s.dims_label }} ·
@@ -35,6 +36,17 @@
 </section>
 {% else %}
 <section class="panel glass empty-cta">
+  <div class="empty-art" aria-hidden="true">
+    {% if kind == "garden" %}
+      {% plant_art "lavandula-angustifolia" "flor" size=52 %}
+      {% plant_art "hydrangea-macrophylla" "flor" size=42 %}
+      {% plant_art "agapanthus-praecox" "flor" size=48 %}
+    {% else %}
+      {% plant_art "solanum-lycopersicum" "fruto" size=52 %}
+      {% plant_art "lactuca-sativa" "fruto" size=42 %}
+      {% plant_art "fragaria-x-ananassa" "fruto" size=48 %}
+    {% endif %}
+  </div>
   <div>
     <h2>{% if kind == "garden" %}{% translate "Todavía no dibujaste tu jardín" %}{% else %}{% translate "Todavía no dibujaste tu huerta" %}{% endif %}</h2>
     <p class="muted">{% translate "Creá tu primer espacio en un minuto, o mirá cómo funciona con un ejemplo." %}</p>

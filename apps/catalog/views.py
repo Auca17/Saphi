@@ -69,6 +69,8 @@ def plant_detail(request, slug):
             "relations": relations,
             "ph_text": ph_text,
             "sowing_labels": [str(MONTHS[m - 1]) for m in plant.sowing_months],
+            # Harvest species hero at fruit; garden species at flower.
+            "hero_stage": "fruto" if plant.kind == Plant.Kind.HARVEST else "flor",
         },
     )
 

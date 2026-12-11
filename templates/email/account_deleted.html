@@ -1,0 +1,14 @@
+{% extends "email/base.html" %}
+{% load i18n %}
+
+{% block preheader %}{% translate "Borramos tu cuenta y todo lo que tenías guardado." %}{% endblock %}
+
+{% block content %}
+<h1 class="e-ink" style="margin:0 0 10px;font-family:'Bricolage Grotesque','Segoe UI',system-ui,sans-serif;font-size:22px;line-height:28px;font-weight:700;color:#1B2620;">{% translate "Tu cuenta quedó borrada" %}</h1>
+<p class="e-mut" style="margin:0 0 16px;font-family:Figtree,'Segoe UI',system-ui,sans-serif;font-size:15px;line-height:22px;color:#4F5E54;">
+  {% translate "Borramos tu cuenta, tus espacios, tus plantas y todo lo que tenías guardado. Gracias por haber pasado por Saphi." %}
+</p>
+<p class="e-mut" style="margin:0;font-family:Figtree,'Segoe UI',system-ui,sans-serif;font-size:13px;line-height:19px;color:#4F5E54;">
+  {% blocktranslate %}Si no pediste borrarla o fue un error, escribinos a {{ founder_email }}.{% endblocktranslate %}
+</p>
+{% endblock %}

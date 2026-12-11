@@ -1,0 +1,107 @@
+"""Install prompt: the card markup, its timing rules and the motion budget.
+
+The prompt is a self-contained partial (one include line in base.html) plus
+its own CSS/JS. These pins check the rendering rules: hidden by default,
+both copy variants present, the 30-day dismissal, the space-moment gate and
+the reduced-motion budget.
+"""
+
+import re
+
+import pytest
+from django.conf import settings
+
+pytestmark = pytest.mark.django_db
+
+ROOT = settings.BASE_DIR
+PARTIAL = ROOT / "templates" / "partials" / "install_prompt.html"
+JS = ROOT / "static" / "js" / "install_prompt.js"
+CSS = ROOT / "static" / "css" / "install_prompt.css"
+
+
+def render(client):
+    return client.get("/").content.decode()
+
+
+class TestPartial:
+    def test_base_renders_the_card_hidden_with_its_assets(self, client):
+        html = render(client)
+        assert html.count('id="install-prompt"') == 1
+        assert 'id="install-prompt" hidden' in html.replace("\n", " ")
+        assert "css/install_prompt.css" in html
+        assert "js/install_prompt.js" in html
+
+    def test_copy_is_rioplatense_and_names_the_payoff(self, client):
+        html = render(client)
+        assert "Instalá Saphi" in html
+        assert "granizo" in html
+        # iOS gets the Share → Add to Home Screen hint instead
+        assert "Compartir" in html and "Agregar" in html and "inicio" in html
+        # dismissable, with an accessible name
+        assert "data-ip-dismiss" in html and "aria-label" in html
+
+    def test_both_variants_are_marked(self, client):
+        html = render(client)
+        assert "data-ip-native" in html
+        assert "data-ip-ios" in html
+        assert "data-ip-install" in html
+
+
+class TestScript:
+    @classmethod
+    def setup_class(cls):
+        cls.js = JS.read_text(encoding="utf-8")
+
+    def test_captures_beforeinstallprompt_without_firing_it(self):
+        assert "beforeinstallprompt" in self.js
+        assert "preventDefault" in self.js
+        assert re.search(r"\.prompt\s*\(", self.js)
+
+    def test_never_shows_when_already_installed(self):
+        assert "display-mode: standalone" in self.js
+        assert "navigator.standalone" in self.js
+
+    def test_waits_for_the_moment_of_value(self):
+        """The card is gated on having a space: reaching a sandbox
+        (/espacios/<id>/) sets the flag; the prompt only reads flags from
+        earlier visits, so it can never appear on a first visit."""
+        assert re.search(r"/espacios/\\d\+", self.js) or "/espacios/" in self.js
+        assert "localStorage" in self.js
+        # the sandbox page returns before any show() path
+        assert re.search(r"espacios[\s\S]{0,200}return", self.js)
+
+    def test_dismissal_is_remembered_for_thirty_days(self):
+        assert re.search(r"30 \* 24 \* 60 \* 60 \* 1000|2592000000", self.js)
+
+    def test_storage_failures_are_swallowed(self):
+        # private-mode Safari throws on localStorage — the page must not
+        assert re.search(r"try\s*\{[^}]*localStorage", self.js) or "catch" in self.js
+
+    def test_ios_gets_the_share_hint(self):
+        assert "Safari" in self.js
+        assert "data-ip-ios" in self.js
+
+
+class TestStyles:
+    @classmethod
+    def setup_class(cls):
+        cls.css = CSS.read_text(encoding="utf-8")
+
+    def test_motion_stops_under_reduced_motion(self):
+        assert "prefers-reduced-motion" in self.css
+
+    def test_keyframes_stay_compositor_cheap(self):
+        allowed = {"transform", "opacity", "stroke-dashoffset"}
+        for m in re.finditer(r"@keyframes\s+([\w-]+)\s*\{", self.css):
+            depth, i = 1, m.end()
+            while depth:
+                if self.css[i] == "{":
+                    depth += 1
+                elif self.css[i] == "}":
+                    depth -= 1
+                i += 1
+            props = set(re.findall(r"([a-zA-Z-]+)\s*:", self.css[m.end() : i - 1]))
+            assert props <= allowed, f"{m.group(1)} animates {props - allowed}"
+
+    def test_card_is_fixed_and_dismissible_sized(self):
+        assert "position: fixed" in self.css or "position:fixed" in self.css

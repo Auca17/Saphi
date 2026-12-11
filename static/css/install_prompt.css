@@ -1,0 +1,108 @@
+/* Install prompt — self-contained card above the bottom nav.
+   Motion budget: entrances under 450 ms on transform/opacity; the leaf
+   sway is an ambient 2.8 s loop; everything stops under reduced motion. */
+
+.install-prompt {
+  position: fixed;
+  z-index: 30; /* above .nav (z-index 20) */
+  left: 50%;
+  bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  width: min(436px, calc(100% - 24px));
+}
+
+.ip-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--r-lg);
+  border: 1px solid var(--glass-edge);
+  background: var(--glass-strong);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  box-shadow: var(--shadow);
+  /* entrance: rises 10 px and settles — "something new arrived" */
+  animation: ip-in 0.3s var(--ease) both;
+}
+
+@keyframes ip-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+.ip-leaf {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: #1f4a34; /* forest in both schemes — it is the app icon */
+  color: #f4f8f3;
+}
+
+.ip-leaf svg {
+  width: 26px;
+  height: 26px;
+  /* ambient sway: the mark is alive, like the plants in the sandbox */
+  transform-origin: 50% 80%;
+  animation: ip-sway 2.8s ease-in-out infinite alternate;
+}
+
+@keyframes ip-sway {
+  from { transform: rotate(-2.6deg); }
+  to { transform: rotate(2.6deg); }
+}
+
+.ip-copy { flex: 1; min-width: 0; }
+.ip-title {
+  margin: 0;
+  font-family: var(--f-display);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.ip-sub {
+  margin: 2px 0 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ink-2);
+}
+
+.ip-cta {
+  flex: none;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--forest);
+  color: var(--forest-ink);
+  font: 600 14px var(--f-body);
+  cursor: pointer;
+  transition: transform 0.1s var(--ease);
+}
+.ip-cta:active { transform: scale(0.96); }
+.ip-cta:focus-visible,
+.ip-close:focus-visible { outline: 2px solid var(--leaf); outline-offset: 2px; }
+
+.ip-close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: -8px -8px -8px 0;
+  border: 0;
+  background: none;
+  color: var(--ink-3);
+  cursor: pointer;
+  border-radius: 50%;
+}
+.ip-close svg { width: 18px; height: 18px; }
+.ip-close:hover { color: var(--ink); }
+.ip-close:active { transform: scale(0.96); }
+
+@media (prefers-reduced-motion: reduce) {
+  .ip-card, .ip-leaf svg { animation: none; }
+}

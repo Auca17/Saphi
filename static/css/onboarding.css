@@ -23,6 +23,12 @@
 .dots i.on { width: 20px; background: var(--forest); }
 .guide h1 { font-size: 24px; }
 .guide form { display: flex; flex-direction: column; gap: 16px; }
+/* each step slides in like a card dealt from the next; the dots above
+   already animate their width between steps */
+#step-form { animation: slideIn .3s var(--ease) both; }
+@keyframes slideIn {
+  from { opacity: 0; transform: translateX(var(--dx, 24px)); }
+}
 
 .guide-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .guide-nav .link {
@@ -58,6 +64,13 @@
   transition: border-color .2s var(--ease), opacity .2s;
 }
 .guide-plant:has(input:checked) { border-color: var(--leaf); }
+/* checking a card "plants" its art: it drops in and settles on the soil */
+.guide-plant:has(input:checked) .guide-art > * { animation: plant-in .4s var(--ease); }
+@keyframes plant-in {
+  0% { transform: translateY(-16px) scale(1.08); opacity: 0; }
+  60% { transform: translateY(2px) scale(.97); opacity: 1; }
+  100% { transform: none; }
+}
 .guide-plant:has(input:disabled) { opacity: .55; cursor: default; }
 .guide-plant input {
   appearance: none; -webkit-appearance: none;
@@ -91,16 +104,30 @@
   -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
 }
 .coach-card {
+  position: relative;
   width: 100%; max-width: 420px;
   border-radius: 28px; padding: 22px 20px 18px;
   background: var(--glass-strong);
   display: flex; flex-direction: column; gap: 14px;
   animation: rise .5s var(--ease) both;
 }
+/* a small pointing hand hovers over the card's top edge, tapping — the
+   same "you can touch this" cue the prototype sells with cursor styles */
+.coach-card::before {
+  content: ""; position: absolute; top: -30px; left: 26px;
+  width: 46px; height: 52px; pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 72'%3E%3Cpath d='M30 66a13 13 0 0 1-13-13V29l-8-4.6a5.5 5.5 0 0 1 6-9.2l5 3V8a5.5 5.5 0 0 1 11 0v14h2V15a5 5 0 0 1 10 0v10h2v-7a5 5 0 0 1 10 0v27a17 17 0 0 1-17 17z' fill='%23F6E7CE' stroke='%231F4A34' stroke-width='3' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat center / contain;
+  animation: hand-point 1.4s ease-in-out infinite;
+}
+@keyframes hand-point {
+  0%, 100% { transform: translateY(-3px); }
+  50% { transform: translateY(7px); }
+}
 .coach-card h2 { font-size: 22px; }
 .coach-card p { color: var(--ink-2); }
 .coach-card .btn { align-self: flex-end; padding: 0 22px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .coach-card { animation: none; }
+  .coach-card, #step-form, .coach-card::before,
+  .guide-plant:has(input:checked) .guide-art > * { animation: none; }
 }

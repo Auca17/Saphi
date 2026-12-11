@@ -10,14 +10,15 @@
     <h1>{{ greeting }}</h1>
     <p class="muted">{{ date_str }}</p>
   </div>
+  {% include "core/_greet_sky.html" with kind=sky_kind tint=sky_alert %}
 </header>
 
 <section class="section" aria-labelledby="today-h">
   <div class="section-head">
     <h2 id="today-h">{% translate "Hoy" %}</h2>
-    <span class="faint num">{{ done_count }}/{{ items|length }}</span>
+    <span class="faint num" id="hoy-count">{{ done_count }}/{{ items|length }}</span>
   </div>
-  <div class="panel glass">
+  <div class="panel glass" id="today-panel">
     <div class="stg">
       {% for item in shown %}
         {% include item.template %}
@@ -25,17 +26,35 @@
         <div class="row"><p class="muted pad">
           {% if zone_missing %}
             {% translate "Elegí tu zona más abajo para ver los avisos del clima." %}
+          {% elif done_items %}
+            {% translate "Todo hecho por hoy — el jardín respira." %}
           {% else %}
             {% translate "Hoy no hay tareas ni avisos. Saphi revisa el clima cada mañana." %}
           {% endif %}
         </p></div>
       {% endfor %}
     </div>
-    {% if items|length > 3 %}
+    <details class="done-box"{% if not done_items %} hidden{% endif %}>
+      <summary>
+        <span>{% translate "Hechas hoy" %}</span>
+        <span class="num" id="done-count">{{ done_items|length }}</span>
+        <svg class="ic sm chev" aria-hidden="true"><use href="#i-chev"/></svg>
+      </summary>
+      <div class="done-list">
+        {% for item in done_items %}
+          {% include item.template %}
+        {% endfor %}
+      </div>
+    </details>
+    {% if pending_count > 3 %}
       {% if expanded %}
-        <a class="more-btn" href="{% url "inicio" %}">{% translate "Ver menos" %}<svg class="ic sm up"><use href="#i-chev"/></svg></a>
+        <a class="more-btn" href="{% url "inicio" %}"
+           hx-get="{% url "inicio" %}" hx-target="#today-panel" hx-select="#today-panel"
+           hx-swap="outerHTML" hx-push-url="true">{% translate "Ver menos" %}<svg class="ic sm up"><use href="#i-chev"/></svg></a>
       {% else %}
-        <a class="more-btn" href="{% url "inicio" %}?tareas=1">{% translate "Ver todas" %} ({{ items|length }})<svg class="ic sm"><use href="#i-chev"/></svg></a>
+        <a class="more-btn" href="{% url "inicio" %}?tareas=1"
+           hx-get="{% url "inicio" %}?tareas=1" hx-target="#today-panel" hx-select="#today-panel"
+           hx-swap="outerHTML" hx-push-url="true">{% translate "Ver todas" %} ({{ pending_count }})<svg class="ic sm"><use href="#i-chev"/></svg></a>
       {% endif %}
     {% endif %}
   </div>
@@ -48,7 +67,7 @@
   </div>
   <div class="sow">
     {% for s in sow %}
-      <a class="glass" href="{% url "plant-detail" s.plant.slug %}">
+      <a class="glass" href="{% url "plant-detail" s.plant.slug %}" style="--i:{{ forloop.counter0 }}">
         {% if s.art %}
           <span class="sow-art" aria-hidden="true">{% plant_art s.art "brote" size=30 %}</span>
         {% else %}
@@ -90,7 +109,7 @@
         <a class="fday{% if d.alerts %} alert{% endif %}"
            href="{% url "weather-day" d.date|date:"Y-m-d" %}"
            hx-get="{% url "weather-day" d.date|date:"Y-m-d" %}"
-           hx-target="#day-sheet" hx-swap="innerHTML"
+           hx-target="#day-sheet-body" hx-swap="innerHTML"
            aria-label="{{ d.aria }}">
           <b>{{ d.label }}</b>
           {% include "weather/_wx_icon.html" with icon=d.icon %}
@@ -108,7 +127,12 @@
     {% endif %}
   </div>
   {% endif %}
-  <div id="day-sheet"></div>
+  <div class="scrim" id="day-scrim" hidden></div>
+  <section class="sheet" id="day-sheet" role="dialog" aria-modal="true" aria-hidden="true"
+           aria-label="{% translate "Clima del día" %}">
+    <div class="grab" aria-hidden="true"></div>
+    <div class="sheet-body" id="day-sheet-body"></div>
+  </section>
 </section>
 {% endblock %}
 

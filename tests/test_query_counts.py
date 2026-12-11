@@ -31,7 +31,7 @@ MAX_QUERIES = {
     "plant-detail": 6,
     "glossary": 4,
     "inicio": 12,  # +1: care tasks (harvest PR) read the user's placements once
-    "jardin": 6,
+    "jardin": 7,  # +1: placements__plant prefetch for the card plan previews
     "sandbox": 12,
     "api-space": 12,
     "api-roots": 6,

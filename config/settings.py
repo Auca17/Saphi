@@ -187,6 +187,9 @@ else:
         "EMAIL_USE_TLS) when DEBUG is off. See docs/DEPLOY.md."
     )
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="Saphi <hola@saphi.example>")
+# Absolute site URL for links inside transactional emails (no request is
+# around to build one). Empty locally — templates drop the CTA link then.
+SITE_URL = env("SITE_URL", default="")
 
 # Public contact shown on the privacy page (Ley 25.326 deletion requests).
 FOUNDER_CONTACT_EMAIL = env("FOUNDER_CONTACT_EMAIL", default="hola@saphi.example")

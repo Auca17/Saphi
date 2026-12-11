@@ -7,7 +7,14 @@
 
 {% block content %}
 <header class="me">
-  <div class="avatar" aria-hidden="true"><svg class="ic"><use href="#i-sprout"/></svg></div>
+  <div class="avatar" aria-hidden="true">
+    <svg class="lvl-ring" viewBox="0 0 56 56">
+      <circle class="lvl-track" cx="28" cy="28" r="26"/>
+      <circle class="lvl-arc" cx="28" cy="28" r="26"
+              style="stroke-dasharray:{{ ring_fill }} 163.4; --arc-off:-{{ ring_fill }}"/>
+    </svg>
+    <svg class="ic"><use href="#i-sprout"/></svg>
+  </div>
   <div class="grow">
     <h1>{{ level.name }}</h1>
   </div>
