@@ -32,6 +32,12 @@ def _rng(sp, stage):
     return u
 
 
+def _t(tip, i, inner):
+    """Wrap a leaf in its phase-staggered tip-flutter group (a/b/c), so the
+    leaf tips ripple around their own base while the plant body stays put."""
+    return f'<g class="{tip}{"abc"[i % 3]}">{inner}</g>' if tip else inner
+
+
 def _stem(x1, y1, x2, y2, w=2.4, color=STEM):
     return (
         f'<path d="M{N(x1)} {N(y1)} {N(x2)} {N(y2)}" '
@@ -323,7 +329,7 @@ def _tree_round(sp, stage, sc, cls, rng):
     return "".join(out)
 
 
-def tree(sp, stage, sc, cls):
+def tree(sp, stage, sc, cls, tip=""):
     rng = _rng(sp, stage)
     if sp.crown == "spread":
         return _tree_spread(sp, stage, sc, cls, rng)
@@ -335,7 +341,7 @@ def tree(sp, stage, sc, cls):
 # --- Shrubs and herbs ---------------------------------------------------------
 
 
-def shrub(sp, stage, sc, cls):
+def shrub(sp, stage, sc, cls, tip=""):
     h = 92 * sp.height_ratio * sc
     top = SY - h
     rng = _rng(sp, stage)
@@ -390,9 +396,12 @@ def shrub(sp, stage, sc, cls):
     return "".join(out)
 
 
-def perennial(sp, stage, sc, cls):
+def perennial(sp, stage, sc, cls, tip=""):
     if sp.habit == "rosette":  # strawberry: low trifoliate rosette
-        out = [leaf(sp.leaf_shape, sp.leaf_color, CX, SY - 2, -78 + i * 30, 2.1) for i in range(6)]
+        out = [
+            _t(tip, i, leaf(sp.leaf_shape, sp.leaf_color, CX, SY - 2, -78 + i * 30, 2.1))
+            for i in range(6)
+        ]
         anchors = [(CX - 16, SY - 22), (CX + 15, SY - 21), (CX + 1, SY - 29)]
         if stage == "flor":
             out.append(_blooms(sp, stage, anchors, s=0.85, cls=cls))
@@ -422,7 +431,7 @@ def perennial(sp, stage, sc, cls):
     return "".join(out)
 
 
-def climber(sp, stage, sc, cls):
+def climber(sp, stage, sc, cls, tip=""):
     h = 92 * sp.height_ratio * sc
     top = SY - h
     out = [
@@ -464,14 +473,14 @@ def climber(sp, stage, sc, cls):
     return "".join(out)
 
 
-def grass(sp, stage, sc, cls):
+def grass(sp, stage, sc, cls, tip=""):
     h = 82 * sp.height_ratio * sc
     rng = _rng(sp, stage)
     out = []
     for i in range(13):
         a = -90 + (i - 6) * 13 + rng(-4, 4)
         s = (h / 17) * rng(0.5, 0.75)
-        out.append(leaf("linear", sp.leaf_color, CX, SY, a, s))
+        out.append(_t(tip, i, leaf("linear", sp.leaf_color, CX, SY, a, s)))
     for dx in (-8, 0, 9):  # flowering culms
         out.append(_stem(CX, SY, CX + dx, SY - h, 1.4))
     anchors = [(CX - 8, SY - h), (CX, SY - h - 4), (CX + 9, SY - h)]
@@ -479,18 +488,18 @@ def grass(sp, stage, sc, cls):
     return "".join(out)
 
 
-def bulb_strap(sp, stage, sc, cls):
+def bulb_strap(sp, stage, sc, cls, tip=""):
     h = 84 * sp.height_ratio * sc
     rng = _rng(sp, stage)
     out = []
     if sp.root_type == "bulb":  # onion: tight fan of upright hollow quills
         for i in range(6):
             a = -90 + (i - 2.5) * 13 + rng(-3, 3)
-            out.append(leaf("strap", sp.leaf_color, CX, SY, a, (h / 21) * rng(0.75, 1)))
+            out.append(_t(tip, i, leaf("strap", sp.leaf_color, CX, SY, a, (h / 21) * rng(0.75, 1))))
     else:  # agapanthus: wide fan of arching flat straps
         for i in range(9):
             a = -90 + (i - 4) * 21 + rng(-5, 5)
-            out.append(leaf("strap", sp.leaf_color, CX, SY, a, (h / 22) * rng(0.7, 1)))
+            out.append(_t(tip, i, leaf("strap", sp.leaf_color, CX, SY, a, (h / 22) * rng(0.7, 1))))
     if stage in ("flor", "fruto"):
         out.append(_stem(CX, SY, CX, SY - h * 1.2, 1.8))
         out.append(_blooms(sp, stage, [(CX, SY - h * 1.2)], s=1.3, cls=cls))
@@ -504,11 +513,11 @@ def bulb_strap(sp, stage, sc, cls):
     return "".join(out)
 
 
-def veg_leaf(sp, stage, sc, cls):
+def veg_leaf(sp, stage, sc, cls, tip=""):
     s = 1.4 * sc + 0.45
-    out = [
-        leaf(sp.leaf_shape, sp.leaf_color, CX, SY - 1, a, s)
-        for a in (-90, -60, -120, -30, -150, 0, 180, -15, -165)
+    out = [  # outer leaves: the tips ripple; the head's base stays still
+        _t(tip, i, leaf(sp.leaf_shape, sp.leaf_color, CX, SY - 1, a, s))
+        for i, a in enumerate((-90, -60, -120, -30, -150, 0, 180, -15, -165))
     ]
     out += [  # inner leaves: the head fills in
         leaf(sp.leaf_shape, sp.leaf_color, CX, SY - 8, a, s * 0.7) for a in (-75, -105, -45, -135)
@@ -528,7 +537,7 @@ def veg_leaf(sp, stage, sc, cls):
     return "".join(out)
 
 
-def veg_bush(sp, stage, sc, cls):
+def veg_bush(sp, stage, sc, cls, tip=""):
     rng = _rng(sp, stage)
     if sp.habit == "creeping":  # zapallito: low sprawl, huge lobed leaves
         out = [
@@ -583,7 +592,7 @@ def veg_bush(sp, stage, sc, cls):
     return "".join(out)
 
 
-def veg_vine(sp, stage, sc, cls):
+def veg_vine(sp, stage, sc, cls, tip=""):
     """Tomato: bushy vine tied to a stake, serrated leaves, fruit trusses."""
     h = 92 * sp.height_ratio * sc
     top = SY - h
@@ -623,12 +632,14 @@ def veg_vine(sp, stage, sc, cls):
     return "".join(out)
 
 
-def veg_root(sp, stage, sc, cls):
+def veg_root(sp, stage, sc, cls, tip=""):
     out = []
     rng = _rng(sp, stage)
     for i in range(9):
-        a = -90 + (i - 4) * 22 + rng(-6, 6)
-        out.append(leaf(sp.leaf_shape, sp.leaf_color, CX, SY - 1, a, 1.45 * sc + 0.35))
+        # a fan of +-60 deg keeps every frond (and its pinnae, and the wind
+        # sway) above the soil line; wider fans dipped foliage underground
+        a = -90 + (i - 4) * 15 + rng(-5, 5)
+        out.append(_t(tip, i, leaf(sp.leaf_shape, sp.leaf_color, CX, SY - 1, a, 1.45 * sc + 0.35)))
     if stage == "flor":  # white lacy umbel on a thin stalk
         out.append(_stem(CX, SY - 4, CX, SY - 58 * sc, 1.6))
         out.append(_blooms(sp, stage, [(CX, SY - 58 * sc)], s=0.95, cls=cls))
@@ -637,7 +648,7 @@ def veg_root(sp, stage, sc, cls):
     return "".join(out)
 
 
-def aromatic(sp, stage, sc, cls):
+def aromatic(sp, stage, sc, cls, tip=""):
     rng = _rng(sp, stage)
     if sp.habit == "cushion":  # lavender: needle mound + many bare purple spikes
         out = [
@@ -689,16 +700,19 @@ def aromatic(sp, stage, sc, cls):
         return "".join(out)
     if sp.leaf_shape == "feathery":  # fennel: tall wiry stems + flat umbels
         h = 84 * sp.height_ratio * sc
-        out = [leaf("feathery", sp.leaf_color, CX, SY, a, 1.0) for a in (-115, -95, -70, -40, -140)]
+        out = [
+            _t(tip, i, leaf("feathery", sp.leaf_color, CX, SY, a, 1.0))
+            for i, a in enumerate((-115, -95, -70, -40, -140))
+        ]
         tops = []
         for dx in (-8, 5):
             bend = dx * 0.6
-            tip = (CX + dx + bend, SY - h + abs(dx))
+            tip_ = (CX + dx + bend, SY - h + abs(dx))
             out.append(
-                f'<path d="M{CX} {SY}Q{CX + dx} {N(SY - h * 0.55)} {N(tip[0])} '
-                f'{N(tip[1])}" stroke="{STEM}" fill="none" stroke-width="2"/>'
+                f'<path d="M{CX} {SY}Q{CX + dx} {N(SY - h * 0.55)} {N(tip_[0])} '
+                f'{N(tip_[1])}" stroke="{STEM}" fill="none" stroke-width="2"/>'
             )
-            tops.append(tip)
+            tops.append(tip_)
             for t in (0.4, 0.65):
                 out.append(
                     leaf(
@@ -739,7 +753,7 @@ def aromatic(sp, stage, sc, cls):
     return "".join(out)
 
 
-def tall_crop(sp, stage, sc, cls):
+def tall_crop(sp, stage, sc, cls, tip=""):
     h = 88 * sp.height_ratio * sc
     top = SY - h
     out = [_stem(CX, SY, CX, top, 3.6)]
@@ -773,7 +787,7 @@ DRAW = {
 STAGE_SCALE = {"crecimiento": 0.72, "flor": 1.0, "fruto": 1.0}
 
 
-def draw(sp, stage: str, cls: str) -> str:
+def draw(sp, stage: str, cls: str, tip: str = "") -> str:
     if stage == "brote":
         return sprout(sp)
-    return DRAW[sp.archetype](sp, stage, STAGE_SCALE[stage], cls)
+    return DRAW[sp.archetype](sp, stage, STAGE_SCALE[stage], cls, tip)

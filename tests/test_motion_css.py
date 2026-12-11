@@ -82,3 +82,18 @@ def test_no_layout_property_is_ever_animated():
         for name, body in keyframes(css):
             hit = animated_props(body) & LAYOUT_PROPS
             assert not hit, f"{src} :: {name} animates layout props {hit}"
+
+
+def test_zonda_gusts_never_fully_vanish():
+    """The Zonda icon went blank for ~1 s per loop and stayed blank under
+    reduced motion (the global rule parks animations on their end state)."""
+    import re
+    from pathlib import Path
+
+    css = Path("static/css/app.css").read_text(encoding="utf-8")
+    block = css[css.index("@keyframes wx-gust") :]
+    block = block[: block.index("}\n}") + 3] if "}\n}" in block else block[:400]
+    opacities = [float(v) for v in re.findall(r"opacity:\s*([0-9.]+)", block)]
+    assert opacities and min(opacities) >= 0.3, opacities
+    base = re.search(r"\.wx-gust\s*\{[^}]*opacity:\s*([0-9.]+)", css)
+    assert base and float(base.group(1)) >= 0.3

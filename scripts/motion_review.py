@@ -1,0 +1,373 @@
+"""Motion QA: frame contact sheets, per-element amplitude and render cost.
+
+Drives headless Chrome through the DevTools protocol (same harness as
+``scripts/measure_viewport.py``) against a running dev server seeded with
+``dev_qa_seed``. For each scene it can:
+
+- ``--sheets DIR``: capture a timed frame sequence of the scene's region
+  and tile it into one contact sheet PNG (frame timestamps underneath).
+- ``--amp``: measure per-element motion amplitude — the median grayscale
+  frame-to-frame diff (x10) inside each element's clip over ~10 s. Use it
+  to compare species/pieces before and after a motion change.
+- ``--perf``: diff ``Performance.getMetrics`` over a timed window so a
+  motion change can be checked for layout/paint storms.
+- ``--shots DIR``: one full-viewport frame per scene (375 px, mid-motion)
+  for the PR screenshots section — e.g. docs/screenshots/motion-*.png.
+
+Scenes: ``hero`` (landing patio wind, amplitude per plant), ``success``
+(signup success seedling sequence), ``inicio`` (5-day weather strip,
+amplitude per day icon), ``sheet`` (catalog plant sheet growth strip,
+amplitude per stage cell).
+
+Usage (dev server must be running, default port 8017):
+
+    uv run python manage.py runserver 8017
+    uv run python manage.py dev_qa_seed --email motion@saphi.test
+    uv run --with websocket-client python scripts/motion_review.py --sheets out/before
+    uv run --with websocket-client python scripts/motion_review.py --amp
+    uv run --with websocket-client python scripts/motion_review.py --only hero --amp --perf
+
+Chrome runs with a dedicated temp --user-data-dir and is terminated by
+PID (never by image name).
+"""
+
+import argparse
+import base64
+import io
+import json
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+sys.path.insert(0, "scripts")
+sys.path.insert(0, ".")
+from measure_viewport import Cdp, launch_chrome, manage, wait_for  # noqa: E402
+from PIL import Image, ImageChops, ImageDraw, ImageStat  # noqa: E402
+
+from saphi_art.descriptors import get_species  # noqa: E402
+from saphi_art.scene import _PLANTS  # noqa: E402
+
+EMAIL = "motion@saphi.test"
+
+# Landing hero plant columns, in paint order (see saphi_art/scene.py::_PLANTS).
+HERO_NAMES = [get_species(key).name.lower() for key, *_ in _PLANTS]
+
+
+def shot(cdp, session, clip):
+    """PNG screenshot of a page clip; returns a PIL image."""
+    data = cdp.call(
+        "Page.captureScreenshot",
+        {"format": "png", "clip": {**clip, "scale": 1}},
+        session,
+    )["data"]
+    return Image.open(io.BytesIO(base64.b64decode(data))).convert("RGB")
+
+
+def frames(cdp, session, clip, n, interval):
+    """A timed frame sequence of one clip: [(t_seconds, image), ...]."""
+    out = []
+    t0 = time.monotonic()
+    for i in range(n):
+        delay = t0 + i * interval - time.monotonic()
+        if delay > 0:
+            time.sleep(delay)
+        out.append((time.monotonic() - t0, shot(cdp, session, clip)))
+    return out
+
+
+def sheet(seq, path, cols=6, label=""):
+    """Tile a frame sequence into one contact sheet PNG."""
+    w, h = seq[0][1].size
+    rows = (len(seq) + cols - 1) // cols
+    img = Image.new("RGB", (cols * w, rows * (h + 18) + 20), "white")
+    d = ImageDraw.Draw(img)
+    d.text((4, 2), label, fill="black")
+    for i, (t, f) in enumerate(seq):
+        x, y = (i % cols) * w, 20 + (i // cols) * (h + 18)
+        img.paste(f, (x, y))
+        d.text((x + 4, y + h + 2), f"{t:.2f}s", fill="black")
+    img.save(path)
+    print("saved", path)
+
+
+def open_page(cdp, url, width=375, height=800, cookie=None, dark=False):
+    """New tab at ``url`` emulating a phone; returns (target_id, session_id)."""
+    target = cdp.call("Target.createTarget", {"url": "about:blank"})["targetId"]
+    s = cdp.call("Target.attachToTarget", {"targetId": target, "flatten": True})["sessionId"]
+    cdp.call(
+        "Emulation.setDeviceMetricsOverride",
+        {"width": width, "height": height, "deviceScaleFactor": 1, "mobile": True},
+        s,
+    )
+    cdp.call("Page.enable", session=s)
+    cdp.call("Network.enable", session=s)
+    if cookie:
+        cdp.call(
+            "Network.setCookie",
+            {"name": "sessionid", "value": cookie, "domain": "127.0.0.1", "path": "/"},
+            s,
+        )
+    sep = "&" if "?" in url else "?"
+    cdp.call("Page.navigate", {"url": f"{url}{sep}theme={'dark' if dark else 'light'}"}, s)
+    wait_for(cdp, s, 'document.readyState === "complete"')
+    time.sleep(0.4)
+    return target, s
+
+
+def rect(cdp, s, selector):
+    """Page-space bounding rect of the first element matching ``selector``."""
+    r = cdp.eval(
+        f"""(() => {{ const e = document.querySelector({json.dumps(selector)});
+        if (!e) return null; e.scrollIntoView({{block: 'center'}});
+        const b = e.getBoundingClientRect();
+        return {{x: b.x + scrollX, y: b.y + scrollY, width: b.width, height: b.height}}; }})()""",
+        s,
+    )
+    if not r:
+        raise RuntimeError(f"missing {selector}")
+    time.sleep(0.2)
+    return r
+
+
+def element_clips(cdp, s, specs):
+    """[(name, clip)] for a list of (name, css-selector) specs; skips misses."""
+    out = []
+    for name, sel in specs:
+        r = cdp.eval(
+            f"""(() => {{ const e = document.querySelector({json.dumps(sel)});
+            if (!e) return null; const b = e.getBoundingClientRect();
+            return {{x: b.x + scrollX, y: b.y + scrollY,
+                    width: b.width, height: b.height}}; }})()""",
+            s,
+        )
+        if r and r["width"] > 0 and r["height"] > 0:
+            out.append((name, r))
+    return out
+
+
+def amplitude(cdp, s, clips, n=100, interval=0.1, top_frac=1.0):
+    """Median grayscale frame-diff (x10) per named clip over ~n*interval s.
+
+    ``top_frac`` crops each clip to its top fraction (the hero plants move
+    above the soil line — roots and ground must not count).
+    """
+    clips = [(name, (c["x"], c["y"], c["width"], c["height"])) for name, c in clips]
+    series = {name: [] for name, _ in clips}
+    prev = {}
+    t0 = time.monotonic()
+    for i in range(n):
+        for name, (x, y, w, h) in clips:
+            box = {"x": x, "y": y, "width": w, "height": h * top_frac}
+            img = shot(cdp, s, box)
+            if name in prev:
+                diff = ImageStat.Stat(ImageChops.difference(img, prev[name]).convert("L")).mean[0]
+                series[name].append(round(diff * 10, 1))
+            prev[name] = img
+        delay = t0 + (i + 1) * interval - time.monotonic()
+        if delay > 0:
+            time.sleep(delay)
+    rows = []
+    for name, values in series.items():
+        if not values:
+            continue
+        med = sorted(values)[len(values) // 2]
+        rows.append((name, med, max(values), sum(1 for v in values if v == 0)))
+    return rows
+
+
+def print_amplitude(scene, rows):
+    print(f"\n{scene} amplitude (median frame-diff x10, higher = moves more)")
+    print(f"  {'element':<14}{'median':>8}{'max':>8}{'still':>8}")
+    for name, med, mx, still in sorted(rows, key=lambda r: -r[1]):
+        print(f"  {name:<14}{med:>8.1f}{mx:>8.1f}{still:>8}")
+
+
+def perf_metrics(cdp, s, seconds):
+    """Diff of Performance.getMetrics over ``seconds`` of animation.
+
+    Headless Chrome only produces frames when something asks for them, so
+    a rAF pump runs during the window — otherwise layout/paint counters
+    read ~0 even while CSS animations are active.
+    """
+    cdp.call("Performance.enable", session=s)
+    m0 = {m["name"]: m["value"] for m in cdp.call("Performance.getMetrics", session=s)["metrics"]}
+    cdp.eval("(()=>{let n=0;const p=()=>{if(++n<1e5)requestAnimationFrame(p)};p()})()", s)
+    time.sleep(seconds)
+    m1 = {m["name"]: m["value"] for m in cdp.call("Performance.getMetrics", session=s)["metrics"]}
+    keys = (
+        "ScriptDuration",
+        "TaskDuration",
+        "LayoutDuration",
+        "RecalcStyleDuration",
+        "LayoutCount",
+        "RecalcStyleCount",
+    )
+    return {k: round(m1.get(k, 0) - m0.get(k, 0), 3) for k in keys}
+
+
+def print_perf(scene, m, seconds):
+    per_frame = m["ScriptDuration"] / (seconds * 60) * 1000  # ms of script per ~60fps frame
+    print(
+        f"{scene:<10} {seconds:.0f}s window: script={m['ScriptDuration']:.3f}s "
+        f"({per_frame:.2f} ms/frame) layout={m['LayoutDuration']:.3f}s/{m['LayoutCount']} "
+        f"style={m['RecalcStyleDuration']:.3f}s/{m['RecalcStyleCount']} "
+        f"task={m['TaskDuration']:.3f}s"
+    )
+
+
+def submit_signup(cdp, s):
+    """Fill the waitlist form and submit via HTMX; wait for .success."""
+    cdp.eval(
+        """(() => { const f = document.querySelector('form');
+        const set = (n, v) => { const el = f.querySelector(`[name=${n}]`); if (el) el.value = v; };
+        set('name', 'Ana'); set('email', 'ana' + Date.now() + '@example.com');
+        set('zone', f.querySelector('[name=zone] option:nth-child(2)').value);
+        set('space_type', f.querySelector('[name=space_type] option:nth-child(2)').value);
+        f.querySelector('[name=consent]').checked = true;
+        f.requestSubmit(); return true; })()""",
+        s,
+    )
+    wait_for(cdp, s, "!!document.querySelector('.success')", 6)
+
+
+def dismiss_coach(cdp, s):
+    cdp.eval(
+        """(() => { const b = [...document.querySelectorAll('button')]
+        .find(x => x.textContent.trim() === 'Entendido'); b && b.click(); return !!b; })()""",
+        s,
+    )
+    time.sleep(0.6)
+
+
+def scene_hero(cdp, base, cookie, args):
+    _, s = open_page(cdp, f"{base}/", dark=args.dark)
+    clip = rect(cdp, s, ".patio")
+    specs = [(name, f".patio-art > svg:nth-of-type({i + 1})") for i, name in enumerate(HERO_NAMES)]
+    return s, clip, element_clips(cdp, s, specs) or [("patio", clip)], 0.72
+
+
+def scene_success(cdp, base, cookie, args):
+    _, s = open_page(cdp, f"{base}/v/{args.nursery}/", dark=args.dark)
+    submit_signup(cdp, s)
+    clip = rect(cdp, s, ".success")
+    specs = [
+        ("art", ".success .success-art"),
+        *[(f"gs{i}", f".success .gs{i}") for i in range(5)],
+    ]
+    return s, clip, element_clips(cdp, s, specs), 1.0
+
+
+def scene_inicio(cdp, base, cookie, args):
+    _, s = open_page(cdp, f"{base}/inicio/", cookie=cookie, dark=args.dark)
+    clip = rect(cdp, s, ".forecast")
+    elements = []
+    for i in range(1, 6):
+        day = cdp.eval(
+            f"""(() => {{ const d = document.querySelector('.fday:nth-child({i})');
+            return d ? {{label: d.querySelector('b').textContent,
+                         alert: d.classList.contains('alert')}} : null; }})()""",
+            s,
+        )
+        if not day:
+            continue
+        name = f"day{i}:{day['label']}" + (":alert" if day["alert"] else "")
+        elements.extend(element_clips(cdp, s, [(name, f".forecast .fday:nth-child({i}) svg")]))
+    return s, clip, elements or [("forecast", clip)], 1.0
+
+
+def scene_sheet(cdp, base, cookie, args):
+    _, s = open_page(cdp, f"{base}/espacios/{args.garden}/", cookie=cookie, dark=args.dark)
+    dismiss_coach(cdp, s)
+    # A real press (pointerdown + click) opens the plant sheet; a synthetic
+    # MouseEvent alone does not reach the sandbox's click handler.
+    pt = cdp.eval(
+        """(() => { const m = document.querySelector('g.pl');
+        if (!m) return null; const b = m.getBoundingClientRect();
+        return {x: b.x + b.width / 2, y: b.y + b.height / 2}; })()""",
+        s,
+    )
+    if pt:
+        for kind in ("mousePressed", "mouseReleased"):
+            cdp.call(
+                "Input.dispatchMouseEvent",
+                {"type": kind, "x": pt["x"], "y": pt["y"], "button": "left", "clickCount": 1},
+                s,
+            )
+    wait_for(cdp, s, "!!document.querySelector('.strip')", 8)
+    clip = rect(cdp, s, ".strip")
+    specs = [(f"stage{i}", f".strip svg > g:nth-of-type({i})") for i in range(1, 5)]
+    return s, clip, element_clips(cdp, s, specs) or [("strip", clip)], 1.0
+
+
+SCENES = {
+    "hero": ("hero-wind", "landing hero wind", scene_hero, 24, 0.5, 6),
+    "success": ("success-growth", "success seedling", scene_success, 24, 0.07, 6),
+    "inicio": ("weather-icons", "inicio 5-day strip", scene_inicio, 18, 0.15, 6),
+    "sheet": ("growth-strip", "plant sheet growth strip", scene_sheet, 18, 0.08, 6),
+}
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--port", type=int, default=8017)
+    ap.add_argument("--sheets", metavar="DIR", help="write contact sheets here")
+    ap.add_argument("--amp", action="store_true", help="print per-element amplitude")
+    ap.add_argument("--perf", action="store_true", help="print Performance.getMetrics diffs")
+    ap.add_argument("--shots", metavar="DIR", help="save one 375px frame per scene here")
+    ap.add_argument("--perf-seconds", type=float, default=6.0)
+    ap.add_argument("--only", nargs="*", help="limit to these scenes")
+    ap.add_argument("--dark", action="store_true", help="capture dark theme")
+    args = ap.parse_args()
+
+    if not (args.sheets or args.amp or args.perf or args.shots):
+        ap.error("pass --sheets DIR, --amp, --perf and/or --shots DIR")
+
+    out = Path(args.sheets) if args.sheets else None
+    shots_dir = Path(args.shots) if args.shots else None
+    for d in (out, shots_dir):
+        if d:
+            d.mkdir(parents=True, exist_ok=True)
+    base = f"http://127.0.0.1:{args.port}"
+    seed = json.loads(manage("dev_qa_seed", "--email", EMAIL))
+    args.nursery = seed["nursery_slug"]
+    args.garden = seed["garden_pk"]
+    cookie = manage("dev_login_cookie", "--email", EMAIL)
+
+    names = [n for n in SCENES if not args.only or n in args.only]
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        proc, ws = launch_chrome(tmp)
+        try:
+            cdp = Cdp(ws)
+            for name in names:
+                file_stem, label, build, n_frames, interval, cols = SCENES[name]
+                s, clip, elements, top_frac = build(cdp, base, cookie, args)
+                theme = "dark" if args.dark else "light"
+                if args.shots:
+                    # catch the scene mid-motion (the growth sequence is
+                    # ~1.4s, so ~1s lands on a faded-in mid stage)
+                    time.sleep(1.0)
+                    y = max(0, clip["y"] - 8)
+                    h = min(clip["height"] + 16, 800 - y)
+                    shot(cdp, s, {"x": 0, "y": y, "width": 375, "height": h}).save(
+                        shots_dir / f"motion-{file_stem}-{theme}-375.png"
+                    )
+                    print("saved", shots_dir / f"motion-{file_stem}-{theme}-375.png")
+                if args.sheets:
+                    sheet(
+                        frames(cdp, s, clip, n_frames, interval),
+                        out / f"{file_stem}-{theme}.png",
+                        cols,
+                        f"{label} ({interval * 1000:.0f}ms, {theme})",
+                    )
+                if args.amp:
+                    print_amplitude(name, amplitude(cdp, s, elements, top_frac=top_frac))
+                if args.perf:
+                    print_perf(name, perf_metrics(cdp, s, args.perf_seconds), args.perf_seconds)
+        finally:
+            proc.terminate()
+            proc.wait(timeout=10)
+
+
+if __name__ == "__main__":
+    main()

@@ -51,3 +51,24 @@ DEBUG-only `dev_login_cookie` command, and exits non-zero on any finding. Useful
 flags: `--widths 375`, `--no-axe`, `--only inicio sandbox`, `--shots` (PNG per page
 under `qa-shots/`). axe-core loads from a pinned cdnjs URL inside the script only —
 never shipped to users.
+
+Motion QA (frame contact sheets, per-element amplitude, render cost):
+
+```bash
+uv run python manage.py runserver 8017        # dev server must be running
+uv run python manage.py dev_qa_seed --email motion@saphi.test
+uv run --with websocket-client python scripts/motion_review.py --sheets qa-motion/before
+uv run --with websocket-client python scripts/motion_review.py --amp --perf
+```
+
+`--sheets` tiles a timed frame sequence per scene into `hero-wind-*.png`,
+`success-growth-*.png`, `weather-icons-*.png` and `growth-strip-*.png` (pass
+`--dark` for the dark theme). `--amp` prints a table of median frame-diff per
+element (per plant in the hero, per day icon on Inicio, per stage cell in the
+plant sheet's growth strip, per seedling layer in the success sequence) —
+compare before/after a motion change to prove amplitude moved where intended.
+`--perf` diffs CDP `Performance.getMetrics` over a few seconds of animation
+(script/layout/recalc cost; a rAF pump keeps headless frames honest).
+`--shots DIR` saves one 375 px viewport frame per scene mid-motion —
+that's how the `docs/screenshots/motion-*.png` PR evidence was made.
+`--only hero success inicio sheet` picks scenes.

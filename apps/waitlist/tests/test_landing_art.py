@@ -106,8 +106,8 @@ class TestBenefitFigures:
         # "Tu espacio a escala": to-scale grid with two plant footprints
         assert 'class="scale-grid"' in html
         # "Avisos de granizo, Zonda y helada": the animated weather icons
-        # (their animated parts: hail dots, zonda sway lines, frost drift)
-        for part in ("wx-haild", "wx-sway", "wx-drift"):
+        # (their animated parts: hail dots, zonda gust lines, frost flake)
+        for part in ("wx-haild", "wx-gust", "wx-flake"):
             assert part in html
         # "Qué sembrar cada mes": a tiny brote -> cosecha strip
         assert 'class="sow-strip"' in html

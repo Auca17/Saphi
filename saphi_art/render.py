@@ -13,6 +13,7 @@ from functools import cache
 
 from saphi_art import archetypes
 from saphi_art.descriptors import STAGES, get_species, stage_label
+from saphi_art.motion import motion_profile, species_uses_tips
 
 W, H, SY = 120, 150, 136
 
@@ -22,24 +23,54 @@ def _phase(key: str) -> int:
 
 
 def _wind_style(key: str) -> tuple[int, str]:
-    """(suffix, <style>) — deterministic per-species sway phase/duration."""
+    """(suffix, <style>) — deterministic per-species wind animation.
+
+    The motion comes from the species' archetype profile (saphi_art/motion):
+    a body sway, a trailing head/crown layer, a phase-staggered leaf-tip
+    layer (flutter for feathery, wave for grasses, a faint ripple for
+    rosettes) and an occasional gust. Phases/durations jitter off
+    ``crc32(key)`` so plants never sway in sync.
+    """
     h = _phase(key)
     k = h % 997
-    dur1 = 3.6 + (h % 15) / 10  # base sway
-    durg = 8.0 + ((h >> 6) % 61) / 10  # gust period, ~8-14 s
+    m = motion_profile(get_species(key))
+    dur1 = m.sway_dur + (h % 15) / 10
+    durg = m.gust_dur + ((h >> 6) % 61) / 10
     d1 = -(h % 40) / 10
-    d2 = d1 - 0.5  # bloom head trails the stem
+    d2 = d1 - m.head_lag  # heads trail the stem
     dg = -((h >> 12) % 100) / 10  # desync gusts across species
+    dt = -(h % 23) / 10  # tip flutter phase
+    sp = get_species(key)
+    tips = ""
+    if m.tip_mode and species_uses_tips(sp):
+        tips = (
+            f".t{k}a,.t{k}b,.t{k}c{{animation:t{k} {m.tip_dur:.1f}s ease-in-out "
+            f"{dt:.1f}s infinite alternate}}"
+            f".t{k}b{{animation-delay:{dt - m.tip_dur / 3:.1f}s}}"
+            f".t{k}c{{animation-delay:{dt - 2 * m.tip_dur / 3:.1f}s}}"
+        )
+        prop = "skewX" if m.tip_mode == "wave" else "rotate"
+        tips += (
+            f"@keyframes t{k}{{from{{transform:{prop}({-m.tip_deg:.1f}deg)}}"
+            f"to{{transform:{prop}({m.tip_deg:.1f}deg)}}}}"
+        )
     css = (
-        f".w{k},.v{k},.g{k}{{transform-box:fill-box;transform-origin:50% 100%}}"
+        f".w{k},.v{k},.g{k},.t{k}a,.t{k}b,.t{k}c"
+        f"{{transform-box:fill-box;transform-origin:50% 100%}}"
         f".w{k}{{animation:a{k} {dur1:.1f}s ease-in-out {d1:.1f}s infinite alternate}}"
         f".v{k}{{animation:b{k} {dur1:.1f}s ease-in-out {d2:.1f}s infinite alternate}}"
         f".g{k}{{animation:g{k} {durg:.1f}s ease-in-out {dg:.1f}s infinite}}"
-        f"@keyframes a{k}{{from{{transform:rotate(-1.4deg)}}to{{transform:rotate(1.6deg)}}}}"
-        f"@keyframes b{k}{{from{{transform:rotate(-2.1deg)}}to{{transform:rotate(2.5deg)}}}}"
-        f"@keyframes g{k}{{0%,72%{{transform:rotate(0)}}80%{{transform:rotate(3.2deg)}}"
-        f"88%{{transform:rotate(-1.7deg)}}96%{{transform:rotate(.8deg)}}100%{{transform:rotate(0)}}}}"
-        f"@media (prefers-reduced-motion:reduce){{.w{k},.v{k},.g{k}{{animation:none}}}}"
+        f"{tips}"
+        f"@keyframes a{k}{{from{{transform:rotate({-m.sway_deg:.1f}deg)}}"
+        f"to{{transform:rotate({m.sway_deg:.1f}deg)}}}}"
+        f"@keyframes b{k}{{from{{transform:rotate({-m.head_deg:.1f}deg)}}"
+        f"to{{transform:rotate({m.head_deg:.1f}deg)}}}}"
+        f"@keyframes g{k}{{0%,72%{{transform:rotate(0)}}"
+        f"80%{{transform:rotate({m.gust_deg:.1f}deg)}}"
+        f"88%{{transform:rotate({-m.gust_deg / 2:.1f}deg)}}"
+        f"96%{{transform:rotate({m.gust_deg / 4:.1f}deg)}}100%{{transform:rotate(0)}}}}"
+        f"@media (prefers-reduced-motion:reduce)"
+        f"{{.w{k},.v{k},.g{k},.t{k}a,.t{k}b,.t{k}c{{animation:none}}}}"
     )
     return k, f"<style>{css}</style>"
 
@@ -61,7 +92,8 @@ def _ground() -> str:
 
 
 def _plant_body(sp, stage: str, k: int) -> str:
-    return f'<g class="g{k}"><g class="w{k}">{archetypes.draw(sp, stage, f"v{k}")}</g></g>'
+    tip = f"t{k}" if species_uses_tips(sp) else ""
+    return f'<g class="g{k}"><g class="w{k}">{archetypes.draw(sp, stage, f"v{k}", tip)}</g></g>'
 
 
 @cache
