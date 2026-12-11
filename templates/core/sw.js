@@ -1,16 +1,21 @@
-{% load static %}/* Saphi service worker (M1): caches the landing shell and static assets.
-   HTML is network-first; everything else is cache-first. */
-const CACHE = "saphi-v2";
+{% load static %}/* Saphi service worker: keeps the app usable with weak or no
+   signal. Static assets are cache-first under a version tied to the static
+   manifest; pages are network-first with a short timeout, falling back to
+   the last cached copy and then to the friendly /offline/ page.
+   Authenticated JSON is never cached, and logout/account deletion wipes
+   every cache so one user's data can never reach the next on a shared
+   phone. */
+const VERSION = "{{ sw_version }}";
+const CACHE = "saphi-" + VERSION;
+const OFFLINE_URL = "/offline/";
+const NAV_TIMEOUT_MS = 3000;
+
 const SHELL = [
   "/",
+  OFFLINE_URL,
   "/catalogo/",
   "/glosario/",
-  "{% static 'css/tokens.css' %}",
-  "{% static 'css/fonts.css' %}",
-  "{% static 'css/app.css' %}",
-  "{% static 'vendor/htmx.min.js' %}",
-  "{% static 'icons/icon-192.png' %}",
-  "{% static 'icons/icon-512.png' %}",
+  {% for name in shell_static %}"{% static name %}",{% endfor %}
 ];
 
 self.addEventListener("install", (event) => {
@@ -20,43 +25,72 @@ self.addEventListener("install", (event) => {
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key)))
-    )
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key)))
+      )
+      .then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
+
+// The logout and account-deletion pages post this; drop every cache so
+// nothing from the session can leak to whoever uses the device next.
+self.addEventListener("message", (event) => {
+  if (event.data === "CLEAR_CACHES") {
+    event.waitUntil(
+      caches.keys().then((keys) => Promise.all(keys.map((key) => caches.delete(key))))
+    );
+  }
+});
+
+/* Pages: network first, but a patio signal is slow — after ~3 s fall back
+   to the last cached copy of that page, else the friendly offline page. */
+function networkFirstPage(request) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), NAV_TIMEOUT_MS);
+  return fetch(request, { signal: controller.signal })
+    .then((response) => {
+      clearTimeout(timer);
+      if (response.ok) {
+        const copy = response.clone();
+        caches.open(CACHE).then((cache) => cache.put(request, copy));
+      }
+      return response;
+    })
+    .catch(() => {
+      clearTimeout(timer);
+      return caches
+        .match(request)
+        .then((hit) => hit || caches.match(OFFLINE_URL));
+    });
+}
 
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
 
-  // HTML: try the network first so the form and counters stay fresh;
-  // fall back to the cached shell when offline.
   if (event.request.mode === "navigate") {
-    event.respondWith(
-      fetch(event.request)
-        .then((response) => {
-          const copy = response.clone();
-          caches.open(CACHE).then((cache) => cache.put(event.request, copy));
-          return response;
-        })
-        .catch(() => caches.match(event.request).then((hit) => hit || caches.match("/")))
-    );
+    event.respondWith(networkFirstPage(event.request));
     return;
   }
 
-  // Static assets (hashed in production): cache-first.
-  event.respondWith(
-    caches.match(event.request).then(
-      (hit) =>
-        hit ||
-        fetch(event.request).then((response) => {
-          if (response.ok && new URL(event.request.url).origin === location.origin) {
-            const copy = response.clone();
-            caches.open(CACHE).then((cache) => cache.put(event.request, copy));
-          }
-          return response;
-        })
-    )
-  );
+  // Only same-origin static assets go cache-first. API/JSON requests are
+  // left alone: they carry per-user data and must never be replayed from
+  // cache for someone else.
+  const url = new URL(event.request.url);
+  if (url.origin === location.origin && url.pathname.startsWith("/static/")) {
+    event.respondWith(
+      caches.match(event.request).then(
+        (hit) =>
+          hit ||
+          fetch(event.request).then((response) => {
+            if (response.ok) {
+              const copy = response.clone();
+              caches.open(CACHE).then((cache) => cache.put(event.request, copy));
+            }
+            return response;
+          })
+      )
+    );
+  }
 });
