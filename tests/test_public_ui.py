@@ -169,6 +169,36 @@ class TestGlossPopover:
         assert "aria-describedby" in js
 
 
+class TestGlossary:
+    def test_letter_index_sticks_while_scrolling(self, css):
+        assert re.search(r"nav\.letters[^{]*\{[^}]*position:\s*sticky", css)
+
+    def test_category_chips_resync_in_js(self, js):
+        assert ".chip" in js and '"cat"' in js
+
+    def test_related_terms_form_a_carousel(self, client, css):
+        html = client.get("/glosario/acolchado/").content.decode()
+        assert "rel-carousel" in html
+        assert re.search(r"\.rel-carousel[^{]*\{[^}]*scroll-snap", css)
+
+    def test_term_page_shows_illustration_for_plant_concepts(self, client):
+        html = client.get("/glosario/anual/").content.decode()
+        assert 'class="term-art"' in html
+
+    def test_term_heading_and_row_share_a_view_transition_name(self, client):
+        detail = client.get("/glosario/anual/").content.decode()
+        listing = client.get("/glosario/").content.decode()
+        assert "view-transition-name:term-anual" in detail
+        assert "view-transition-name:term-anual" in listing
+
+    def test_glossary_pages_join_the_public_surface(self, client):
+        for url in ("/glosario/", "/glosario/anual/"):
+            html = client.get(url).content.decode()
+            assert "css/public.css" in html
+            assert "js/public.js" in html
+            assert "pub " in html
+
+
 @pytest.fixture
 def plant(db):
     """A seeded species that has pair relations (migration 0002)."""

@@ -22,6 +22,21 @@
       a.setAttribute("aria-current", aKind === kind ? "true" : "false");
     });
   }
+  /* Same staleness for the glossary's category chips (param "cat"). */
+  function resyncChips(path) {
+    var chips = document.querySelectorAll(".letters .chip[aria-current]");
+    if (!chips.length) return;
+    var cat = new URLSearchParams((path.split("?")[1] || "")).get("cat") || "";
+    chips.forEach(function (a) {
+      var aCat =
+        new URLSearchParams((a.getAttribute("href") || "").split("?")[1] || "").get(
+          "cat",
+        ) || "";
+      var on = aCat === cat;
+      a.setAttribute("aria-current", on ? "true" : "false");
+      a.classList.toggle("on", on);
+    });
+  }
   document.body.addEventListener("htmx:beforeRequest", function (e) {
     loading(e.detail.target, true);
   });
@@ -34,6 +49,7 @@
     var path = (e.detail.requestConfig && e.detail.requestConfig.path) || "";
     if (t && (t.id === "catalogo-lista" || t.id === "glosario-lista")) {
       resyncSeg(path);
+      resyncChips(path);
     }
   });
 })();

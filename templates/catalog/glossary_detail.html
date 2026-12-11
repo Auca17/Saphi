@@ -1,7 +1,10 @@
 {% extends "base.html" %}
-{% load i18n catalog_extras %}
+{% load i18n catalog_extras art_tags static %}
 
 {% block title %}{{ term.term }} · Saphi{% endblock %}
+
+{% block app_class %}pub pub-term{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/public.css' %}">{% endblock %}
 
 {% block content %}
 <header class="brand">
@@ -12,7 +15,7 @@
 <section class="panel glass sheet-panel" data-gloss-def="{{ term.short_definition }}">
   <div class="sh-head">
     <div class="grow">
-      <h1>{{ term.term }}</h1>
+      <h1 style="view-transition-name:term-{{ term.slug }}">{{ term.term }}</h1>
       <p><span class="pill plain">{{ term.get_category_display }}</span></p>
     </div>
     <a class="icon-btn" href="{% url "glossary-index" %}" aria-label="{% translate "Volver al glosario" %}"><svg class="ic"><use href="#i-x"/></svg></a>
@@ -21,10 +24,19 @@
   <p style="font-size:16px;font-weight:600">{{ term.short_definition }}</p>
   <p class="muted" style="white-space:pre-line">{{ term.explanation }}</p>
 
+  {% with p=term.related_plants.first %}
+  {% if p %}
+  <figure class="term-art">
+    {% plant_art p.art_key "flor" 110 %}
+    <figcaption>{{ p.name }}</figcaption>
+  </figure>
+  {% endif %}
+  {% endwith %}
+
   {% if term.related_terms.exists %}
   <div class="section">
     <h2>{% translate "También te puede servir" %}</h2>
-    <div class="letters">
+    <div class="rel-carousel">
       {% for other in term.related_terms.all %}
       <a class="chip" href="{% url "glossary-detail" other.slug %}">{{ other.term }}</a>
       {% endfor %}
@@ -52,4 +64,7 @@
   <a class="link" href="{% url "catalog-index" %}">{% translate "Catálogo" %}</a>
   <a class="link" href="/">{% translate "Inicio" %}</a>
 </footer>
+{% endblock %}
+{% block scripts %}
+<script defer src="{% static 'js/public.js' %}"></script>
 {% endblock %}

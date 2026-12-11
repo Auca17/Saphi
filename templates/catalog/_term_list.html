@@ -4,7 +4,7 @@
 {% for term in items %}
 <a class="row cat-row term-row" href="{% url "glossary-detail" term.slug %}">
   <div class="grow">
-    <h2>{{ term.term }} <span class="pill plain">{{ term.get_category_display }}</span></h2>
+    <h2 style="view-transition-name:term-{{ term.slug }}">{{ term.term }} <span class="pill plain">{{ term.get_category_display }}</span></h2>
     <p>{{ term.short_definition }}</p>
   </div>
 </a>
