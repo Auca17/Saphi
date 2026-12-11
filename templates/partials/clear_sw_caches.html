@@ -1,6 +1,8 @@
-{# Runs where a session ended (logout, account deletion): drops every
+{% comment %}
+  Runs where a session ended (logout, account deletion): drops every
    cached page so nothing tied to that session can be read by whoever uses
-   the device next. The SW-side CLEAR_CACHES listener covers other tabs. #}
+   the device next. The SW-side CLEAR_CACHES listener covers other tabs.
+{% endcomment %}
 <script>
 (function () {
   if ("caches" in window) {

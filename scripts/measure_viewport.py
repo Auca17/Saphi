@@ -125,7 +125,32 @@ AUTH_PAGES = [
         "post": "document.getElementById('harvest-box')?.closest('.section')"
         "?.scrollIntoView({block: 'center'})",
     },
-    {"name": "perfil", "path": "/perfil/", "auth": True},
+    {"name": "perfil", "path": "/perfil/", "auth": True, "shot": "perfil-{theme}-375.png"},
+    {
+        "name": "logros",
+        "path": "/perfil/logros/",
+        "auth": True,
+        "shot": "logros-{theme}-375.png",
+    },
+    {
+        # The per-digit code cells: needs an anonymous session that only
+        # carries accounts_pending_email (dev_login_cookie --pending-email).
+        "name": "codigo",
+        "path": "/entrar/codigo/",
+        "auth": False,
+        "pending": True,
+        "shot": "entrar-codigo-{theme}-375.png",
+    },
+    {
+        # The forecast bottom sheet on Inicio: first .fday click swaps the
+        # day panel into #day-sheet-body and app.js opens the sheet.
+        "name": "inicio-sheet",
+        "path": "/inicio/",
+        "auth": True,
+        "shot": "inicio-sheet-{theme}-375.png",
+        "ready": "!!document.querySelector('#day-sheet.open')",
+        "prep": "document.querySelector('.forecast .fday')?.click()",
+    },
     {
         "name": "sandbox",
         "path": "/espacios/{garden}/",
@@ -243,7 +268,7 @@ AXE_JS = (
     "const res = await axe.run(document, { resultTypes: ['violations'] });"
     "return JSON.stringify(res.violations.map((v) => ({"
     "id: v.id, impact: v.impact, n: v.nodes.length,"
-    "targets: v.nodes.slice(0, 3).map((n) => n.target.join(' ')),"
+    "targets: v.nodes.slice(0, 30).map((n) => n.target.join(' ')),"
     "})));"
     "})()"
 )
@@ -319,11 +344,12 @@ def wait_for(cdp, session, expr, timeout=8.0):
     return False
 
 
-def measure_page(cdp, base, page, theme, width, session_key, shots_dir, run_axe):
+def measure_page(cdp, base, page, theme, width, session_key, shots_dir, run_axe, pending_key):
     """One page/theme/width visit. Returns the findings dict."""
     sep = "&" if "?" in page["path"] else "?"
     url = f"{base}{page['path']}{sep}theme={theme}"
     name, auth = page["name"], page["auth"]
+    cookie_value = pending_key if page.get("pending") else (session_key if auth else None)
     ready, prep, shot = page.get("ready"), page.get("prep"), page.get("shot")
     post = page.get("post")
     target = cdp.call("Target.createTarget", {"url": "about:blank"})["targetId"]
@@ -345,8 +371,8 @@ def measure_page(cdp, base, page, theme, width, session_key, shots_dir, run_axe)
             "httpOnly": True,
             "sameSite": "Lax",
         }
-        if auth:
-            cdp.call("Network.setCookie", {**cookie, "value": session_key}, session)
+        if cookie_value:
+            cdp.call("Network.setCookie", {**cookie, "value": cookie_value}, session)
         else:
             cdp.call("Network.deleteCookies", cookie, session)
         cdp.call("Page.navigate", {"url": url}, session)
@@ -357,7 +383,7 @@ def measure_page(cdp, base, page, theme, width, session_key, shots_dir, run_axe)
             raise RuntimeError(f"{name}: ready selector never appeared ({ready})")
         if post:
             cdp.eval(post, session)
-        time.sleep(0.3)  # fonts / HTMX / reveal animations settle
+        time.sleep(0.9)  # fonts / HTMX / reveal animations settle
         info = json.loads(cdp.eval(MEASURE_JS, session))
         if run_axe and width == SHOT_WIDTH:
             info["axe"] = json.loads(cdp.eval(AXE_JS, session))
@@ -396,6 +422,9 @@ def main():
 
     seed = json.loads(manage("dev_qa_seed", "--email", args.email))
     session_key = manage("dev_login_cookie", "--email", args.email)
+    pending_key = None
+    if any(p.get("pending") for p in PUBLIC_PAGES + AUTH_PAGES):
+        pending_key = manage("dev_login_cookie", "--email", args.email, "--pending-email")
     fmt = {
         "nursery": seed["nursery_slug"],
         "garden": seed["garden_pk"],
@@ -428,6 +457,7 @@ def main():
                                 session_key,
                                 args.shots,
                                 not args.no_axe,
+                                pending_key,
                             )
                         )
         finally:

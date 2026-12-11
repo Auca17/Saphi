@@ -69,6 +69,9 @@ class User(AbstractBaseUser, PermissionsMixin):
     )
     # One-time coach mark shown on the first sandbox after onboarding.
     coach_mark = models.BooleanField(default=False)
+    # Stamp for the one-time welcome email sent after the first sign-in;
+    # null means it has not gone out yet.
+    welcome_sent_at = models.DateTimeField(null=True, blank=True)
 
     objects = UserManager()
 

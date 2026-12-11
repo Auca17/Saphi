@@ -21,8 +21,26 @@ const SHELL = [
   {% for name in shell_static %}"{% static name %}",{% endfor %}
 ];
 
+// Manifest shortcut targets: warmed at install time when a session
+// exists. redirect:"manual" yields an opaque-redirect response for the
+// /entrar/ bounce, so anonymous installs never cache the login page
+// under an app URL.
+const SHORTCUT_URLS = [{% for url in shortcuts %}"{{ url }}",{% endfor %}];
+
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)));
+  event.waitUntil(
+    caches.open(CACHE).then((cache) =>
+      cache.addAll(SHELL).then(() =>
+        Promise.all(
+          SHORTCUT_URLS.map((url) =>
+            fetch(url, { redirect: "manual" })
+              .then((response) => (response.ok ? cache.put(url, response) : null))
+              .catch(() => null)
+          )
+        )
+      )
+    )
+  );
   self.skipWaiting();
 });
 

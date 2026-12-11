@@ -1,0 +1,5 @@
+{% load i18n %}{% translate "Tu cuenta de Saphi quedó borrada" %}
+
+{% translate "Borramos tu cuenta, tus espacios, tus plantas y todo lo que tenías guardado. Gracias por haber pasado por Saphi." %}
+
+{% blocktranslate %}Si no pediste borrarla o fue un error, escribinos a {{ founder_email }}.{% endblocktranslate %}

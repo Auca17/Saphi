@@ -17,14 +17,23 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("--email", required=True)
+        parser.add_argument(
+            "--pending-email",
+            action="store_true",
+            help="Anonymous session that only carries accounts_pending_email "
+            "(the /entrar/codigo/ step)",
+        )
 
     def handle(self, *args, **options):
         if not settings.DEBUG:
             raise CommandError("dev_login_cookie only works with DEBUG=True")
-        user, _ = get_user_model().objects.get_or_create(email=options["email"].strip().lower())
         session = SessionStore()
-        session["_auth_user_id"] = str(user.pk)
-        session["_auth_user_backend"] = "django.contrib.auth.backends.ModelBackend"
-        session["_auth_user_hash"] = user.get_session_auth_hash()
+        if options["pending_email"]:
+            session["accounts_pending_email"] = options["email"].strip().lower()
+        else:
+            user, _ = get_user_model().objects.get_or_create(email=options["email"].strip().lower())
+            session["_auth_user_id"] = str(user.pk)
+            session["_auth_user_backend"] = "django.contrib.auth.backends.ModelBackend"
+            session["_auth_user_hash"] = user.get_session_auth_hash()
         session.save()
         self.stdout.write(session.session_key)

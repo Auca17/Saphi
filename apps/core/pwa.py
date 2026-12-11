@@ -22,7 +22,15 @@ SHELL_STATIC = (
     "js/catalog.js",
     "icons/icon-192.png",
     "icons/icon-512.png",
+    "icons/icon-maskable-512.png",
+    "icons/icon-monochrome-512.png",
+    "icons/apple-touch-icon-180.png",
 )
+
+# Manifest shortcut targets: warmed at install time, but only when the
+# response is the real page — a redirect (to /entrar/) is skipped so a
+# login page can never be served from cache as an app screen.
+SHORTCUT_URLS = ("/inicio/", "/jardin/", "/cosecha/")
 
 
 def sw_version() -> str:

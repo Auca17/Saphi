@@ -15,7 +15,7 @@
   </div>
   <a class="icon-btn" href="{% url "weather-day" item.date|date:"Y-m-d" %}"
      hx-get="{% url "weather-day" item.date|date:"Y-m-d" %}"
-     hx-target="#day-sheet" hx-swap="innerHTML"
+     hx-target="#day-sheet-body" hx-swap="innerHTML"
      aria-label="{% blocktranslate %}Qué hacer {{ item.meta }}{% endblocktranslate %}">
     <svg class="ic sm rot"><use href="#i-chev"/></svg>
   </a>

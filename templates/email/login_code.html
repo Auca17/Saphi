@@ -1,0 +1,19 @@
+{% extends "email/base.html" %}
+{% load i18n %}
+
+{% block preheader %}{% translate "Tu código para entrar a Saphi — vence en 10 minutos." %}{% endblock %}
+
+{% block content %}
+<h1 class="e-ink" style="margin:0 0 6px;font-family:'Bricolage Grotesque','Segoe UI',system-ui,sans-serif;font-size:22px;line-height:28px;font-weight:700;color:#1B2620;">{% translate "Tu código para entrar" %}</h1>
+<p class="e-mut" style="margin:0 0 20px;font-family:Figtree,'Segoe UI',system-ui,sans-serif;font-size:15px;line-height:22px;color:#4F5E54;">{% translate "Pegalo en la pantalla de Saphi para seguir." %}</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+  <tr>
+    <td class="e-well" align="center" style="background-color:#F1F6EF;border:1px solid #DCE7DA;border-radius:16px;padding:18px 8px 18px 16px;">
+      <span class="e-code" style="font-family:'IBM Plex Mono',ui-monospace,'Cascadia Mono',Consolas,monospace;font-size:30px;line-height:36px;font-weight:600;letter-spacing:8px;color:#1F4A34;">{{ code }}</span>
+    </td>
+  </tr>
+</table>
+<p class="e-mut" style="margin:18px 0 0;font-family:Figtree,'Segoe UI',system-ui,sans-serif;font-size:13px;line-height:19px;color:#4F5E54;">
+  {% translate "Vence en 10 minutos. Si no lo pediste vos, ignorá este correo." %}
+</p>
+{% endblock %}

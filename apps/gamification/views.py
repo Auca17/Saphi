@@ -7,6 +7,7 @@ from django.shortcuts import redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods
 
+from apps.accounts.emails import send_account_deleted
 from apps.waitlist.models import Signup, Zone
 
 from . import services
@@ -23,12 +24,15 @@ def perfil(request):
     items = services.collection(user)
     placed = [i for i in items if i.placed]
     undiscovered = [i for i in items if not i.placed]
+    level = services.level_info(user)
     return render(
         request,
         "gamification/perfil.html",
         {
             "nav_active": "perfil",
-            "level": services.level_info(user),
+            "level": level,
+            # filled length of the level ring inside the avatar (r=26 → C≈163.4)
+            "ring_fill": f"{163.4 * level.pct:.1f}",
             "streak": services.activity_streak_weeks(user),
             # discovered species first; at most 4 silhouettes out in the
             # open, the rest collapsed behind 'Ver las N por descubrir'
@@ -83,7 +87,9 @@ def borrar(request):
     if request.method == "POST":
         typed = request.POST.get("email", "").strip().lower()
         if typed == request.user.email.lower():
+            email = request.user.email
             services.delete_account(request.user)
+            send_account_deleted(email)
             logout(request)
             return redirect("adios")
         return render(
