@@ -68,4 +68,7 @@ element (per plant in the hero, per day icon on Inicio, per stage cell in the
 plant sheet's growth strip, per seedling layer in the success sequence) —
 compare before/after a motion change to prove amplitude moved where intended.
 `--perf` diffs CDP `Performance.getMetrics` over a few seconds of animation
-(script/layout/recalc cost). `--only hero success inicio sheet` picks scenes.
+(script/layout/recalc cost; a rAF pump keeps headless frames honest).
+`--shots DIR` saves one 375 px viewport frame per scene mid-motion —
+that's how the `docs/screenshots/motion-*.png` PR evidence was made.
+`--only hero success inicio sheet` picks scenes.
