@@ -1,0 +1,179 @@
+"""Care tasks for the Inicio 'Hoy' list (H3 / PRD CR-2).
+
+Honest tasks derived only from data the app already has: catalog sowing
+months (southern hemisphere — all zones are Mendoza), placements missing
+``planted_at``, open harvest windows and rule-engine issues left
+unresolved for a week. There are no watering reminders: the app has no
+sensor and inventing a schedule would be a lie (CR-8).
+"""
+
+from django.urls import reverse
+from django.utils import timezone
+from django.utils.translation import gettext as _
+from django.utils.translation import ngettext
+
+from apps.catalog.models import Plant
+
+from . import engine
+from .models import CareTaskState, IssueSighting, Space
+from .timeline import timeline_rows
+
+# How long an issue sits before it becomes a task, and how many sowing
+# options Inicio suggests (a nudge, not a wall).
+ISSUE_TASK_AFTER_DAYS = 7
+SOW_TASK_LIMIT = 3
+
+_ROW_TEMPLATE = "spaces/_task_row.html"
+
+_ICONS = {
+    "sow": "i-sprout",
+    "plant": "i-leaf",
+    "harvest": "i-basket",
+    "issue": "i-alert",
+}
+
+# Display order behind the dated weather precautions: ready-to-harvest
+# first, then nagging issues, missing data, and sowing suggestions last.
+_KIND_ORDER = {"harvest": 0, "issue": 1, "plant": 2, "sow": 3}
+
+
+def issue_key(issue: dict) -> str:
+    """Stable id for a sighting: the engine dict's kind + placement pks."""
+    return f"{issue['kind']}:{issue['a']}:{issue['b']}"
+
+
+def record_sightings(space: Space, issues: list[dict], today=None) -> None:
+    """Stamp the current issues on the space.
+
+    Positive findings ("Buenos vecinos") are not actionable, so they are
+    never sighted. A key that stops appearing is pruned — the issue was
+    resolved and must not keep nagging.
+    """
+    today = today or timezone.localdate()
+    seen = set()
+    for issue in issues:
+        if issue["sev"] == "good":
+            continue
+        key = issue_key(issue)
+        seen.add(key)
+        sighting, created = IssueSighting.objects.get_or_create(
+            space=space,
+            key=key,
+            defaults={"type_label": issue["type"], "first_seen": today, "last_seen": today},
+        )
+        if not created:
+            sighting.type_label = issue["type"]
+            sighting.last_seen = today
+            sighting.save(update_fields=["type_label", "last_seen"])
+    space.issue_sightings.exclude(key__in=seen).delete()
+
+
+def _task(kind, key, short, meta, url, today):
+    return {
+        "kind": kind,
+        "key": key,
+        "icon": _ICONS[kind],
+        "short": short,
+        "meta": meta,
+        "url": url,
+        "date": today,
+        "template": _ROW_TEMPLATE,
+        "done": False,
+    }
+
+
+def _derive(user, today) -> list[dict]:
+    """The raw task list, before done/snooze state is applied."""
+    tasks = []
+    month = f"{today:%Y%m}"
+    for plant in Plant.objects.all():
+        if len(tasks) >= SOW_TASK_LIMIT:
+            break
+        if today.month in (plant.sowing_months or []):
+            tasks.append(
+                _task(
+                    "sow",
+                    f"sow-{plant.slug}-{month}",
+                    _("Sembrá %(name)s") % {"name": plant.name},
+                    _("Mes de siembra en Mendoza"),
+                    reverse("plant-detail", args=[plant.slug]),
+                    today,
+                )
+            )
+
+    spaces = list(Space.objects.filter(user=user).prefetch_related("placements__plant"))
+    cosecha_url = reverse("cosecha")
+    for space in spaces:
+        for pl in space.placements.all():
+            if pl.planted_at is None:
+                tasks.append(
+                    _task(
+                        "plant",
+                        f"plant-{pl.pk}",
+                        _("¿Ya plantaste %(name)s?") % {"name": pl.plant.name},
+                        _("Anotá la fecha en %(space)s") % {"space": space.name},
+                        cosecha_url
+                        if space.kind == Space.Kind.HARVEST
+                        else reverse("sandbox", args=[space.pk]),
+                        today,
+                    )
+                )
+        if space.kind == Space.Kind.HARVEST:
+            for row in timeline_rows(space, today):
+                if row["in_window"]:
+                    tasks.append(
+                        _task(
+                            "harvest",
+                            f"harvest-{row['uid']}",
+                            _("%(name)s: lista para cosechar") % {"name": row["name"]},
+                            space.name,
+                            cosecha_url,
+                            today,
+                        )
+                    )
+        issues = engine.compute_issues(space)
+        record_sightings(space, issues, today)
+        for s in space.issue_sightings.all():
+            days = (today - s.first_seen).days
+            if days >= ISSUE_TASK_AFTER_DAYS:
+                tasks.append(
+                    _task(
+                        "issue",
+                        f"issue-{s.pk}",
+                        ngettext(
+                            "%(label)s: %(days)d día sin arreglar",
+                            "%(label)s: %(days)d días sin arreglar",
+                            days,
+                        )
+                        % {"label": s.type_label, "days": days},
+                        space.name,
+                        reverse("sandbox", args=[space.pk]),
+                        today,
+                    )
+                )
+    return tasks
+
+
+def care_tasks(user, today=None) -> list[dict]:
+    """Derived tasks with done/snooze applied: snoozed rows drop out,
+    done rows stay visible (struck through) like the weather checks."""
+    today = today or timezone.localdate()
+    tasks = _derive(user, today)
+    states = {
+        s.key: s for s in CareTaskState.objects.filter(user=user, key__in=[t["key"] for t in tasks])
+    }
+    out = []
+    for task in tasks:
+        state = states.get(task["key"])
+        if state and state.snoozed_until and state.snoozed_until > today:
+            continue
+        task["done"] = bool(state and state.done_at)
+        out.append(task)
+    return sorted(out, key=lambda t: (_KIND_ORDER[t["kind"]], t["key"]))
+
+
+def find_task(user, key, today=None) -> dict | None:
+    """A currently-derived task by key, or None — 404 guard for the
+    done/snooze endpoints so state rows can't be forged for arbitrary
+    keys or other users' tasks."""
+    return next((t for t in care_tasks(user, today) if t["key"] == key), None)

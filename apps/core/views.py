@@ -11,6 +11,7 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_GET
 
 from apps.catalog.models import Plant
+from apps.spaces import care
 from apps.waitlist.models import Zone
 from apps.weather import services as wx
 from apps.weather import views as wx_views
@@ -56,7 +57,10 @@ def inicio(request):
     days = []
     if user.zone:
         days = list(Forecast.objects.filter(zone=user.zone, date__gte=today).order_by("date")[:5])
+    # Dated weather precautions stay on top — a hail warning can't wait
+    # for a sowing suggestion; care tasks fill in behind them.
     items = wx_views.todo_items(user, days)
+    items += care.care_tasks(user, today)
     expanded = "tareas" in request.GET
 
     day_entries = []
