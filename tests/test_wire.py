@@ -34,6 +34,20 @@ class TestGzip:
         assert "Content-Encoding" not in response
 
 
+class TestFontPreload:
+    """First-paint latin faces are preloaded so font-display:swap never
+    re-lays-out text (the sandbox coach card alone was CLS 0.084)."""
+
+    def test_first_paint_fonts_preloaded(self, client):
+        html = client.get("/").content.decode()
+        assert 'as="font"' in html
+        assert "crossorigin" in html
+        for face in ("figtree-400-latin", "figtree-600-latin", "bricolage-grotesque-650-latin"):
+            assert f'rel="preload" href="/static/fonts/{face}.woff2"' in html or (
+                f"{face}.woff2" in html and 'rel="preload"' in html
+            )
+
+
 class TestConditionalGet:
     def test_html_has_etag(self, client):
         # HTML bodies embed a per-request masked CSRF token, so their ETag is
