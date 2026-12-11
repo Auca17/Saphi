@@ -60,3 +60,63 @@ class TestNav:
         assert "nav-leaf" in css and "nav-basket" in css and "nav-door" in css
 
 
+class TestSky:
+    def test_greeting_sky_renders(self, logged):
+        html = logged.get("/inicio/").content.decode()
+        assert "greet-sky" in html
+        assert any(f"sky-{k}" in html for k in ("day", "dusk", "night"))
+
+    def test_alert_day_tints_the_sky(self, logged, user):
+        Forecast.objects.create(
+            zone=Zone.CAPITAL,
+            date=timezone.localdate(),
+            temperature_max_c=24.0,
+            temperature_min_c=13.0,
+            precipitation_mm=8.0,
+            wind_gusts_kmh=35.0,
+            humidity_min_pct=50.0,
+            weather_code=96,  # granizo
+        )
+        html = logged.get("/inicio/").content.decode()
+        assert "sky-alert" in html
+
+    def test_clear_day_has_no_alert_tint(self, logged, user):
+        html = logged.get("/inicio/").content.decode()
+        # class attribute, not the template comment
+        assert '"greet-sky sky-day sky-alert"' not in html
+        assert " sky-alert" not in html
+
+
+class TestHoyList:
+    def test_done_rows_sit_in_the_done_tray(self, logged, user):
+        from apps.spaces.models import CareTaskState, Placement
+        from apps.catalog.models import Plant
+
+        space = Space.objects.create(
+            user=user, kind=Space.Kind.HARVEST, name="Huerta", width_cm=300, length_cm=400
+        )
+        plant = Plant.objects.filter(kind="harvest").first()
+        pl = Placement.objects.create(space=space, plant=plant, x_cm=50, y_cm=50)
+        CareTaskState.objects.create(
+            user=user, key=f"plant-{pl.pk}", done_at=timezone.now()
+        )
+        html = logged.get("/inicio/").content.decode()
+        assert 'class="done-box"' in html
+        tray = html.split('class="done-box"', 1)[1]
+        assert 'aria-checked="true"' in tray
+
+    def test_expand_link_swaps_the_panel(self, logged, user):
+        # 4 unplanted harvest placements -> 4 pending 'plant' tasks -> 'Ver todas'
+        from apps.spaces.models import Placement
+        from apps.catalog.models import Plant
+
+        space = Space.objects.create(
+            user=user, kind=Space.Kind.HARVEST, name="Huerta", width_cm=300, length_cm=400
+        )
+        plant = Plant.objects.filter(kind="harvest").first()
+        for i in range(4):
+            Placement.objects.create(space=space, plant=plant, x_cm=50 + i * 60, y_cm=50)
+        html = logged.get("/inicio/").content.decode()
+        assert "Ver todas" in html
+        assert 'hx-target="#today-panel"' in html
+        assert 'hx-select="#today-panel"' in html

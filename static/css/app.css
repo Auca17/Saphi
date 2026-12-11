@@ -343,6 +343,67 @@ a.gloss::after { content: ""; position: absolute; inset: -13px -8px; }
 .greet p { margin-top: 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
 .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: 6px; }
 
+/* the little living sky beside the greeting: sun by day, low sun at
+   dusk, moon + stars at night; .sky-alert tints it and sweeps the gust
+   lines on hazard days */
+.greet-sky { flex: none; margin-top: 4px; }
+.greet-sky svg { width: 64px; height: 40px; display: block; }
+.sky-bg { fill: color-mix(in srgb, var(--leaf) 10%, var(--paper-2)); }
+.sky-dusk .sky-bg { fill: color-mix(in srgb, var(--warn) 16%, var(--paper-2)); }
+.sky-night .sky-bg { fill: color-mix(in srgb, var(--forest) 18%, var(--paper-2)); }
+.sky-sun { fill: var(--warn); }
+.sky-rays { stroke: var(--warn); stroke-width: 1.4; stroke-linecap: round; opacity: .85; transform-box: fill-box; transform-origin: center; animation: sky-rays 14s linear infinite; }
+@keyframes sky-rays { to { transform: rotate(360deg); } }
+.sky-dusk .sky-sun { transform: translateY(7px); }
+.sky-dusk .sky-rays { display: none; }
+.sky-moon { fill: var(--ink-2); display: none; }
+.sky-stars { fill: var(--paper); opacity: 0; }
+.sky-night .sky-moon { display: block; }
+.sky-night .sky-sun, .sky-night .sky-rays { display: none; }
+.sky-night .sky-stars { opacity: 1; }
+.sky-night .sky-stars circle { animation: sky-twinkle 3.2s ease-in-out infinite; }
+.sky-night .sky-stars circle:nth-child(2) { animation-delay: .8s; }
+.sky-night .sky-stars circle:nth-child(3) { animation-delay: 1.6s; }
+.sky-night .sky-stars circle:nth-child(4) { animation-delay: 2.4s; }
+@keyframes sky-twinkle { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+.sky-hill { fill: color-mix(in srgb, var(--leaf) 26%, transparent); }
+.sky-gusts { display: none; stroke: var(--warn); stroke-width: 1.6; stroke-linecap: round; fill: none; opacity: .8; }
+.sky-alert .sky-bg { fill: color-mix(in srgb, var(--warn) 22%, var(--paper-2)); }
+.sky-alert .sky-gusts { display: block; }
+.sky-gusts .g1 { animation: sky-gust 2.6s ease-in-out infinite; }
+.sky-gusts .g2 { animation: sky-gust 2.6s .4s ease-in-out infinite; }
+@keyframes sky-gust {
+  0% { transform: translateX(-3px); opacity: .3; }
+  30% { opacity: .95; }
+  60%, 100% { transform: translateX(3px); opacity: .3; }
+}
+
+/* 'Hoy': done rows rest in a collapsed tray; fresh checks fold the row
+   away via app.js (max-height transition), never a jump-cut */
+.done-box { border-top: 1px solid var(--line); }
+.done-box > summary {
+  list-style: none; cursor: pointer; min-height: 44px;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  color: var(--ink-3); font-size: 13px; font-weight: 600;
+}
+.done-box > summary::-webkit-details-marker { display: none; }
+.done-box > summary .num { font-variant-numeric: tabular-nums; }
+.done-box .chev { transition: transform .2s var(--ease); }
+.done-box[open] > summary .chev { transform: rotate(180deg); }
+.done-box[open] .done-list .row { animation: row-in .25s var(--ease) both; }
+.done-list { padding: 2px 0 6px; }
+/* rows arriving past the first screen (Ver todas, tray) settle in with a
+   short rise — capped stagger, transform+opacity only */
+.stg .row:nth-child(n+4), .done-list .row { animation: row-in .3s var(--ease) both; }
+.stg .row:nth-child(5) { animation-delay: 40ms; }
+.stg .row:nth-child(6) { animation-delay: 80ms; }
+.stg .row:nth-child(7) { animation-delay: 120ms; }
+.stg .row:nth-child(n+8) { animation-delay: 160ms; }
+@keyframes row-in { from { opacity: 0; transform: translateY(-8px); } }
+/* counter tick when a check lands */
+#hoy-count.tick, #done-count.tick { display: inline-block; animation: tick .3s var(--ease); color: var(--leaf); }
+@keyframes tick { 40% { transform: scale(1.25); } }
+
 .forecast { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 4px; }
 .fday { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 2px; border-radius: 14px; text-align: center; text-decoration: none; color: inherit; }
 .fday:hover { background: var(--line); }
