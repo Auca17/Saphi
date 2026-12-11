@@ -172,3 +172,29 @@ class TestPerfil:
     def test_confetti_styles_live_in_app_css(self):
         css = CSS.read_text(encoding="utf-8")
         assert "conf-fall" in css and ".confetti" in css
+
+
+class TestLoginAndOnboarding:
+    def test_code_form_keeps_the_plain_input(self, logged, user, client):
+        # no-JS fallback: the real <input name=code> still posts a 6-digit
+        # string; app.js only dresses it into per-digit cells
+        client.logout()
+        user.set_unusable_password()
+        s = client.session
+        s["accounts_pending_email"] = user.email
+        s.save()
+        html = client.get("/entrar/codigo/").content.decode()
+        assert 'name="code"' in html and 'class="code-input"' in html
+
+    def test_code_cells_and_success_overlay_styles(self):
+        css = CSS.read_text(encoding="utf-8")
+        assert ".code-cells" in css and "code-shake" in css
+        assert ".login-done" in css
+
+    def test_guide_slides_and_plants_drop_in(self):
+        css = Path("static/css/onboarding.css").read_text(encoding="utf-8")
+        assert "slideIn" in css and "plant-in" in css
+
+    def test_coach_mark_has_a_pointing_hand(self):
+        css = Path("static/css/onboarding.css").read_text(encoding="utf-8")
+        assert "coach" in css and "hand" in css

@@ -270,10 +270,44 @@ a.gloss::after { content: ""; position: absolute; inset: -13px -8px; }
 .term-letter { font-family: var(--f-display); font-weight: 650; font-size: 14px; color: var(--ink-3); padding: 10px 10px 2px; }
 .term-row p { font-size: 13px; color: var(--ink-2); }
 
-/* one-time code entry: big, mono, letter-spaced */
+/* one-time code entry: big, mono, letter-spaced — JS dresses it into
+   per-digit cells (no-JS keeps the single honest input) */
 .field input.code-input {
   font-family: var(--f-mono); font-size: 22px; text-align: center;
   letter-spacing: 0.5em; padding-left: 0.5em;
+}
+.code-cells { display: flex; gap: 8px; justify-content: center; margin: 4px 0 2px; }
+.code-cells input {
+  width: 46px; height: 56px; text-align: center;
+  font-family: var(--f-mono); font-size: 24px; font-weight: 600; color: var(--ink);
+  border: 1.5px solid var(--line); border-radius: 14px; background: var(--paper);
+  transition: border-color .15s var(--ease), background-color .15s, transform .12s var(--ease);
+}
+.code-cells input:focus { border-color: var(--leaf); outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--leaf) 22%, transparent); transform: translateY(-2px); }
+#code-box.code-ok .code-cells input { border-color: var(--good); background: var(--good-bg); }
+.code-cells.shake { animation: code-shake .3s var(--ease); }
+@keyframes code-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-6px); }
+  75% { transform: translateX(6px); }
+}
+/* success handoff: the whole screen fades to paper with a sprout while
+   the real redirect resolves — never blocks, ~1s max */
+.login-done {
+  position: fixed; inset: 0; z-index: 80; display: grid; place-items: center;
+  background: var(--paper); opacity: 0; pointer-events: none;
+  transition: opacity .28s var(--ease);
+}
+.login-done.show { opacity: 1; }
+.login-done-card { display: flex; flex-direction: column; align-items: center; gap: 10px;
+  animation: done-pop .5s var(--ease) both; }
+.login-done-card .ic { width: 46px; height: 46px; color: var(--leaf); }
+.login-done-card p { font-weight: 600; color: var(--ink-2); }
+@keyframes done-pop {
+  0% { transform: scale(.5); opacity: 0; }
+  60% { transform: scale(1.08); opacity: 1; }
+  100% { transform: scale(1); }
 }
 
 /* bottom navigation (ported from the prototype's .nav)
