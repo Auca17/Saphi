@@ -164,13 +164,25 @@ p { margin: 0; }
 .bfig.wx-trio { gap: 2px; padding: 0 8px; color: var(--warn); }
 .benefit p { font-size: 14px; font-weight: 600; }
 .success { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 24px 18px; text-align: center; }
-/* signup moment: the seedling grows into the plant in ~800ms */
 .success-art { display: block; }
-.success-art svg { display: block; transform-origin: 50% 100%; animation: s-grow .8s var(--ease) backwards; }
-@keyframes s-grow {
-  0% { opacity: 0; transform: scaleY(.15) scaleX(.9); }
-  55% { opacity: 1; transform: scaleY(1.05); }
+/* signup moment: the seedling really grows — brote > crecimiento > flor >
+   fruto layers crossfade in over ~1.4 s, then the adult keeps its wind
+   sway; the animation lives on the swapped-in nodes so it replays on
+   every HTMX render of the success block */
+.sg-seq { position: relative; display: block; width: 72px; height: 90px; }
+.sg { position: absolute; inset: 0; }
+.sg svg { display: block; transform-origin: 50% 100%; }
+.sg2 { animation: sg-in .45s .30s both; }
+.sg3 { animation: sg-in .45s .65s both; }
+.sg4 { animation: sg-in .45s 1.00s both; }
+@keyframes sg-in {
+  0% { opacity: 0; transform: scaleY(.8) scaleX(.94); }
+  55% { opacity: 1; }
   100% { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sg1, .sg2, .sg3 { opacity: 0; }
+  .sg4 { animation: none; }
 }
 .foot { display: flex; justify-content: center; gap: 12px; padding: 8px 0 16px; font-size: 13px; }
 .foot a { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0 4px; }
