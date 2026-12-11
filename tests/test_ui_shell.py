@@ -126,3 +126,27 @@ class TestHoyList:
         assert "Ver todas" in html
         assert 'hx-target="#today-panel"' in html
         assert 'hx-select="#today-panel"' in html
+
+
+class TestSpaceCards:
+    def test_card_shows_a_mini_plan_preview(self, logged, user):
+        seed_example(user, Space.Kind.GARDEN)
+        html = logged.get("/jardin/").content.decode()
+        assert 'class="space-thumb"' in html
+        thumb = html.split('class="space-thumb"', 1)[1]
+        assert "<svg" in thumb.split("</a>", 1)[0]
+        assert 'fill="var(--bed)"' in thumb
+
+    def test_empty_state_has_saphi_art(self, logged):
+        html = logged.get("/jardin/").content.decode()
+        assert 'class="empty-art"' in html
+        assert "<svg" in html.split('class="empty-art"', 1)[1]
+
+    def test_timeline_fill_animates_in(self):
+        css = CSS.read_text(encoding="utf-8")
+        assert "@keyframes tl-grow" in css
+        assert ".tl-fill" in css and "scaleX" in css
+
+    def test_ready_pill_has_a_soft_glow(self):
+        css = CSS.read_text(encoding="utf-8")
+        assert "glow-pulse" in css
