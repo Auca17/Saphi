@@ -116,13 +116,32 @@ function updateShade(hour) {
   }
 }
 
+/* The arc widget + hour label inside the sun sheet follow whichever hour
+   the shadows currently show — the sweep and the slider both drive here. */
+function sunUi(hour) {
+  const t = clamp((hour - 6) / 13, 0, 1);
+  const dot = $("#arc-sun");
+  if (dot) {
+    dot.setAttribute("cx", (110 - 90 * Math.cos(Math.PI * t)).toFixed(1));
+    dot.setAttribute("cy", (86 - 78 * Math.sin(Math.PI * t)).toFixed(1));
+  }
+  const lbl = $("#sun-hour-label");
+  if (lbl) {
+    const hh = Math.floor(hour), mm = Math.round((hour - hh) * 60);
+    lbl.textContent = `${hh}:${String(mm).padStart(2, "0")}`;
+  }
+  const s = $("#sun-hour");
+  if (s && document.activeElement !== s) s.value = hour;
+}
+
 let sweepRaf = null;
 function startShadeSweep() {
   stopShadeSweep();
-  if (reduceMotion()) { updateShade(12); return; }
+  if (reduceMotion()) { updateShade(12); sunUi(12); return; }
   const T = 9000, t0 = performance.now();
   const tick = (now) => {
-    updateShade(6 + (((now - t0) % T) / T) * 13); // 6:00 → 19:00 on a loop
+    const h = 6 + (((now - t0) % T) / T) * 13; // 6:00 → 19:00 on a loop
+    updateShade(h); sunUi(h);
     sweepRaf = requestAnimationFrame(tick);
   };
   sweepRaf = requestAnimationFrame(tick);
@@ -130,7 +149,7 @@ function startShadeSweep() {
 function stopShadeSweep() {
   if (sweepRaf) cancelAnimationFrame(sweepRaf);
   sweepRaf = null;
-  updateShade(12);
+  updateShade(12); sunUi(12);
 }
 let seenPairs = new Set(); // "a:b:sev" keys — pair lines draw once per session
 
@@ -1101,6 +1120,16 @@ function openSun() {
       <div class="row"><div class="grow"><h2>Sol del mediodía ${esc(state.sun.season_label)}</h2><p class="mono">${Math.round(state.sun.noon_elevation_deg)}° sobre el horizonte · una planta de 1 m da ${shadowLen(100)} cm de sombra</p></div></div>
       ${space.soil_ph ? `<div class="row"><div class="grow"><h2>Suelo</h2><p class="mono">pH probable ${dec(space.soil_ph)} · ejemplo</p></div></div>` : ""}
     </div>
+    <div class="panel glass sun-track">
+      <div class="row"><div class="grow"><h2>Recorrido del sol</h2><p class="mono" id="sun-hour-label">12:00</p></div></div>
+      <svg class="sun-arc" viewBox="0 0 220 96" role="img" aria-label="Posición del sol a lo largo del día">
+        <line x1="8" y1="86" x2="212" y2="86" class="arc-horizon"/>
+        <path d="M20 86 A90 78 0 0 1 200 86" class="arc-path"/>
+        <circle id="arc-sun" cx="110" cy="8" r="7" class="arc-sun-dot"/>
+      </svg>
+      <input type="range" id="sun-hour" min="6" max="19" step="0.05" value="${sunHour}" aria-label="Hora del día">
+      <div class="arc-caps"><span>6:00</span><span>12:00</span><span>19:00</span></div>
+    </div>
     <div class="seg glass" role="group" aria-label="Estación">
       ${[["today", "Hoy"], ["winter", "Pleno invierno"], ["summer", "Pleno verano"]].map(([v, l]) => `<button data-act="season" data-v="${v}" aria-pressed="${space.season === v}">${l}</button>`).join("")}
     </div>
@@ -1109,6 +1138,21 @@ function openSun() {
       <button class="switch" role="switch" aria-checked="${prefs.showShadows}" data-act="shadows" aria-label="Mostrar sombras del mediodía"></button>
     </div>`, () => { stopShadeSweep(); scrim.classList.remove("lite"); });
   scrim.classList.add("lite");
+  const hour = $("#sun-hour");
+  if (hour) {
+    sunUi(sunHour);
+    hour.addEventListener("input", () => {
+      // the hand owns the sun: stop the sweep, enable the layer if needed
+      stopShadeSweep();
+      const h = +hour.value;
+      updateShade(h); sunUi(h);
+      if (!prefs.showShadows) {
+        prefs.showShadows = true; savePrefs();
+        sheetBody.querySelector('[data-act="shadows"]')?.setAttribute("aria-checked", "true");
+        viewMode = "top"; drawSpace();
+      }
+    });
+  }
   if (prefs.showShadows) startShadeSweep();
 }
 

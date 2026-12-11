@@ -159,6 +159,14 @@ button.stat:hover { background: var(--line); }
 .strip .strip-on rect { fill: var(--good-bg); }
 .strip .strip-on text { font-weight: 700; }
 
+/* sun arc: the day's path in the Sol sheet — the dot rides the arc while
+   the sweep plays or the hour slider is scrubbed */
+.sun-track .sun-arc { width: 100%; height: auto; display: block; }
+.sun-arc .arc-horizon { stroke: var(--ink-3); stroke-width: 1; }
+.sun-arc .arc-path { stroke: var(--warn); stroke-width: 1.2; stroke-dasharray: 3 4; fill: none; opacity: .6; }
+.sun-arc .arc-sun-dot { fill: var(--warn); stroke: var(--paper); stroke-width: 2; }
+.arc-caps { display: flex; justify-content: space-between; font-family: var(--f-mono); font-size: 11px; color: var(--ink-3); }
+
 .slider { display: grid; grid-template-columns: 64px 1fr 62px; align-items: center; gap: 10px; }
 .slider label { font-size: 13px; color: var(--ink-2); }
 .slider output { text-align: right; }

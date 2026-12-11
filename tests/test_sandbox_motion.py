@@ -420,6 +420,45 @@ class TestRailCraft:
         assert re.search(r"#undo-btn\.rewinding", CSS)
 
 
+class TestSunArcPanel:
+    def test_sun_sheet_has_an_arc_and_hour_slider(self):
+        """The Sol sheet shows a small sun arc (horizon + dotted path + a
+        sun dot) and an hour slider the beginner can scrub."""
+        assert 'id="sun-hour"' in JS, "no hour slider in the sun sheet"
+        assert "sun-arc" in JS and 'id="arc-sun"' in JS, "no arc widget"
+        assert re.search(r'aria-label="Hora', JS), "slider needs an aria-label"
+
+    def test_slider_drives_the_shadows_live(self):
+        """Scrubbing re-aims shadows through updateShade (no full redraw)
+        and stops the auto-sweep — the user's hand owns the sun."""
+        assert re.search(r'\$\("#sun-hour"\)', JS)
+        assert re.search(r'addEventListener\("input"[\s\S]{0,300}?updateShade\(', JS), (
+            "slider input must re-aim shadows through updateShade"
+        )
+        assert re.search(r'addEventListener\("input"[\s\S]{0,300}?stopShadeSweep', JS), (
+            "first scrub must stop the sweep"
+        )
+
+    def test_arc_dot_tracks_the_hour(self):
+        """sunUi(h) moves the dot along the arc (x by cos, y by sin) and
+        rewrites the HH:MM label."""
+        assert "sunUi" in JS, "no shared sun-widget updater"
+        assert re.search(r"Math\.cos\(Math\.PI \* t\)", JS) or re.search(r"Math\.cos\(Math\.PI\*t\)", JS)
+        assert re.search(r"padStart\(2", JS), "hour label should render HH:MM"
+
+    def test_sweep_moves_the_widget_too(self):
+        """The day sweep drives the same widget, not just the shadows."""
+        assert re.search(r"updateShade\(h\);\s*sunUi\(h\)", JS), (
+            "sweep ticks should update shadows AND the arc/slider/label"
+        )
+
+    def test_scrubbing_enables_shadows_if_off(self):
+        """Dragging the hour while shadows are off turns them on — the
+        slider is the feature, not a dead control."""
+        m = re.search(r'hour\.addEventListener\("input"[\s\S]{0,400}', JS)
+        assert m and "prefs.showShadows = true" in m.group(0)
+
+
 class TestReducedMotion:
     def test_global_rule_neutralizes_new_keyframes(self):
         """The app.css prefers-reduced-motion block force-shortens every
