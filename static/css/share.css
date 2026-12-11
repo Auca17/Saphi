@@ -24,6 +24,7 @@
 #share-sheet .grab { width: 40px; height: 5px; border-radius: 3px; background: var(--line); margin: 8px auto 0; flex: none; }
 #share-body { overflow-y: auto; padding: 10px max(18px, env(safe-area-inset-right, 0px)) 22px max(18px, env(safe-area-inset-left, 0px)); display: flex; flex-direction: column; gap: 12px; }
 #share-sheet .btn { width: 100%; }
+#share-sheet a.btn { color: var(--ink); text-decoration: none; }
 #share-sheet .btn.share-danger { color: var(--crit); background: var(--crit-bg); }
 #share-sheet .share-sub { margin: 4px 0 0; font-size: 14px; }
 #share-sheet .share-name { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 4px; font-weight: 600; font-size: 14px; }

@@ -66,6 +66,7 @@ PUBLIC_PAGES = [
     _pub("glossary", "/glosario/", "glossary-{theme}-375.png"),
     _pub("term-zonda", "/glosario/zonda/", "term-zonda-{theme}-375.png"),
     _pub("m3-entrar", "/entrar/", "m3-entrar-{theme}-375.png"),
+    _pub("share-public", "/p/{share}/", "share-public-{theme}-375.png"),
 ]
 
 AUTH_PAGES = [
@@ -115,6 +116,14 @@ AUTH_PAGES = [
         "shot": "roots-{theme}.png",
         "ready": "!!document.querySelector('#stage .roots')",
         "prep": "document.getElementById('roots-btn').click()",
+    },
+    {
+        "name": "share-sheet",
+        "path": "/espacios/{garden}/",
+        "auth": True,
+        "shot": "share-sheet-{theme}-375.png",
+        "ready": "!!document.querySelector('#share-sheet.open')",
+        "prep": "document.querySelector('[data-share]').click()",
     },
     {
         "name": "day-sheet",
@@ -364,6 +373,7 @@ def main():
         "garden": seed["garden_pk"],
         "hail": seed["hail_day"],
         "zonda": seed["zonda_day"],
+        "share": seed["share_token"],
     }
     pages = PUBLIC_PAGES + AUTH_PAGES
     for page in pages:

@@ -16,6 +16,7 @@ from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
 
+from apps.share.models import ShareLink
 from apps.spaces.example import seed_example
 from apps.spaces.models import Space
 from apps.waitlist.models import Nursery, Signup, Zone
@@ -77,6 +78,8 @@ class Command(BaseCommand):
         )
         garden = seed_example(user, Space.Kind.GARDEN)
         harvest = seed_example(user, Space.Kind.HARVEST)
+        # The shared plan page /p/<token>/ is measured like any public page.
+        share = ShareLink.issue(garden)
 
         today = timezone.localdate()
         days = []
@@ -105,6 +108,7 @@ class Command(BaseCommand):
                     "nursery_slug": nursery.slug,
                     "garden_pk": garden.pk,
                     "harvest_pk": harvest.pk,
+                    "share_token": share.token,
                     "hail_day": days[0].isoformat(),
                     "zonda_day": days[1].isoformat(),
                 }
