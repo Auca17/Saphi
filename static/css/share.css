@@ -1,0 +1,8 @@
+/* Share feature: public plan page + postal download hooks. */
+
+/* The plan keeps its own size inside the panel (the svg has width:100%). */
+.share-plan { padding: 8px; }
+.share-plan svg { border-radius: var(--r-md); }
+
+.share-cta { width: 100%; text-decoration: none; }
+.share-foot { flex-direction: column; align-items: center; gap: 2px; }
