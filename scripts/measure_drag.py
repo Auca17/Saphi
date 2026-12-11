@@ -143,7 +143,7 @@ def main():
     user = get_user_model().objects.get(email=QA_EMAIL)
     big = seed_big_space(user, args.placements)
 
-    with tempfile.TemporaryDirectory() as tmpdir:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmpdir:
         proc, browser_ws = launch_chrome(tmpdir)
         try:
             cdp = Cdp(browser_ws)

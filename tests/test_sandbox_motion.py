@@ -243,14 +243,16 @@ class TestMotionReviewScenes:
     SCRIPT = (ROOT / "scripts/motion_review.py").read_text(encoding="utf-8")
 
     def test_sandbox_scenes_registered(self):
-        for key in ('"sandbox-drop"', '"sandbox-add"', '"roots-reveal"'):
+        for key in ('"sandbox-drop"', '"sandbox-add"', '"roots-reveal"',
+                    '"sun-sweep"', '"water-drop"', '"pair-draw"'):
             assert key in self.SCRIPT, f"motion_review.py missing scene {key}"
 
     def test_sandbox_scenes_dismiss_coach(self):
         """Every sandbox scene goes through _sandbox_page, which dismisses
         the first-run coach mark before interacting."""
         assert "dismiss_coach" in self.SCRIPT
-        for fn in ("scene_sandbox_drop", "scene_sandbox_add", "scene_roots_reveal"):
+        for fn in ("scene_sandbox_drop", "scene_sandbox_add", "scene_roots_reveal",
+                   "scene_sun_sweep", "scene_water_drop", "scene_pair_draw"):
             body = re.search(rf"def {fn}\(.*?\n(?:.*\n)*?    return", self.SCRIPT)
             assert body and "_sandbox_page" in body.group(0), fn
 
