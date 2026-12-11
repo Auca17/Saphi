@@ -1,7 +1,10 @@
 {% extends "base.html" %}
-{% load i18n catalog_extras %}
+{% load i18n catalog_extras static %}
 
 {% block title %}{% translate "Glosario" %} · Saphi{% endblock %}
+
+{% block app_class %}pub pub-glos{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/public.css' %}">{% endblock %}
 
 {% block content %}
 <header class="brand">
@@ -51,4 +54,7 @@
   <a class="link" href="{% url "catalog-index" %}">{% translate "Catálogo" %}</a>
   <a class="link" href="/">{% translate "Inicio" %}</a>
 </footer>
+{% endblock %}
+{% block scripts %}
+<script defer src="{% static 'js/public.js' %}"></script>
 {% endblock %}
