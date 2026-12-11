@@ -21,20 +21,68 @@ def _keyframes(name):
 
 class TestSettlePuff:
     def test_drop_emits_puff_dots(self):
-        """A dropped plant gets 3-4 fading dust dots at its base."""
-        m = re.search(r'settleUid === p\.uid[\s\S]{0,500}?class="puff"', JS)
+        """A dropped plant gets 6-8 fading soil specks at its base."""
+        m = re.search(r'settleUid === p\.uid[\s\S]{0,800}?class="puff"', JS)
         assert m, "sandbox.js never emits .puff for the settled plant"
         assert re.search(r'class="pd"', JS), "puff markup has no .pd dots"
+        dots = re.search(r"PUFF_DOTS\s*=\s*\[([\s\S]*?)\];", JS)
+        assert dots, "sandbox.js should define a PUFF_DOTS speck table"
+        n = len(re.findall(r"\[", dots.group(1)))
+        assert 6 <= n <= 8, f"puff should emit 6-8 specks, found {n}"
+
+    def test_puff_specks_drift_outward_and_up(self):
+        """Each speck carries its own --dx/--dy drift so the puff bursts
+        outward instead of rising in a single column."""
+        assert re.search(r"--dx", JS) and re.search(r"--dy", JS), (
+            "puff specks need per-speck --dx/--dy drift vars"
+        )
+        body = _keyframes("puffDot")
+        assert "var(--dx)" in body and "var(--dy)" in body
+
+    def test_puff_soil_color(self):
+        m = re.search(r"\.pl\.settle \.puff \.pd\s*\{[^}]*\}", CSS)
+        assert m and "var(--soil)" in m.group(0), "puff specks should be soil-colored"
 
     def test_puff_keyframes_fade_and_drift(self):
         body = _keyframes("puffDot")
         assert "opacity" in body
         assert "transform" in body
         assert ".pl.settle .puff" in CSS
+        m = re.search(r"animation:\s*puffDot\s+([\d.]+)s", CSS)
+        assert m and 0.4 <= float(m.group(1)) <= 0.55, "puff should last ~450 ms"
 
     def test_puff_animates_once(self):
         m = re.search(r"animation:\s*puffDot[^;}]*", CSS)
         assert m and "forwards" in m.group(0), "puff must end invisible (forwards), not loop"
+
+    def test_squash_and_settle(self):
+        """The marker itself squashes 1.08 -> 0.96 -> 1 over ~320 ms,
+        anchored at its base so it lands instead of teleporting."""
+        m = re.search(r"animation:\s*settle\s+([\d.]+)s", CSS)
+        assert m and 0.25 <= float(m.group(1)) <= 0.4, "settle should last ~320 ms"
+        body = _keyframes("settle")
+        assert re.search(r"scale\(\s*1\.0[5-9]", body), "settle should start oversize"
+        assert re.search(r"scale\([^)]*\.9[0-9]", body), "settle should squash below 1"
+        origin = re.search(r"\.pl\.settle \.pl-b\s*\{[^}]*transform-origin:\s*[^;}]+", CSS)
+        assert origin and "100%" in origin.group(0), (
+            "settle transform-origin should be the marker's base"
+        )
+
+    def test_settle_survives_the_patch_redraw(self):
+        """applyResponse re-renders ~100 ms after the drop; the puff/settle
+        must re-emit with a negative animation-delay (settleAt) so the
+        animation continues instead of being cut or restarted."""
+        assert "settleAt" in JS, "no settleAt timestamp: redraws cut the drop animation"
+        assert re.search(r"animation-delay:\s*\$\{", JS), (
+            "re-emitted specks should carry a negative animation-delay"
+        )
+
+    def test_only_real_drops_settle(self):
+        """Tap (no move) opens the plant sheet without a settle; only the
+        pointer-move commit path may set settleUid."""
+        for m in re.finditer(r"settleUid\s*=", JS):
+            ctx = JS[max(0, m.start() - 400) : m.start()]
+            assert "openPlant" not in ctx[-80:], "tap path must not emit a settle"
 
 
 class TestBadgePopOnce:
@@ -48,3 +96,147 @@ class TestBadgePopOnce:
     def test_badge_pop_keyframes(self):
         body = _keyframes("badgePop")
         assert "transform" in body and "opacity" in body
+
+
+class TestBadgePlacement:
+    def test_badge_sits_outside_the_footprint(self):
+        """The badge rides the footprint's top-right edge pushed outward
+        (edge point + a fraction of the badge radius), so it never lands
+        on the marker or the plant's own label."""
+        assert "BADGE_R" in JS
+        assert re.search(r"p\.sx / 2\) \* 0\.72 \+ BADGE_R", JS), (
+            "badge x should be the ellipse edge point pushed outward"
+        )
+        assert re.search(r"p\.sy / 2\) \* 0\.72 - BADGE_R", JS), (
+            "badge y should be pushed above the ellipse edge"
+        )
+
+    def test_labels_avoid_badge_boxes(self):
+        """The label collision pass must consult the emitted badge boxes —
+        badges were recorded (badges.push) and each candidate row is
+        rejected while its label box intersects a badge (hitBadge)."""
+        assert "badges.push" in JS, "badge boxes are not collected for the label pass"
+        assert "hitBadge" in JS, "label placement never checks badge boxes"
+        assert re.search(r"hitBadge\([^)]*rowY", JS), "hitBadge should gate label rows"
+
+
+class TestIssueResolved:
+    def test_resolved_flags_are_diffed(self):
+        """applyResponse must diff uid->severity flags before/after each
+        mutation so a resolved issue can cue the user."""
+        assert "flagMap" in JS, "no flagMap helper: flags can't be diffed"
+        assert "resolvedUids" in JS, "no resolvedUids set for the resolve cue"
+
+    def test_resolve_markup_emitted(self):
+        """A resolved plant emits a shrinking badge (.bye) plus a green
+        check sparkle (.spark) at the badge spot."""
+        for cls in ('class="resolved"', 'class="bye"', 'class="spark"'):
+            assert cls in JS, f"sandbox.js never emits {cls}"
+
+    def test_resolve_keyframes(self):
+        for name in ("badgeBye", "sparkIn"):
+            body = _keyframes(name)
+            assert "transform" in body and "opacity" in body
+        assert re.search(r"animation:\s*badgeBye[^;}]*forwards", CSS), (
+            "the old badge must shrink away and stay gone"
+        )
+
+
+class TestDragLiftRing:
+    def test_lift_scales_and_shadows_marker(self):
+        m = re.search(r"\.pl\.lift \.pl-b\s*\{[^}]*\}", CSS)
+        assert m and "scale(1.04)" in m.group(0) and "drop-shadow" in m.group(0)
+
+    def test_footprint_ring_follows_the_drag(self):
+        """While dragging, a dashed ring at real adult size tracks the
+        finger so the beginner sees the space the plant will take."""
+        assert '"drag-ring"' in JS or "drag-ring" in JS, "no footprint ring emitted during drag"
+        assert re.search(r'createElementNS\([^)]*"ellipse"\)', JS), (
+            "the ring should be a live ellipse updated on pointermove"
+        )
+        assert re.search(r"ring\.setAttribute\(\"rx\", p\.sx / 2\)", JS), (
+            "ring must use the plant's real adult size"
+        )
+        m = re.search(r"\.drag-ring\s*\{[^}]*\}", CSS)
+        assert m and "dasharray" in m.group(0), "ring should read as a dashed outline"
+
+    def test_ring_removed_on_drop(self):
+        assert re.search(r"ring\?\.remove\(\)|ring\.remove\(\)", JS), (
+            "the ring must be removed when the drag ends"
+        )
+
+
+class TestPlantIn:
+    def test_planted_class_on_the_marker(self):
+        """A plant added from the catalog sheet 'plants itself': the
+        marker node gets .planted so it grows from a seed dot."""
+        assert re.search(r'classList\.add\("planted"\)', JS)
+        assert re.search(r"\.pl\.planted \.pl-b\s*\{[^}]*animation:\s*plantIn", CSS)
+
+    def test_plant_in_keyframes(self):
+        body = _keyframes("plantIn")
+        assert "transform" in body and "opacity" in body
+        m = re.search(r"animation:\s*plantIn\s+([\d.]+)s", CSS)
+        assert m and 0.3 <= float(m.group(1)) <= 0.5, "plant-in should last ~400 ms"
+
+    def test_reduced_motion_skips_plant_in(self):
+        m = re.search(r"if\s*\(!reduceMotion\(\)\)[\s\S]{0,120}classList\.add\(\"planted\"\)", JS)
+        assert m, "plant-in must be skipped under prefers-reduced-motion"
+
+
+class TestRootsReveal:
+    def test_clip_reveal_emitted_per_plant(self):
+        """Roots grow downward progressively: each plant's root fragment
+        is wrapped in a clipPath whose cover rect reveals top→bottom."""
+        assert re.search(r'clipPath id="rc\$\{it\.uid\}"', JS), "no per-plant clipPath"
+        assert re.search(r'class="rt-clip"', JS), "clipPath must use the .rt-clip rect"
+        assert re.search(r'clip-path="url\(#rc\$\{it\.uid\}\)"', JS), (
+            "the root fragment group must reference its clip"
+        )
+
+    def test_reveal_keyframes_top_down(self):
+        body = _keyframes("rootreveal")
+        assert "scaleY" in body and "transform" in body
+        m = re.search(
+            r"\.roots\.reveal \.rt-clip\s*\{[^}]*animation:\s*rootreveal\s+([\d.]+)s", CSS
+        )
+        assert m and 0.55 <= float(m.group(1)) <= 0.9, "reveal should last ~700 ms"
+        assert re.search(r"\.rt-clip\s*\{[^}]*transform-origin:\s*50% 0", CSS), (
+            "the clip must grow from the soil line down (origin top)"
+        )
+
+    def test_staggered_per_plant(self):
+        assert re.search(r'class="rt-clip"[^>]*animation-delay:\$\{idx \* \d+\}ms', JS), (
+            "each plant's reveal should be staggered"
+        )
+
+    def test_reduced_motion_skips_reveal(self):
+        """Existing guard: .reveal is dropped under reduced motion, and
+        without it .rt-clip carries no animation (full clip = shown)."""
+        assert 'classList.remove("reveal")' in JS
+
+
+class TestMotionReviewScenes:
+    SCRIPT = (ROOT / "scripts/motion_review.py").read_text(encoding="utf-8")
+
+    def test_sandbox_scenes_registered(self):
+        for key in ('"sandbox-drop"', '"sandbox-add"', '"roots-reveal"'):
+            assert key in self.SCRIPT, f"motion_review.py missing scene {key}"
+
+    def test_sandbox_scenes_dismiss_coach(self):
+        """Every sandbox scene goes through _sandbox_page, which dismisses
+        the first-run coach mark before interacting."""
+        assert "dismiss_coach" in self.SCRIPT
+        for fn in ("scene_sandbox_drop", "scene_sandbox_add", "scene_roots_reveal"):
+            body = re.search(rf"def {fn}\(.*?\n(?:.*\n)*?    return", self.SCRIPT)
+            assert body and "_sandbox_page" in body.group(0), fn
+
+
+class TestReducedMotion:
+    def test_global_rule_neutralizes_new_keyframes(self):
+        """The app.css prefers-reduced-motion block force-shortens every
+        animation — the new sandbox keyframes ride under it."""
+        app = (ROOT / "static/css/app.css").read_text(encoding="utf-8")
+        assert "@media (prefers-reduced-motion: reduce)" in app
+        assert re.search(r"animation-duration:\s*\.001ms\s*!important", app)
+        assert re.search(r"animation-delay:\s*0s\s*!important", app)

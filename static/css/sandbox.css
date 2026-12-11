@@ -44,19 +44,34 @@
 .sel-ring { stroke: var(--ink); fill: none; }
 .pl-b { transform-box: fill-box; transform-origin: center; transition: transform .12s var(--ease), filter .12s; }
 .pl.lift .pl-b { transform: scale(1.04); filter: drop-shadow(0 5px 6px rgba(0,0,0,.2)); }
-.pl.settle .pl-b { animation: settle .12s ease-out; }
-@keyframes settle { 0% { transform: scale(1.06, .94); } 100% { transform: none; } }
-/* drop landing: dust puff of dots fading at the plant's base (emitted once) */
+.pl.settle .pl-b { transform-origin: 50% 100%; animation: settle .32s ease-out; }
+@keyframes settle { 0% { transform: scale(1.08); } 45% { transform: scale(1.05, .96); } 100% { transform: none; } }
+/* drop landing: soil specks bursting outward and up from the plant's base
+   (emitted once per real drop; per-speck --dx/--dy come from the markup,
+   and a redraw mid-flight re-emits them with negative delays so the burst
+   continues instead of restarting) */
 .pl.settle .puff { pointer-events: none; }
-.pl.settle .puff .pd { fill: var(--bed-line); opacity: 0; animation: puffDot .55s ease-out forwards; }
-.pl.settle .puff .pd:nth-child(2) { animation-delay: .05s; }
-.pl.settle .puff .pd:nth-child(3) { animation-delay: .1s; }
-.pl.settle .puff .pd:nth-child(4) { animation-delay: .14s; }
-@keyframes puffDot { 0% { opacity: .6; transform: translateY(0); } 100% { opacity: 0; transform: translateY(-8px); } }
+.pl.settle .puff .pd { fill: var(--soil); opacity: 0; animation: puffDot .45s ease-out forwards; }
+@keyframes puffDot { 0% { opacity: .75; transform: translate(0, 0) scale(.6); } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(1.2); } }
 /* attention badge pops in once when a new issue flags a plant */
 .pl .flag-badge { transform-box: fill-box; transform-origin: center; }
 .pl .flag-badge.pop { animation: badgePop .3s var(--ease) backwards; }
 @keyframes badgePop { 0% { transform: scale(.3); opacity: 0; } 60% { transform: scale(1.18); opacity: 1; } 100% { transform: scale(1); } }
+/* resolved issue: the old badge shrinks away and a green check sparkle
+   confirms the fix (emitted once, when a mutation clears a flag) */
+.pl .resolved { pointer-events: none; }
+.pl .resolved .bye { transform-box: fill-box; transform-origin: center; animation: badgeBye .22s ease-in forwards; }
+.pl .resolved .spark { transform-box: fill-box; transform-origin: center; animation: sparkIn .85s ease-out forwards; }
+.pl .resolved .spark-ring { transform-box: fill-box; transform-origin: center; animation: sparkRing .6s ease-out forwards; }
+@keyframes badgeBye { to { transform: scale(.2); opacity: 0; } }
+@keyframes sparkIn { 0% { transform: scale(.2); opacity: 0; } 30% { transform: scale(1.15); opacity: 1; } 55% { transform: scale(1); } 80% { opacity: 1; } 100% { transform: scale(1); opacity: 0; } }
+@keyframes sparkRing { 0% { transform: scale(.5); opacity: .9; } 100% { transform: scale(1.8); opacity: 0; } }
+/* while dragging: the true adult footprint follows the finger under the
+   lifted marker, so the space the plant will take is always visible */
+.drag-ring { fill: none; stroke-width: 1.5; stroke-dasharray: 6 4; opacity: .55; pointer-events: none; }
+/* a plant added from the catalog "plants itself": seed dot -> footprint */
+.pl.planted .pl-b { transform-origin: center; animation: plantIn .4s var(--ease); }
+@keyframes plantIn { 0% { transform: scale(.06); opacity: 0; } 55% { transform: scale(1.06); opacity: 1; } 100% { transform: none; } }
 
 /* map key popover */
 .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--ink-2); }
@@ -164,8 +179,14 @@ select.input { height: 44px; border-radius: 12px; border: 1px solid var(--line);
 .roots .soil-band { transition: transform .5s var(--ease), opacity .4s; }
 .roots.reveal .soil-band { animation: soildrop .5s var(--ease) both; }
 @keyframes soildrop { from { transform: translateY(-14px); opacity: 0; } to { transform: none; opacity: 1; } }
-.roots.reveal .rt-grow { animation: rootgrow .6s var(--ease) both; transform-box: fill-box; transform-origin: 50% 0; }
-@keyframes rootgrow { from { transform: scaleY(.04); opacity: .3; } to { transform: none; opacity: 1; } }
+/* roots grow downward: each plant's root fragment is revealed top→bottom
+   by a per-plant clip rect that opens from the soil line (clip-path, so
+   the drawing is uncovered progressively — not squashed). staggered. */
+.roots.reveal .rt-clip { animation: rootreveal .7s var(--ease) both; transform-box: fill-box; transform-origin: 50% 0; }
+@keyframes rootreveal {
+  from { transform: scaleY(0); }
+  to { transform: none; }
+}
 .rt { cursor: pointer; }
 .rt-art { pointer-events: none; }
 .rt-lbl { stroke: var(--paper); }

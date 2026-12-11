@@ -33,10 +33,14 @@ never move in sync.
 
 | Name | Where | Duration / easing | Why |
 | --- | --- | --- | --- |
-| `settle` | `.pl.settle .pl-b` | .12 s `ease-out`, squash 1.06/.94→1 | Weight: the plant lands instead of teleporting (existing) |
-| `puffDot` | `.pl.settle .puff .pd` — 4 dust dots at the base | .55 s `ease-out` `forwards`, 0/.05/.1/.14 s delays, fade + 8 px drift up | A small soil puff sells the drop; emitted once per drop (`settleUid` clears after the redraw) |
-| `badgePop` | `.pl .flag-badge.pop` | .3 s `var(--ease)`, scale .3→1.18→1 + fade, `backwards` | "This plant needs attention" — pops once per new flag (JS keeps a `uid:severity` seen-set so redraws don't replay it) |
-| `follow`, `soildrop`, `rootgrow` | sheet / roots view | transform/opacity | Pre-existing sheet and roots-view entrances |
+| `settle` | `.pl.settle .pl-b`, origin at the base | .32 s `ease-out`, scale 1.08 → squash 1.05/.96 → 1 | Weight: the plant lands instead of teleporting |
+| `puffDot` | `.pl.settle .puff .pd` — 7 soil-colored specks at the base | .45 s `ease-out` `forwards`, 0–60 ms stagger, fade + per-speck `--dx`/`--dy` outward drift | A visible soil puff sells the drop; emitted once per real drop (`settleAt` re-emits with negative delays if the PATCH redraw lands mid-flight, so it plays once and isn't cut) |
+| `badgePop` | `.pl .flag-badge.pop` — badge rides the footprint's top-right edge, pushed outside it | .3 s `var(--ease)`, scale .3→1.18→1 + fade, `backwards` | "This plant needs attention" — pops once per new flag (JS keeps a `uid:severity` seen-set so redraws don't replay it); label rows treat badge boxes as obstacles |
+| `badgeBye` + `sparkIn`/`sparkRing` | `.pl .resolved` at the badge spot | .22 s `ease-in` shrink-away + .85 s check pop with a fading ring | A cleared flag gets a small positive cue; JS diffs `flagMap` before/after each mutation (`resolvedUids`, emitted once) |
+| `.pl.lift` + `.drag-ring` | lifted marker + dashed ring under `.lbl-layer` | transition .12 s; live `cx`/`cy` per pointermove, no keyframes | Picking up a plant reads as lifting (scale 1.04 + shadow); the dashed ring keeps the real adult footprint following the finger |
+| `plantIn` | `.pl.planted .pl-b` | .4 s `var(--ease)`, scale .06→1.06→1 + fade | A plant added from the catalog sheet "plants itself" at the free spot; skipped under reduced motion |
+| `rootreveal` | `.roots.reveal .rt-clip` — a per-plant `clipPath` rect over the root zone | .7 s `var(--ease)` `both`, scaleY 0→1 from the soil line, staggered 70 ms per plant | Roots grow downward progressively (clip reveal, transform-only; `stroke-dashoffset` is also whitelisted in the guard for root strokes). Under reduced motion `.reveal` is removed, so clips stay fully open |
+| `follow`, `soildrop` | sheet / roots view | transform/opacity | Pre-existing sheet and roots-view entrances |
 
 ## Catalog list (`app.css` + `static/js/catalog.js`)
 

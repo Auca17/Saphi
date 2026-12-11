@@ -17,7 +17,10 @@ Drives headless Chrome through the DevTools protocol (same harness as
 Scenes: ``hero`` (landing patio wind, amplitude per plant), ``success``
 (signup success seedling sequence), ``inicio`` (5-day weather strip,
 amplitude per day icon), ``sheet`` (catalog plant sheet growth strip,
-amplitude per stage cell).
+amplitude per stage cell), ``sandbox-drop`` (squash-settle + soil puff
+after a real drag), ``sandbox-add`` (marker grows from a seed dot when a
+catalog plant is placed) and ``roots-reveal`` (roots grow downward on
+"Ver raíces"). The sandbox scenes dismiss the first-run coach mark.
 
 Usage (dev server must be running, default port 8017):
 
@@ -240,6 +243,70 @@ def dismiss_coach(cdp, s):
     time.sleep(0.6)
 
 
+def _mouse(cdp, s, kind, x, y, button="none", clicks=0):
+    cdp.call(
+        "Input.dispatchMouseEvent",
+        {"type": kind, "x": x, "y": y, "button": button, "clickCount": clicks},
+        s,
+    )
+
+
+def _tap(cdp, s, x, y):
+    _mouse(cdp, s, "mousePressed", x, y, "left", 1)
+    _mouse(cdp, s, "mouseReleased", x, y, "left", 1)
+
+
+def _el_center(cdp, s, selector):
+    return cdp.eval(
+        f"""(() => {{ const e = document.querySelector({json.dumps(selector)});
+        if (!e) return null; const b = e.getBoundingClientRect();
+        return {{x: b.x + b.width / 2, y: b.y + b.height / 2}}; }})()""",
+        s,
+    )
+
+
+def _sandbox_page(cdp, base, cookie, args):
+    """The seeded garden sandbox with the coach mark already dismissed."""
+    _, s = open_page(cdp, f"{base}/espacios/{args.garden}/", cookie=cookie, dark=args.dark)
+    dismiss_coach(cdp, s)
+    wait_for(cdp, s, '!!document.querySelector("#stage svg .pl")')
+    return s
+
+
+def scene_sandbox_drop(cdp, base, cookie, args):
+    s = _sandbox_page(cdp, base, cookie, args)
+    pt = _el_center(cdp, s, "#stage svg .pl")
+    _mouse(cdp, s, "mousePressed", pt["x"], pt["y"], "left", 1)
+    for i in range(1, 9):
+        _mouse(cdp, s, "mouseMoved", pt["x"] + 50 * i / 8, pt["y"] + 60 * i / 8)
+        time.sleep(0.03)
+    # the drop squash (~320 ms) and soil puff (~450 ms) play right after
+    # release — the frame sequence picks them up
+    _mouse(cdp, s, "mouseReleased", pt["x"] + 50, pt["y"] + 60, "left", 1)
+    clip = rect(cdp, s, "#stage")
+    return s, clip, [("stage", clip)], 1.0
+
+
+def scene_sandbox_add(cdp, base, cookie, args):
+    s = _sandbox_page(cdp, base, cookie, args)
+    pt = _el_center(cdp, s, '[data-act="add"]')
+    _tap(cdp, s, pt["x"], pt["y"])
+    wait_for(cdp, s, '!!document.querySelector("#cat-list .cat-row")', 8)
+    row = _el_center(cdp, s, "#cat-list .cat-row")
+    _tap(cdp, s, row["x"], row["y"])
+    clip = rect(cdp, s, "#stage")
+    return s, clip, [("stage", clip)], 1.0
+
+
+def scene_roots_reveal(cdp, base, cookie, args):
+    s = _sandbox_page(cdp, base, cookie, args)
+    pt = _el_center(cdp, s, "#roots-btn")
+    _tap(cdp, s, pt["x"], pt["y"])
+    wait_for(cdp, s, '!!document.querySelector("#stage .roots")', 8)
+    clip = rect(cdp, s, "#stage .roots svg")
+    return s, clip, [("roots", clip)], 1.0
+
+
 def scene_hero(cdp, base, cookie, args):
     _, s = open_page(cdp, f"{base}/", dark=args.dark)
     clip = rect(cdp, s, ".patio")
@@ -305,6 +372,9 @@ SCENES = {
     "success": ("success-growth", "success seedling", scene_success, 24, 0.07, 6),
     "inicio": ("weather-icons", "inicio 5-day strip", scene_inicio, 18, 0.15, 6),
     "sheet": ("growth-strip", "plant sheet growth strip", scene_sheet, 18, 0.08, 6),
+    "sandbox-drop": ("sandbox-drop", "drop squash + soil puff", scene_sandbox_drop, 16, 0.06, 8),
+    "sandbox-add": ("sandbox-add", "catalog plant-in", scene_sandbox_add, 16, 0.06, 8),
+    "roots-reveal": ("roots-reveal", "roots grow-in", scene_roots_reveal, 18, 0.07, 9),
 }
 
 
