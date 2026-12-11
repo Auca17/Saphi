@@ -107,9 +107,7 @@ def inicio(request):
     # The little sky next to the greeting follows local time; on alert
     # days it takes the hazard tint so the weather reads at a glance.
     sky_kind = "day" if 7 <= hour < 18 else "dusk" if 18 <= hour < 21 else "night"
-    sky_alert = (
-        bool(day_entries and day_entries[0]["date"] == today and day_entries[0]["alerts"])
-    )
+    sky_alert = bool(day_entries and day_entries[0]["date"] == today and day_entries[0]["alerts"])
 
     # Done rows still render (aria-checked) but rest inside the collapsed
     # 'Hechas hoy' tray — the open list only shows what still needs doing.

@@ -9,12 +9,12 @@ from pathlib import Path
 
 import pytest
 from django.contrib.auth import get_user_model
+from django.utils import timezone
 
 from apps.spaces.example import seed_example
 from apps.spaces.models import Space
 from apps.waitlist.models import Zone
 from apps.weather.models import Forecast
-from django.utils import timezone
 
 pytestmark = pytest.mark.django_db
 
@@ -89,17 +89,15 @@ class TestSky:
 
 class TestHoyList:
     def test_done_rows_sit_in_the_done_tray(self, logged, user):
-        from apps.spaces.models import CareTaskState, Placement
         from apps.catalog.models import Plant
+        from apps.spaces.models import CareTaskState, Placement
 
         space = Space.objects.create(
             user=user, kind=Space.Kind.HARVEST, name="Huerta", width_cm=300, length_cm=400
         )
         plant = Plant.objects.filter(kind="harvest").first()
         pl = Placement.objects.create(space=space, plant=plant, x_cm=50, y_cm=50)
-        CareTaskState.objects.create(
-            user=user, key=f"plant-{pl.pk}", done_at=timezone.now()
-        )
+        CareTaskState.objects.create(user=user, key=f"plant-{pl.pk}", done_at=timezone.now())
         html = logged.get("/inicio/").content.decode()
         assert 'class="done-box"' in html
         tray = html.split('class="done-box"', 1)[1]
@@ -113,8 +111,8 @@ class TestHoyList:
 
     def test_expand_link_swaps_the_panel(self, logged, user):
         # 4 unplanted harvest placements -> 4 pending 'plant' tasks -> 'Ver todas'
-        from apps.spaces.models import Placement
         from apps.catalog.models import Plant
+        from apps.spaces.models import Placement
 
         space = Space.objects.create(
             user=user, kind=Space.Kind.HARVEST, name="Huerta", width_cm=300, length_cm=400
