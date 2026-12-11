@@ -342,16 +342,16 @@ function sandboxSVG(scale) {
     // stress case) must not keep 100+ pulse animations repainting forever
     if (flag && breatheN < 8) s += `<ellipse class="breathe" rx="${p.sx / 2 + 4 * px}" ry="${p.sy / 2 + 4 * px}" stroke="var(--${flag})" stroke-width="${2 * px}" style="animation-delay:${breatheN * 400}ms"/>`;
     if (flag) breatheN++;
-    // top-down species drawing inscribed in the footprint; initial letter
-    // when it can't fit
-    const mw = Math.min(p.sx, p.sy) * 0.92;
-    if (mw * scale >= 15 && c.marker_top) {
+    // top-down species drawing inscribed at ~70% of the footprint —
+    // never a letter: a beginner must read the plant, not an initial
+    const mw = Math.min(p.sx, p.sy) * 0.7;
+    if (c.marker_top) {
       const [tw, th] = c.top_viewbox;
-      s += `<svg class="art" x="${-mw / 2}" y="${-mw / 2}" width="${mw}" height="${mw}" viewBox="0 0 ${tw} ${th}">${c.marker_top}</svg>`;
+      const acc = (c.marker_top.acc && (c.marker_top.acc[p.stage] || c.marker_top.acc.fruto)) || "";
+      s += `<svg class="art" x="${-mw / 2}" y="${-mw / 2}" width="${mw}" height="${mw}" viewBox="0 0 ${tw} ${th}">${c.marker_top.base}${acc}</svg>`;
     } else {
       const r = Math.max(4.5 * px, Math.min(p.sx, p.sy) * 0.12);
       s += `<circle r="${r}" fill="${c.color}"/>`;
-      s += `<text class="pl-init" y="${2.6 * px}" font-size="${8 * px}" text-anchor="middle">${esc(c.name[0])}${p.count > 1 ? p.count : ""}</text>`;
     }
     const wpx = Math.min(p.sx, p.sy) * scale;
     const label = c.name.length > 11 && wpx < 80 ? c.name.split(" ")[0] : c.name;

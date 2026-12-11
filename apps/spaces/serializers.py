@@ -18,7 +18,7 @@ from saphi_art import (
     plant_inner_svg,
     plant_svg,
     root_frag,
-    top_marker_inner_svg,
+    top_marker_parts,
 )
 from saphi_art.descriptors import STAGE_LABELS
 from saphi_art.render import H as ART_H
@@ -82,7 +82,10 @@ def plant_dict(plant, *, marker: bool = True) -> dict:
     }
     if marker:
         d["marker"] = plant_inner_svg(plant.art_key, "fruto")
-        d["marker_top"] = top_marker_inner_svg(plant.art_key)
+        # top-down marker split so the client can swap the seasonal accent
+        # (flower dots when flowering, fruit dots when fruiting) without
+        # shipping four full drawings per species
+        d["marker_top"] = top_marker_parts(plant.art_key)
     return d
 
 
