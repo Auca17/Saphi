@@ -1,0 +1,15 @@
+{# Runs where a session ended (logout, account deletion): drops every
+   cached page so nothing tied to that session can be read by whoever uses
+   the device next. The SW-side CLEAR_CACHES listener covers other tabs. #}
+<script>
+(function () {
+  if ("caches" in window) {
+    caches.keys().then(function (keys) {
+      keys.forEach(function (key) { caches.delete(key); });
+    });
+  }
+  if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+    navigator.serviceWorker.controller.postMessage("CLEAR_CACHES");
+  }
+})();
+</script>

@@ -21,4 +21,6 @@
     {% include "accounts/_email_form.html" %}
   </div>
 </section>
+{# A session can expire without logout: clear what it left cached. #}
+{% include "partials/clear_sw_caches.html" %}
 {% endblock %}

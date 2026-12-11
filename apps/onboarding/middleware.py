@@ -30,7 +30,15 @@ _EXEMPT_PREFIXES = (
     "/perfil/datos.json",
     "/cuenta-borrada/",
 )
-_EXEMPT_EXACT = {"/", "/healthz", "/manifest.webmanifest", "/sw.js", "/favicon.ico"}
+_EXEMPT_EXACT = {
+    "/",
+    "/healthz",
+    "/manifest.webmanifest",
+    "/sw.js",
+    "/favicon.ico",
+    "/offline/",
+    "/salida/",
+}
 
 
 class OnboardingMiddleware:

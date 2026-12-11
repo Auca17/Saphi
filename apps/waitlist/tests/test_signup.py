@@ -90,6 +90,23 @@ class TestCountrySelector:
         assert 'value="AR" selected' in html
         assert "+54" in html
 
+    def test_closed_select_shows_the_compact_dial_code(self, client):
+        """At 375 px the visible pill shows just "+54"; the full label lives
+        in the native option list."""
+        html = client.get("/").content.decode()
+        assert 'class="dial"' in html
+        assert 'id="id_dial_code">+54<' in html
+
+    def test_option_text_is_country_name_plus_dial(self, client):
+        html = client.get("/").content.decode()
+        assert ">Argentina (+54)</option>" in html
+        assert 'data-dial="+54"' in html
+
+    def test_the_select_stays_native_and_labeled(self, client):
+        html = client.get("/").content.decode()
+        assert '<select name="country" id="id_country"' in html
+        assert 'aria-label="País del número"' in html
+
     def test_foreign_number_uses_the_selected_country(self, client):
         client.post("/", {**VALID, "country": "CL", "whatsapp": "9 6123 4567"})
         signup = Signup.objects.get()

@@ -30,11 +30,6 @@ GENERIC_INVALID_MESSAGE = _("Revisá el número: no parece válido para ese paí
 COMMON_REGIONS = ("CL", "UY", "PY", "BO", "BR", "PE", "ES", "MX", "US")
 
 
-def _flag(region: str) -> str:
-    """Regional-indicator emoji for an ISO 3166-1 alpha-2 code (e.g. AR → 🇦🇷)."""
-    return "".join(chr(0x1F1E6 + ord(c) - ord("A")) for c in region)
-
-
 def _region_name(region: str) -> str:
     """Spanish country name for a region, from phonenumbers' geocoder data."""
     example = phonenumbers.example_number(region)
@@ -47,8 +42,9 @@ def _region_name(region: str) -> str:
 def region_choices() -> tuple[tuple[str, str], ...]:
     """``(region, label)`` pairs for the country ``<select>``.
 
-    Labels are "flag +dial Name" (e.g. "🇦🇷 +54 Argentina") so the collapsed
-    select still shows flag and dial code when the name is truncated.
+    Labels are "Name (+dial)" (e.g. "Argentina (+54)"): flag emoji render as
+    letters on Windows, and the collapsed selector shows a compact dial-code
+    pill instead (see waitlist/_signup_form.html).
     """
     first = (DEFAULT_REGION, *COMMON_REGIONS)
     rest = sorted(
@@ -56,7 +52,7 @@ def region_choices() -> tuple[tuple[str, str], ...]:
         key=lambda r: _region_name(r).casefold(),
     )
     return tuple(
-        (r, f"{_flag(r)} +{phonenumbers.country_code_for_region(r)} {_region_name(r)}")
+        (r, f"{_region_name(r)} (+{phonenumbers.country_code_for_region(r)})")
         for r in (*first, *rest)
     )
 
