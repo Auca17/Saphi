@@ -317,7 +317,7 @@ def scene_sun_sweep(cdp, base, cookie, args):
     if cdp.eval('!!document.querySelector(\'[data-act="shadows"][aria-checked="false"]\')', s):
         # DOM click, not a tap: the switch can sit below the sheet fold
         # at 375px, and a synthetic tap there hits the scrim instead.
-        cdp.eval('document.querySelector(\'[data-act="shadows"]\').click()', s)
+        cdp.eval("document.querySelector('[data-act=\"shadows\"]').click()", s)
     clip = rect(cdp, s, "#stage")
     return s, clip, [("stage", clip)], 1.0
 
@@ -416,7 +416,12 @@ SCENES = {
     "sandbox-drop": ("sandbox-drop", "drop squash + soil puff", scene_sandbox_drop, 24, 0.03, 8),
     "sandbox-add": ("sandbox-add", "catalog plant-in", scene_sandbox_add, 16, 0.06, 8),
     "roots-reveal": (
-        "roots-reveal", "camera tilt + roots grow-in", scene_roots_reveal, 18, 0.07, 9
+        "roots-reveal",
+        "camera tilt + roots grow-in",
+        scene_roots_reveal,
+        18,
+        0.07,
+        9,
     ),
     "sun-sweep": ("sun-sweep", "shade sweep + sun arc", scene_sun_sweep, 18, 0.15, 9),
     "water-drop": ("water-drop", "tap root: droplet falls", scene_water_drop, 16, 0.05, 8),

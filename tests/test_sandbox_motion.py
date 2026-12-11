@@ -234,25 +234,35 @@ class TestRootsLayerLabels:
         """padR reserves room for the rotated annotations so they never
         share ink with the plot."""
         m = re.search(r"padR\s*=\s*(\d+)", JS)
-        assert m and int(m.group(1)) >= 10, (
-            "right margin must fit a rotated 9px label (>=10px)"
-        )
+        assert m and int(m.group(1)) >= 10, "right margin must fit a rotated 9px label (>=10px)"
 
 
 class TestMotionReviewScenes:
     SCRIPT = (ROOT / "scripts/motion_review.py").read_text(encoding="utf-8")
 
     def test_sandbox_scenes_registered(self):
-        for key in ('"sandbox-drop"', '"sandbox-add"', '"roots-reveal"',
-                    '"sun-sweep"', '"water-drop"', '"pair-draw"'):
+        for key in (
+            '"sandbox-drop"',
+            '"sandbox-add"',
+            '"roots-reveal"',
+            '"sun-sweep"',
+            '"water-drop"',
+            '"pair-draw"',
+        ):
             assert key in self.SCRIPT, f"motion_review.py missing scene {key}"
 
     def test_sandbox_scenes_dismiss_coach(self):
         """Every sandbox scene goes through _sandbox_page, which dismisses
         the first-run coach mark before interacting."""
         assert "dismiss_coach" in self.SCRIPT
-        for fn in ("scene_sandbox_drop", "scene_sandbox_add", "scene_roots_reveal",
-                   "scene_sun_sweep", "scene_water_drop", "scene_pair_draw"):
+        for fn in (
+            "scene_sandbox_drop",
+            "scene_sandbox_add",
+            "scene_roots_reveal",
+            "scene_sun_sweep",
+            "scene_water_drop",
+            "scene_pair_draw",
+        ):
             body = re.search(rf"def {fn}\(.*?\n(?:.*\n)*?    return", self.SCRIPT)
             assert body and "_sandbox_page" in body.group(0), fn
 
@@ -290,7 +300,7 @@ class TestIssueRings:
 
     def test_ring_only_when_flagged(self):
         m = re.search(r'class="breathe"[\s\S]{0,200}', JS)
-        ctx = JS[max(0, m.start() - 400):m.start()]
+        ctx = JS[max(0, m.start() - 400) : m.start()]
         assert "flag" in ctx, "breathe ring must be emitted only for flagged plants"
 
 
@@ -364,11 +374,16 @@ class TestViewTransition:
         """Where 3D transforms or WAAPI are missing (or reduced motion is
         on) the same switch degrades to a clean opacity cross-fade."""
         assert "CSS.supports" in JS, "no feature check for the tilt"
-        assert re.search(r"\{ opacity: 1 \}, \{ opacity: 0 \}", JS), "missing fade-out fallback frames"
-        assert re.search(r"\{ opacity: 0 \}, \{ opacity: 1 \}", JS), "missing fade-in fallback frames"
-        assert re.search(r"reduceMotion\(\)[^|&]*\|\|[^|&]*!stage\.animate|!stage\.animate[^|&]*\|\|[^|&]*reduceMotion\(\)", JS), (
-            "reduced motion must bypass the tilt entirely"
+        assert re.search(r"\{ opacity: 1 \}, \{ opacity: 0 \}", JS), (
+            "missing fade-out fallback frames"
         )
+        assert re.search(r"\{ opacity: 0 \}, \{ opacity: 1 \}", JS), (
+            "missing fade-in fallback frames"
+        )
+        assert re.search(
+            r"reduceMotion\(\)[^|&]*\|\|[^|&]*!stage\.animate|!stage\.animate[^|&]*\|\|[^|&]*reduceMotion\(\)",
+            JS,
+        ), "reduced motion must bypass the tilt entirely"
 
     def test_roots_button_uses_the_transition(self):
         m = re.search(r'case "roots":[\s\S]{0,80}?switchView\(', JS)
@@ -406,9 +421,7 @@ class TestRailCraft:
         assert re.search(r"\.tool-tip\s*\{[^}]*pointer-events:\s*none", CSS)
         assert re.search(r"pointerdown", JS), "tooltips need a pointerdown timer"
         m = re.search(r"TIP_MS\s*=\s*(\d+)", JS)
-        assert m and 300 <= int(m.group(1)) <= 800, (
-            "long-press delay should sit near 500 ms"
-        )
+        assert m and 300 <= int(m.group(1)) <= 800, "long-press delay should sit near 500 ms"
         assert "contextmenu" in JS, (
             "Android long-press fires contextmenu — the rail must suppress it"
         )
@@ -445,7 +458,9 @@ class TestSunArcPanel:
         """sunUi(h) moves the dot along the arc (x by cos, y by sin) and
         rewrites the HH:MM label."""
         assert "sunUi" in JS, "no shared sun-widget updater"
-        assert re.search(r"Math\.cos\(Math\.PI \* t\)", JS) or re.search(r"Math\.cos\(Math\.PI\*t\)", JS)
+        assert re.search(r"Math\.cos\(Math\.PI \* t\)", JS) or re.search(
+            r"Math\.cos\(Math\.PI\*t\)", JS
+        )
         assert re.search(r"padStart\(2", JS), "hour label should render HH:MM"
 
     def test_sweep_moves_the_widget_too(self):
