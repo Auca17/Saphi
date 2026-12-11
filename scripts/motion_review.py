@@ -367,7 +367,24 @@ def scene_sheet(cdp, base, cookie, args):
     return s, clip, element_clips(cdp, s, specs) or [("strip", clip)], 1.0
 
 
+def scene_install_card(cdp, base, cookie, args):
+    # ?install-demo forces the card; the sway loop is 2.8 s so ~3.4 s of
+    # frames captures a full swing of the leaf plus the entrance settle.
+    _, s = open_page(cdp, f"{base}/?install-demo", cookie=cookie, dark=args.dark)
+    wait_for(
+        cdp,
+        s,
+        '!!document.getElementById("install-prompt") '
+        '&& !document.getElementById("install-prompt").hidden',
+        8,
+    )
+    clip = rect(cdp, s, ".install-prompt")
+    specs = [("card", ".ip-card"), ("leaf", ".ip-leaf svg")]
+    return s, clip, element_clips(cdp, s, specs) or [("card", clip)], 1.0
+
+
 SCENES = {
+    "install-card": ("install-card", "install card sway", scene_install_card, 17, 0.2, 6),
     "hero": ("hero-wind", "landing hero wind", scene_hero, 24, 0.5, 6),
     "success": ("success-growth", "success seedling", scene_success, 24, 0.07, 6),
     "inicio": ("weather-icons", "inicio 5-day strip", scene_inicio, 18, 0.15, 6),
