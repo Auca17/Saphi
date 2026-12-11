@@ -2,7 +2,7 @@
 
 Tiers are Bronce / Plata / Oro at the prototype's thresholds. Progress is
 always real server-side data. Chains whose counter has no code path yet
-(sun-study photos, harvest logs) are not listed at all — see
+(sun-study photo analyses) are not listed at all — see
 TestEveryListedChainIsEarnable.
 """
 
@@ -11,6 +11,7 @@ from django.utils import timezone
 
 from apps.catalog.models import Plant
 from apps.gamification import services
+from apps.spaces.models import HarvestEntry, Space
 from apps.weather.models import PrecautionDone
 
 from .conftest import backdate, mk_plant, mk_space
@@ -211,11 +212,38 @@ class TestPrevisorClima:
         assert c.tier == tier
 
 
+class TestCosechador:
+    """Harvest logs: the chain counted once harvest logging shipped."""
+
+    def _log(self, user, n):
+        space = mk_space(user, kind=Space.Kind.HARVEST, name="Huerta")
+        pl = mk_plant(space, "tomate")
+        for _ in range(n):
+            HarvestEntry.objects.create(placement=pl, date=timezone.localdate())
+
+    @pytest.mark.parametrize(
+        ("logged", "tier"), [(0, 0), (1, 1), (9, 1), (10, 2), (49, 2), (50, 3)]
+    )
+    def test_boundaries(self, user, logged, tier):
+        if logged:
+            self._log(user, logged)
+        c = chains(user)["cosechador"]
+        assert c.value == logged
+        assert c.tier == tier
+
+    def test_other_users_harvests_do_not_count(self, user, other_user):
+        foreign = mk_space(other_user, kind=Space.Kind.HARVEST)
+        HarvestEntry.objects.create(
+            placement=mk_plant(foreign, "tomate"), date=timezone.localdate()
+        )
+        assert chains(user)["cosechador"].value == 0
+
+
 class TestEveryListedChainIsEarnable:
     """No impossible achievements: every listed chain must have at least
     one real code path that can increase its counter. 'Lector de sol'
-    (sun-study photos) and 'Cosechador' (harvest logging) have none yet,
-    so they are not listed — see docs/profile.md 'Future chains'."""
+    (sun-study photos) has none yet, so it is not listed — see
+    docs/profile.md 'Future chains'."""
 
     def test_rich_activity_raises_every_chain(self, user):
         space = mk_space(user)
@@ -227,6 +255,8 @@ class TestEveryListedChainIsEarnable:
         ):
             mk_plant(space, slug, x=x, y=y)
         PrecautionDone.objects.create(user=user, key="granizo-2026-12-10")
+        huerta = mk_space(user, kind=Space.Kind.HARVEST, name="Huerta")
+        HarvestEntry.objects.create(placement=mk_plant(huerta, "tomate"), date=timezone.localdate())
         for chain in services.achievement_chains(user):
             assert chain.value >= 1, f"{chain.key} has no way to earn progress"
 
@@ -240,12 +270,12 @@ class TestChainShape:
             "buenos-vecinos",
             "polinizadores",
             "previsor-clima",
+            "cosechador",
         }
 
     def test_unearnable_chains_are_not_listed(self, user):
         keys = {c.key for c in services.achievement_chains(user)}
         assert "lector-sol" not in keys
-        assert "cosechador" not in keys
 
     def test_sorted_closest_to_next_tier_first(self, user):
         plant_n_species(user, 4)  # 4/5 collector is the closest to a tier

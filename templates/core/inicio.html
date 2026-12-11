@@ -20,7 +20,7 @@
   <div class="panel glass">
     <div class="stg">
       {% for item in shown %}
-        {% include "weather/_todo_row.html" %}
+        {% include item.template %}
       {% empty %}
         <div class="row"><p class="muted pad">
           {% if zone_missing %}

@@ -73,6 +73,14 @@ class TestVisitTracking:
         assert visit.nursery is None
         assert visit.source == "direct"
 
+    def test_ref_share_records_visit_with_share_source(self, client):
+        """The public share page CTA ("Armá el tuyo gratis") carries
+        ?ref=share so word-of-mouth signups are attributable."""
+        client.get("/", {"ref": "share"})
+        visit = Visit.objects.get()
+        assert visit.nursery is None
+        assert visit.source == "share"
+
     def test_visits_are_counted_once_per_session_per_nursery(self, client, nursery):
         client.get("/v/alamos/")
         client.get("/v/alamos/")

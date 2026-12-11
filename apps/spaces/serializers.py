@@ -16,9 +16,9 @@ from saphi_art.descriptors import STAGE_LABELS
 from saphi_art.render import H as ART_H
 from saphi_art.render import W as ART_W
 
-from .engine import compute_issues, stats_dict, sun_dict
+from .engine import compute_issues, stats_dict, sun_dict, to_rules_space
 from .growth import growth_stage
-from .models import Placement, Space
+from .models import HarvestEntry, Placement, Space
 
 
 def space_dict(space: Space) -> dict:
@@ -94,17 +94,19 @@ def placement_dict(pl: Placement, *, today=None) -> dict:
 
 def space_state(space: Space) -> dict:
     """Full sandbox state: embedded in the page and re-fetched on changes."""
-    issues = compute_issues(space)
+    # One placements query (plants joined) feeds the engine, the issues and
+    # the stats — without it each pass re-fetches and N+1s on plant.
+    placements = space.placements.select_related("plant")
+    rs = to_rules_space(space, placements)
+    issues = compute_issues(space, rs)
     today = timezone.localdate()
     return {
         "space": space_dict(space),
-        "sun": sun_dict(space),
+        "sun": sun_dict(space, rs),
         "catalog": [plant_dict(p) for p in Plant.objects.filter(kind=space.kind)],
-        "plants": [
-            placement_dict(pl, today=today) for pl in space.placements.select_related("plant")
-        ],
+        "plants": [placement_dict(pl, today=today) for pl in placements],
         "issues": issues,
-        "stats": stats_dict(space, issues),
+        "stats": stats_dict(space, issues, rs),
     }
 
 
@@ -133,6 +135,21 @@ def sheet_payload(pl: Placement) -> dict:
         "stage_label": STAGE_LABELS[stage] if stage != "fruto" else species.final_stage_label,
         "art": plant_svg(key, stage, size=120),
         "strip": growth_strip_svg(key, current=stage),
+        # Latest first (model Meta ordering); only meaningful in harvest
+        # spaces, where the sheet shows the log.
+        "harvests": [harvest_dict(e) for e in pl.harvests.all()],
+    }
+
+
+def harvest_dict(entry: HarvestEntry) -> dict:
+    """One log row for the sheet and the timeline dots."""
+    return {
+        "id": entry.pk,
+        "date": entry.date.isoformat(),
+        "amount": float(entry.amount) if entry.amount is not None else None,
+        "unit": entry.unit,
+        "unit_label": entry.get_unit_display(),
+        "note": entry.note,
     }
 
 

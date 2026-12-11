@@ -22,15 +22,17 @@ from datetime import date, timedelta
 
 from django.contrib.sessions.models import Session
 from django.db import transaction
-from django.db.models import Min, Q
+from django.db.models import Count, Min, Q
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from apps.accounts.models import EmailLoginCode, RateLimitCounter
 from apps.accounts.rate_limit import _digest, normalize_email
 from apps.catalog.models import Plant
+from apps.catalog.rules_adapter import all_pair_specs
+from apps.share.models import ShareLink
 from apps.spaces import engine
-from apps.spaces.models import Placement
+from apps.spaces.models import HarvestEntry, Placement
 from apps.waitlist.models import Signup
 from apps.weather.models import PrecautionDone
 from saphi_art.descriptors import SPECIES
@@ -63,15 +65,19 @@ ROMAN = ("", "I", "II", "III")
 def activity_stats(user, *, today=None) -> dict:
     """The five signals that feed the level formula."""
     today = today or timezone.localdate()
-    spaces = user.spaces.all()
-    first = spaces.aggregate(m=Min("created_at"))["m"]
-    placements = Placement.objects.filter(space__user=user)
+    # Two aggregates instead of four separate COUNT/MIN queries.
+    s = user.spaces.aggregate(n=Count("id"), first=Min("created_at"))
+    pl = Placement.objects.filter(space__user=user).aggregate(
+        n=Count("id"), species=Count("plant", distinct=True)
+    )
     return {
-        "spaces": spaces.count(),
-        "placements": placements.count(),
-        "species": placements.values("plant").distinct().count(),
+        "spaces": s["n"],
+        "placements": pl["n"],
+        "species": pl["species"],
         "precautions": PrecautionDone.objects.filter(user=user).count(),
-        "days_with_space": (today - timezone.localtime(first).date()).days + 1 if first else 0,
+        "days_with_space": (
+            (today - timezone.localtime(s["first"]).date()).days + 1 if s["first"] else 0
+        ),
     }
 
 
@@ -234,11 +240,19 @@ def _chain(
 
 def _clean_spaces(user) -> int:
     """Spaces with 3+ plants and no open issue (prototype 'perfect')."""
+    # placements__plant prefetch: the engine reads pl.plant for every row —
+    # without the join it lazy-loads one query per placement (N+1). Raw
+    # issue objects skip the GlossLinker query the JSON payloads need.
+    pairs = all_pair_specs()
     count = 0
-    for space in user.spaces.prefetch_related("placements"):
-        if len(space.placements.all()) < 3:
+    for space in user.spaces.prefetch_related("placements__plant"):
+        placements = space.placements.all()
+        if len(placements) < 3:
             continue
-        if all(i["sev"] == "good" for i in engine.compute_issues(space)):
+        if all(
+            i.severity == "good"
+            for i in engine.issue_objects(space, placements=placements, pairs=pairs)
+        ):
             count += 1
     return count
 
@@ -257,8 +271,8 @@ def achievement_chains(user, *, today=None) -> list[Chain]:
 
     Only chains whose counter has a real code path are listed:
     'Lector de sol' (sun-study photo analysis, out of scope per
-    docs/BUILD.md §9) and 'Cosechador' (no harvest logging feature)
-    are parked — see docs/profile.md 'Future chains'.
+    docs/BUILD.md §9) is still parked — see docs/profile.md
+    'Future chains'. 'Cosechador' returned with the harvest log.
     """
     chains = [
         _chain(
@@ -298,6 +312,15 @@ def achievement_chains(user, *, today=None) -> list[Chain]:
             _pollinator_max(user),
         ),
         _chain(
+            "cosechador",
+            "Cosechador",
+            "basket",
+            _("cosecha anotada"),
+            _("cosechas anotadas"),
+            (1, 10, 50),
+            HarvestEntry.objects.filter(placement__space__user=user).count(),
+        ),
+        _chain(
             "previsor-clima",
             "Previsor del clima",
             "cloud",
@@ -316,17 +339,15 @@ def record_unlocks(user, chains=None) -> list[tuple[Chain, int]]:
     celebration. Rows are only a 'was already celebrated' ledger — the
     displayed tier is always recomputed live."""
     chains = chains or achievement_chains(user)
-    new = []
+    seen = set(AchievementUnlock.objects.filter(user=user).values_list("chain", "tier"))
+    new, to_create = [], []
     for chain in chains:
-        seen = set(
-            AchievementUnlock.objects.filter(user=user, chain=chain.key).values_list(
-                "tier", flat=True
-            )
-        )
         for tier in range(1, chain.tier + 1):
-            if tier not in seen:
-                AchievementUnlock.objects.create(user=user, chain=chain.key, tier=tier)
+            if (chain.key, tier) not in seen:
+                to_create.append(AchievementUnlock(user=user, chain=chain.key, tier=tier))
                 new.append((chain, tier))
+    if to_create:
+        AchievementUnlock.objects.bulk_create(to_create)
     return new
 
 
@@ -334,7 +355,20 @@ def export_data(user) -> dict:
     """Small GDPR-style JSON export: profile, spaces and placements —
     only the rows that belong to the user."""
     spaces = []
-    for space in user.spaces.prefetch_related("placements__plant"):
+    share_links = []
+    for space in user.spaces.prefetch_related(
+        "placements__plant", "placements__harvests"
+    ).select_related("share_link"):
+        link = getattr(space, "share_link", None)
+        if link:
+            share_links.append(
+                {
+                    "space": space.name,
+                    "url_path": link.get_absolute_url(),
+                    "show_name": link.show_name,
+                    "created_at": link.created_at.isoformat(),
+                }
+            )
         spaces.append(
             {
                 "name": space.name,
@@ -354,6 +388,15 @@ def export_data(user) -> dict:
                         "count": p.count,
                         "planted_at": p.planted_at.isoformat() if p.planted_at else None,
                         "notes": p.notes,
+                        "harvests": [
+                            {
+                                "date": e.date.isoformat(),
+                                "amount": float(e.amount) if e.amount is not None else None,
+                                "unit": e.unit,
+                                "note": e.note,
+                            }
+                            for e in p.harvests.all()
+                        ],
                     }
                     for p in space.placements.all()
                 ],
@@ -369,6 +412,7 @@ def export_data(user) -> dict:
             "level": {"name": level.name, "points": level.points},
         },
         "spaces": spaces,
+        "share_links": share_links,
         "precautions_done": [
             {"key": p.key, "done_at": p.done_at.isoformat()}
             for p in user.precautions_done.order_by("done_at")
@@ -382,8 +426,9 @@ def export_data(user) -> dict:
 
 def delete_account(user) -> None:
     """Erase the user and everything tied to them, as the privacy page
-    promises. user.delete() cascades spaces → placements, precaution
-    dones and unlocks; codes and email rate-limit counters are keyed by
+    promises. user.delete() cascades spaces → placements → harvests,
+    issue sightings, care task states, precaution dones and unlocks;
+    codes and email rate-limit counters are keyed by
     the email (digest), waitlist signups keyed by the same email go too,
     and every session is killed so no device stays signed in.
 
@@ -394,6 +439,8 @@ def delete_account(user) -> None:
     counts = {
         "spaces": user.spaces.count(),
         "placements": Placement.objects.filter(space__user=user).count(),
+        "share_links": ShareLink.objects.filter(space__user=user).count(),
+        "harvests": HarvestEntry.objects.filter(placement__space__user=user).count(),
         "precautions": PrecautionDone.objects.filter(user=user).count(),
         "unlocks": AchievementUnlock.objects.filter(user=user).count(),
         "signups": Signup.objects.filter(email__iexact=email).count(),
@@ -416,11 +463,13 @@ def delete_account(user) -> None:
                 sessions += 1
         user.delete()
     logger.info(
-        "account deleted user_id=%s spaces=%s placements=%s precautions=%s "
-        "unlocks=%s signups=%s sessions=%s",
+        "account deleted user_id=%s spaces=%s placements=%s share_links=%s harvests=%s "
+        "precautions=%s unlocks=%s signups=%s sessions=%s",
         uid,
         counts["spaces"],
         counts["placements"],
+        counts["share_links"],
+        counts["harvests"],
         counts["precautions"],
         counts["unlocks"],
         counts["signups"],

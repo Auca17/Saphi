@@ -202,6 +202,8 @@ p { margin: 0; }
 .search { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px; border-radius: 999px; background: var(--line); }
 .search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; }
 .search input::placeholder { color: var(--ink-3); }
+.space-row { width: 100%; box-sizing: border-box; text-align: left; text-decoration: none; color: inherit; }
+.space-row:hover { background: var(--line); }
 .cat-row { width: 100%; box-sizing: border-box; text-align: left; text-decoration: none; color: inherit; }
 .cat-row .fact { flex: none; }
 .cat-row:hover { background: var(--line); }
@@ -386,3 +388,30 @@ a.gloss::after { content: ""; position: absolute; inset: -13px -8px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-delay: 0s !important; transition-duration: .001ms !important; }
 }
+
+/* harvest timeline (Cosecha tab, ports the prototype's .tl/.bar idea) */
+.tl-space { font-size: 15px; }
+.tl-row { display: flex; gap: 12px; align-items: flex-start; }
+.tl-row + .tl-row { border-top: 1px solid var(--line); padding-top: 12px; }
+.tl-art { width: 36px; flex: none; margin-top: 2px; }
+.tl-art svg { display: block; }
+.tl-swatch { margin-top: 10px; }
+.tl-row .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.tl-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.tl-head h3 { font-size: 14px; }
+.tl-track { position: relative; height: 8px; border-radius: 4px; background: var(--line); margin-top: 4px; }
+.tl-window { position: absolute; top: 0; bottom: 0; border-radius: 4px;
+  background: color-mix(in srgb, var(--soil) 32%, transparent); }
+.tl-fill { position: absolute; top: 0; left: 0; bottom: 0; border-radius: 4px; background: var(--leaf); }
+.tl-fill.ready { background: var(--soil); }
+.tl-dot { position: absolute; top: -4px; width: 8px; height: 8px; margin-left: -6px;
+  border-radius: 50%; background: var(--soil); border: 2px solid var(--paper); }
+.tl-today { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px;
+  background: var(--ink); border-radius: 1px; }
+.tl-ask { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tl-ask label { font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.tl-ask input { height: 44px; padding: 0 10px; border-radius: 12px; border: 1px solid var(--line);
+  background: var(--paper); color: var(--ink); font: inherit; }
+.tl-sum { border-top: 1px solid var(--line); padding-top: 10px; }
+.tl-sum h3 { font-size: 13px; color: var(--ink-2); }
+.tl-sum p { font-size: 14px; margin-top: 4px; }

@@ -39,8 +39,10 @@ def _landing(request, nursery, source):
 
 @require_http_methods(["GET", "POST"])
 def landing(request):
-    """Direct traffic: the plain landing."""
-    return _landing(request, nursery=None, source=Visit.Source.DIRECT)
+    """Direct traffic: the plain landing. `?ref=share` marks arrivals from a
+    shared space ("Armá el tuyo gratis") so word-of-mouth is attributable."""
+    source = Visit.Source.SHARE if request.GET.get("ref") == "share" else Visit.Source.DIRECT
+    return _landing(request, nursery=None, source=source)
 
 
 @require_http_methods(["GET", "POST"])

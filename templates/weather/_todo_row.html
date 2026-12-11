@@ -10,7 +10,7 @@
     </button>
   </form>
   <div class="grow">
-    <h3 class="wx">{% include "weather/_wx_icon.html" with icon=item.icon size="sm" %}{% gloss item.short %}</h3>
+    <h3 class="wx">{% include "weather/_wx_icon.html" with icon=item.icon size="sm" %}<span>{% gloss item.short %}</span></h3>
     <p>{% gloss item.meta %}</p>
   </div>
   <a class="icon-btn" href="{% url "weather-day" item.date|date:"Y-m-d" %}"
