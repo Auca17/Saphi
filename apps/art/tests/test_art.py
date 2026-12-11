@@ -51,12 +51,14 @@ class TestGallery:
         assert "/admin/login/" in response["Location"] or "login" in response["Location"]
 
     def test_non_staff_redirects(self, client):
-        user = User.objects.create_user("vecina@example.com", password="x" * 12)
+        user = User.objects.create_user("vecina@example.com", password="x" * 12, onboarding="done")
         client.force_login(user)
         assert client.get(self.url).status_code == 302
 
     def test_staff_gets_contact_sheet(self, client):
-        user = User.objects.create_superuser("founder@example.com", password="x" * 12)
+        user = User.objects.create_superuser(
+            "founder@example.com", password="x" * 12, onboarding="done"
+        )
         client.force_login(user)
         response = client.get(self.url)
         assert response.status_code == 200
@@ -68,7 +70,9 @@ class TestGallery:
         assert "raíces" in html.lower() or "Raíces" in html
 
     def test_confusable_pairs_section(self, client):
-        user = User.objects.create_superuser("founder@example.com", password="x" * 12)
+        user = User.objects.create_superuser(
+            "founder@example.com", password="x" * 12, onboarding="done"
+        )
         client.force_login(user)
         html = client.get(self.url).content.decode()
         assert "Pares parecidos" in html

@@ -1,0 +1,42 @@
+{% extends "onboarding/guide_base.html" %}
+{% load i18n art_tags %}
+
+{% block guide_title %}{% translate "Elegí tus plantas" %}{% endblock %}
+{% block submit_label %}{% translate "Crear mi espacio" %}{% endblock %}
+
+{% block inner %}
+<h1>{% translate "Elegí 3 plantas para empezar" %}</h1>
+<p class="muted">{% translate "Estas van bien en tu espacio y en tu zona este mes. Podés cambiarlas después." %}</p>
+
+<div class="guide-plants">
+  {% for s in suggestions %}
+  <label class="guide-plant">
+    <input type="checkbox" name="plants" value="{{ s.plant.slug }}"{% if s.checked %} checked{% endif %}>
+    <span class="guide-art" aria-hidden="true">
+      {% if s.art %}{% plant_art s.art "fruto" size=64 %}{% else %}<span class="swatch" style="--c:{{ s.plant.color }}"></span>{% endif %}
+    </span>
+    <span class="grow">
+      <b>{{ s.plant.name }}</b>
+      <small>{{ s.reason }}</small>
+    </span>
+  </label>
+  {% endfor %}
+</div>
+
+<script>
+/* Cap the pick at three: with three checked the rest go disabled. */
+(function () {
+  var boxes = document.querySelectorAll('input[name="plants"]');
+  function sync() {
+    var n = document.querySelectorAll('input[name="plants"]:checked').length;
+    boxes.forEach(function (b) {
+      b.disabled = !b.checked && n >= 3;
+    });
+  }
+  boxes.forEach(function (b) {
+    b.addEventListener("change", sync);
+  });
+  sync();
+})();
+</script>
+{% endblock %}

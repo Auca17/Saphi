@@ -8,12 +8,12 @@ from apps.spaces.models import Placement, Space
 
 @pytest.fixture
 def user(django_user_model):
-    return django_user_model.objects.create_user("jardinera@example.com")
+    return django_user_model.objects.create_user("jardinera@example.com", onboarding="done")
 
 
 @pytest.fixture
 def other_user(django_user_model):
-    return django_user_model.objects.create_user("otra@example.com")
+    return django_user_model.objects.create_user("otra@example.com", onboarding="done")
 
 
 def backdate(obj, days):

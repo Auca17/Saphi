@@ -12,6 +12,7 @@ import math
 from django.utils import timezone
 
 import saphi_rules as rules
+from apps.catalog.glosslink import GlossLinker
 from apps.catalog.rules_adapter import all_pair_specs, plant_spec
 
 from .models import Placement, Space
@@ -51,8 +52,15 @@ def to_rules_space(space: Space) -> rules.Space:
     )
 
 
-def issue_dict(it: rules.Issue) -> dict:
-    """Prototype field names, so the JS renderer matches `computeIssues`."""
+def issue_dict(it: rules.Issue, linker: GlossLinker | None = None) -> dict:
+    """Prototype field names, so the JS renderer matches `computeIssues`.
+
+    `text_html` is the same message with glossary terms linked — safe
+    HTML (escaped + anchors) for `issueHTML` in sandbox.js. Pass a shared
+    linker so a term links only on its first occurrence across a space's
+    issues; standalone calls link per message.
+    """
+    linker = linker if linker is not None else GlossLinker()
     return {
         "a": int(it.placement_ids[0]),
         "b": int(it.placement_ids[1]),
@@ -60,13 +68,19 @@ def issue_dict(it: rules.Issue) -> dict:
         "type": it.type_label,
         "conf": it.confidence,
         "text": it.message,
+        "text_html": str(linker.link(it.message)),
         "fix": int(it.fix) if it.fix is not None else None,
         "kind": it.kind,
     }
 
 
 def compute_issues(space: Space) -> list[dict]:
-    return [issue_dict(i) for i in rules.compute_issues(to_rules_space(space), all_pair_specs())]
+    # One GlossLinker per call: a term links only on its first occurrence
+    # across the whole issues list — they all render on the same page.
+    linker = GlossLinker()
+    return [
+        issue_dict(i, linker) for i in rules.compute_issues(to_rules_space(space), all_pair_specs())
+    ]
 
 
 def stats_dict(space: Space, issues: list[dict] | None = None) -> dict:

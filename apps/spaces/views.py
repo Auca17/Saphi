@@ -77,5 +77,10 @@ def sandbox(request, pk):
     return render(
         request,
         "spaces/sandbox.html",
-        {"nav_active": _KIND_META[space.kind]["nav"], "space": space, "state": space_state(space)},
+        {
+            "nav_active": _KIND_META[space.kind]["nav"],
+            "space": space,
+            "state": space_state(space),
+            "show_coach": request.user.coach_mark,
+        },
     )

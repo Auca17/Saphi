@@ -64,8 +64,8 @@
 .coll-meta { font-size: 12px; color: var(--ink-2); }
 .leafmark { width: 34px; height: 34px; border-radius: 12px; display: grid; place-items: center; background: color-mix(in srgb, var(--c) 18%, transparent); color: var(--c); }
 /* undiscovered species: soft silhouette that invites discovery */
-.coll-item.undisc { opacity: .55; }
-.coll-item.undisc .coll-art { filter: grayscale(1) opacity(.5); }
+.coll-item.undisc { background: transparent; box-shadow: none; border: 1px dashed var(--line); }
+.coll-item.undisc .coll-art { filter: grayscale(1); opacity: .35; }
 .coll-item.undisc h3 { color: var(--ink-2); }
 
 /* 'Ver las N por descubrir' inline expander for the extra silhouettes */

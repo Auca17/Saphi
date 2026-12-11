@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% load i18n static %}
+
+{% block title %}{% block guide_title %}{% translate "Guía de inicio" %}{% endblock %} · Saphi{% endblock %}
+
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/onboarding.css' %}">{% endblock %}
+
+{% block content %}
+<div class="guide">
+  <div class="guide-top">
+    <span class="guide-brand">Saphi</span>
+    <div class="dots" role="img" aria-label="{% blocktranslate with n=step %}Paso {{ n }} de 3{% endblocktranslate %}">
+      <i class="{% if step == 1 %}on{% endif %}"></i><i class="{% if step == 2 %}on{% endif %}"></i><i class="{% if step == 3 %}on{% endif %}"></i>
+    </div>
+  </div>
+
+  <form method="post" id="step-form">
+    {% csrf_token %}
+    {% block inner %}{% endblock %}
+    {% if error %}<p class="err" role="alert">{{ error }}</p>{% endif %}
+  </form>
+
+  <div class="guide-nav">
+    <form method="post" action="{% url "guide-skip" %}">
+      {% csrf_token %}
+      <button type="submit" class="link">{% translate "Saltar" %}</button>
+    </form>
+    {% if prev_url %}<a class="btn" href="{{ prev_url }}">{% translate "Atrás" %}</a>{% endif %}
+    <button type="submit" class="btn primary" form="step-form">{% block submit_label %}{% translate "Siguiente" %}{% endblock %}</button>
+  </div>
+</div>
+{% endblock %}

@@ -65,7 +65,7 @@ p { margin: 0; }
 
 .pill { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
 .pill.crit { background: var(--crit-bg); color: var(--crit); }
-.pill.warn { background: var(--warn-bg); color: var(--warn); }
+.pill.warn { background: var(--warn-bg); color: var(--warn-ink); }
 .pill.good { background: var(--good-bg); color: var(--good); }
 .pill.plain { background: var(--line); color: var(--ink-2); }
 

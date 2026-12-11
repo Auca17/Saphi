@@ -1,0 +1,20 @@
+{% extends "onboarding/guide_base.html" %}
+{% load i18n %}
+
+{% block guide_title %}{% translate "¿Dónde estás?" %}{% endblock %}
+
+{% block inner %}
+<h1>{% translate "¿Dónde estás?" %}</h1>
+<p class="muted">{% translate "Elegí tu zona en Mendoza: nos dice el clima, el sol y el suelo." %}</p>
+
+{% if greeting %}<p class="guide-greeting">{{ greeting }}</p>{% endif %}
+
+<div class="field">
+  <label for="id_zone">{% translate "Tu zona" %}</label>
+  <select name="zone" id="id_zone" required>
+    {% for value, label in zones %}
+    <option value="{{ value }}"{% if value == selected %} selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+</div>
+{% endblock %}

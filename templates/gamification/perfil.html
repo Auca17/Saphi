@@ -73,6 +73,13 @@
       </form>
     </div>
     <div class="setting">
+      <div class="between">
+        <h3>{% translate "Guía de inicio" %}</h3>
+        <a class="btn" href="{% url "guide" %}">{% translate "Repetir la guía" %}</a>
+      </div>
+      <p class="faint">{% translate "Los tres pasos para armar tu primer espacio." %}</p>
+    </div>
+    <div class="setting">
       <div class="between"><h3>{% translate "Email" %}</h3><span class="muted">{{ request.user.email }}</span></div>
     </div>
     <div class="setting">

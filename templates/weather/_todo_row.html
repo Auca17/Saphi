@@ -1,4 +1,4 @@
-{% load i18n %}
+{% load i18n catalog_extras %}
 <div class="row{% if item.done %} task-done{% endif %}">
   <form class="todo-form" method="post" action="{% url "weather-prec-toggle" item.key %}"
         hx-post="{% url "weather-prec-toggle" item.key %}"
@@ -10,8 +10,8 @@
     </button>
   </form>
   <div class="grow">
-    <h3 class="wx">{% include "weather/_wx_icon.html" with icon=item.icon size="sm" %}{{ item.short }}</h3>
-    <p>{{ item.meta }}</p>
+    <h3 class="wx">{% include "weather/_wx_icon.html" with icon=item.icon size="sm" %}{% gloss item.short %}</h3>
+    <p>{% gloss item.meta %}</p>
   </div>
   <a class="icon-btn" href="{% url "weather-day" item.date|date:"Y-m-d" %}"
      hx-get="{% url "weather-day" item.date|date:"Y-m-d" %}"

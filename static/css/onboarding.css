@@ -1,0 +1,106 @@
+/* Guided first-run onboarding (.guide-*) and the one-time coach mark
+   (.coach). Visual language ported from the prototype's .tour, .tour-card
+   and .dots blocks; tokens come from tokens.css. */
+
+.guide {
+  max-width: 420px;
+  margin: 0 auto;
+  padding: 24px 4px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.guide-top { display: flex; align-items: center; justify-content: space-between; }
+.guide-brand {
+  font-family: var(--f-display); font-weight: 650; font-size: 15px;
+  color: var(--ink-2); letter-spacing: -0.01em;
+}
+.dots { display: flex; gap: 6px; }
+.dots i {
+  width: 6px; height: 6px; border-radius: 3px; background: var(--line);
+  transition: width .3s var(--ease), background-color .3s;
+}
+.dots i.on { width: 20px; background: var(--forest); }
+.guide h1 { font-size: 24px; }
+.guide form { display: flex; flex-direction: column; gap: 16px; }
+
+.guide-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.guide-nav .link {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px;
+}
+.guide-nav .btn:not(.primary) { min-width: 84px; }
+.guide-nav a.btn { color: var(--ink); text-decoration: none; }
+.guide-nav .btn.primary { flex: 1 1 160px; padding: 0 22px; }
+
+.guide-greeting {
+  padding: 10px 14px; border-radius: var(--r-md);
+  background: var(--good-bg); color: color-mix(in srgb, var(--good) 65%, var(--ink));
+  font-weight: 600; font-size: 14px;
+}
+
+/* step 2: one preset group per space type (script toggles `hidden`);
+   the display rule would otherwise override the attribute. */
+.preset-grid { display: flex; flex-direction: column; gap: 12px; }
+.preset-grid[hidden] { display: none; }
+.preset-grid .choices .opt { border-radius: 14px; }
+/* custom dimension inputs appear only when "Otras medidas" is checked */
+.preset-grid .custom-dims { display: none; }
+.preset-grid:has(input[name="preset"][value="custom"]:checked) .custom-dims { display: grid; }
+.custom-dims { grid-template-columns: 1fr 1fr; }
+
+/* step 3: checkbox cards with the species art */
+.guide-plants { display: flex; flex-direction: column; gap: 8px; }
+.guide-plant {
+  display: flex; align-items: center; gap: 12px;
+  padding: 8px 12px; min-height: 72px;
+  border-radius: var(--r-md); border: 1.5px solid var(--line);
+  background: var(--glass-strong); cursor: pointer;
+  transition: border-color .2s var(--ease), opacity .2s;
+}
+.guide-plant:has(input:checked) { border-color: var(--leaf); }
+.guide-plant:has(input:disabled) { opacity: .55; cursor: default; }
+.guide-plant input {
+  appearance: none; -webkit-appearance: none;
+  width: 26px; height: 26px; border-radius: 50%; flex: none; margin: 0;
+  border: 1.5px solid var(--ink-3); display: grid; place-items: center;
+  background: transparent; position: relative;
+  transition: background-color .2s var(--ease), border-color .2s;
+}
+.guide-plant input::before {
+  content: ""; width: 12px; height: 7px;
+  border-left: 2.2px solid var(--paper); border-bottom: 2.2px solid var(--paper);
+  transform: rotate(-45deg) translate(1px, -1px); opacity: 0; transition: opacity .15s;
+}
+.guide-plant input:checked { background: var(--leaf); border-color: var(--leaf); }
+.guide-plant input:checked::before { opacity: 1; }
+.guide-plant input:focus-visible { outline: 2px solid var(--leaf); outline-offset: 2px; }
+.guide-art {
+  width: 64px; height: 64px; flex: none; border-radius: 14px;
+  background: var(--paper-2); display: grid; place-items: center; overflow: hidden;
+}
+.guide-art .swatch { width: 16px; height: 16px; }
+.guide-plant .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.guide-plant small { color: var(--ink-2); }
+
+/* coach mark: bottom-anchored card over a scrim, like the prototype's
+   .tour overlay (z-index above the fixed bottom nav, which sits at 20) */
+.coach {
+  position: fixed; z-index: 60; inset: 0; display: grid; place-items: end center;
+  padding: 16px max(12px, env(safe-area-inset-right, 0px)) 16px max(12px, env(safe-area-inset-left, 0px));
+  background: var(--scrim);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+}
+.coach-card {
+  width: 100%; max-width: 420px;
+  border-radius: 28px; padding: 22px 20px 18px;
+  background: var(--glass-strong);
+  display: flex; flex-direction: column; gap: 14px;
+  animation: rise .5s var(--ease) both;
+}
+.coach-card h2 { font-size: 22px; }
+.coach-card p { color: var(--ink-2); }
+.coach-card .btn { align-self: flex-end; padding: 0 22px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .coach-card { animation: none; }
+}

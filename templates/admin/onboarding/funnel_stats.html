@@ -1,0 +1,44 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block content %}
+<h2>{% translate "Embudo" %}</h2>
+<div class="results">
+  <table id="result_list">
+    <thead>
+      <tr>
+        <th><div class="text">{% translate "Paso" %}</div></th>
+        <th><div class="text">{% translate "Usuarias" %}</div></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+      <tr class="{% cycle 'row1' 'row2' %}">
+        <td>{{ row.label }}</td>
+        <td>{{ row.count }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<h2>{% translate "Conversión" %}</h2>
+<div class="results">
+  <table id="result_list">
+    <thead>
+      <tr>
+        <th><div class="text">{% translate "Métrica" %}</div></th>
+        <th><div class="text">{% translate "Valor" %}</div></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for metric in metrics %}
+      <tr class="{% cycle 'row1' 'row2' %}">
+        <td>{{ metric.label }}</td>
+        <td>{{ metric.value }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

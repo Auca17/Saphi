@@ -34,7 +34,7 @@ def calm_week(zone):
 
 @pytest.fixture
 def logged_client(client, django_user_model):
-    user = django_user_model.objects.create_user("vecina@example.com")
+    user = django_user_model.objects.create_user("vecina@example.com", onboarding="done")
     client.force_login(user)
     return client, user
 

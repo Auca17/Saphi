@@ -591,12 +591,15 @@ document.addEventListener("pointerdown", (e) => {
 
 /* ---------- shared fragments ---------- */
 const SUN = { full: "Sol pleno", partial: "Media sombra", shade: "Sombra" };
-const keyFactsHTML = (c) => `<span class="fact">${icon("sun", "sm")}${SUN[c.sun]}</span><span class="fact">${icon("drop", "sm")}Agua ${c.water}/10</span><span class="fact mono">pH ${dec(c.ph[0])}–${dec(c.ph[1])}</span>`;
+const keyFactsHTML = (c) => {
+  const f = c.facts_html || {}; // server-linked glossary HTML (safe); plain strings otherwise
+  return `<span class="fact">${icon("sun", "sm")}${f.sun || SUN[c.sun]}</span><span class="fact">${icon("drop", "sm")}Agua ${c.water}/10</span><span class="fact mono">${f.ph || "pH"} ${dec(c.ph[0])}–${dec(c.ph[1])}</span><span class="fact">${f.life || esc(c.life)}</span>`;
+};
 
 function issueHTML(it, withJump) {
   const ic = it.sev === "good" ? "sprout" : "alert";
   const fixP = it.fix != null ? plantByUid(it.fix) : null;
-  return `<div class="issue ${it.sev}">${icon(ic)}<div class="grow"><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><b>${it.type}</b><span class="pill plain">${it.conf}</span></div><span>${esc(it.text)}</span><div class="actions" style="gap:14px">${fixP ? `<button class="link" data-act="pot-on" data-uid="${it.fix}" style="display:inline-flex;align-items:center;gap:6px">${potGlyph()}Poner ${esc(the(fixP.pid))} en maceta</button>` : ""}${withJump ? `<button class="link" data-act="jump" data-uid="${it.a}">Ver en el plano</button>` : ""}</div></div></div>`;
+  return `<div class="issue ${it.sev}">${icon(ic)}<div class="grow"><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><b>${it.type}</b><span class="pill plain">${it.conf}</span></div><span>${it.text_html || esc(it.text)}</span><div class="actions" style="gap:14px">${fixP ? `<button class="link" data-act="pot-on" data-uid="${it.fix}" style="display:inline-flex;align-items:center;gap:6px">${potGlyph()}Poner ${esc(the(fixP.pid))} en maceta</button>` : ""}${withJump ? `<button class="link" data-act="jump" data-uid="${it.a}">Ver en el plano</button>` : ""}</div></div></div>`;
 }
 
 /* ---------- plant sheet ---------- */
@@ -611,7 +614,7 @@ async function openPlant(uid) {
   openSheet(`
     <div class="sh-head"><span class="swatch" style="--c:${c.color}"></span><div class="grow"><h2>${esc(c.name)}${p.count > 1 ? ` <span class="faint mono">×${p.count}</span>` : ""}</h2><p class="sci">${esc(c.sci)}</p></div><button class="icon-btn" data-act="close" aria-label="Cerrar">${icon("x")}</button></div>
     ${sheetData ? `<div class="sheet-art">${sheetData.art}</div>` : ""}
-    <div class="facts">${keyFactsHTML(c)}</div>
+    <div class="facts">${keyFactsHTML(sheetData?.plant || c)}</div>
     ${sheetData ? `<div class="strip" role="img" aria-label="Etapa actual: ${esc(sheetData.stage_label)}">${sheetData.strip}</div>` : ""}
     <div class="issues" id="plant-issues" aria-label="Vecinos y suelo"></div>
     <div class="section">
