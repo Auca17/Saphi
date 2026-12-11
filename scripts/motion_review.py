@@ -325,6 +325,45 @@ def scene_success(cdp, base, cookie, args):
     return s, clip, element_clips(cdp, s, specs), 1.0
 
 
+def scene_landing_entrance(cdp, base, cookie, args):
+    """The hero choreography on first paint: scene fades up, the five
+    plants sprout back-to-front. Reload so frame 0 lands mid-sprout."""
+    _, s = open_page(cdp, "about:blank", dark=args.dark)
+    sep = "&" if "?" in f"{base}/" else "?"
+    cdp.call(
+        "Page.navigate",
+        {"url": f"{base}/{sep}theme={'dark' if args.dark else 'light'}"},
+        s,
+    )
+    wait_for(cdp, s, "!!document.querySelector('.patio')")
+    clip = rect(cdp, s, ".patio")
+    specs = [(f"plant{i}", f".patio-art > svg:nth-of-type({i})") for i in range(1, 6)]
+    return s, clip, element_clips(cdp, s, specs) or [("patio", clip)], 0.72
+
+
+def scene_catalog_swap(cdp, base, cookie, args):
+    """Search-as-you-type: old results dim, new rows rise in staggered."""
+    _, s = open_page(cdp, f"{base}/catalogo/", dark=args.dark)
+    clip = rect(cdp, s, "#catalogo-lista")
+    cdp.eval(
+        """(() => { const i = document.getElementById('cat-q');
+        i.value = 'to'; i.dispatchEvent(new Event('input', {bubbles: true}));
+        return true; })()""",
+        s,
+    )
+    return s, clip, [("lista", clip)], 1.0
+
+
+def scene_sheet_hero(cdp, base, cookie, args):
+    """The plant sheet hero sprouting in on arrival."""
+    _, s = open_page(cdp, "about:blank", dark=args.dark)
+    url = f"{base}/catalogo/tomate/?theme={'dark' if args.dark else 'light'}"
+    cdp.call("Page.navigate", {"url": url}, s)
+    wait_for(cdp, s, "!!document.querySelector('.sh-hero')")
+    clip = rect(cdp, s, ".sh-hero")
+    return s, clip, [("hero", clip)], 1.0
+
+
 def scene_inicio(cdp, base, cookie, args):
     _, s = open_page(cdp, f"{base}/inicio/", cookie=cookie, dark=args.dark)
     clip = rect(cdp, s, ".forecast")
@@ -368,6 +407,9 @@ def scene_sheet(cdp, base, cookie, args):
 
 
 SCENES = {
+    "entrance": ("landing-entrance", "landing entrance", scene_landing_entrance, 12, 0.09, 6),
+    "catalog-swap": ("catalog-swap", "catalog search swap", scene_catalog_swap, 16, 0.08, 8),
+    "sheet-hero": ("sheet-hero", "plant sheet hero", scene_sheet_hero, 12, 0.09, 6),
     "hero": ("hero-wind", "landing hero wind", scene_hero, 24, 0.5, 6),
     "success": ("success-growth", "success seedling", scene_success, 24, 0.07, 6),
     "inicio": ("weather-icons", "inicio 5-day strip", scene_inicio, 18, 0.15, 6),

@@ -14,7 +14,9 @@
 .pub .view > :nth-child(7) { animation-delay: .3s; }
 .pub .view > :nth-child(8) { animation-delay: .35s; }
 .pub .view > :nth-child(n+9) { animation-delay: .4s; }
-@keyframes pub-in { from { opacity: 0; transform: translateY(10px); } }
+/* transform-only: fading text mid-paint would trip axe's contrast check
+   and is harder to read while it settles */
+@keyframes pub-in { from { transform: translateY(10px); } }
 
 /* --- landing hero: the scene fades up, then the five plants sprout
    back-to-front (paint order) and keep their wind sway --- */
@@ -188,3 +190,11 @@
 /* --- offline: the cloud drifts gently --- */
 .pub-offline .bfig { animation: bob 2.8s ease-in-out infinite alternate; }
 @keyframes bob { from { transform: translateY(0); } to { transform: translateY(-4px); } }
+
+/* --- empty results: a quiet art beat instead of bare text --- */
+.empty-state {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 22px 12px; text-align: center;
+}
+.empty-state > span { opacity: .8; }
+.empty-state .muted { margin: 0; }

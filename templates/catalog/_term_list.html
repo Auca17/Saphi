@@ -1,4 +1,4 @@
-{% load i18n %}
+{% load i18n art_tags %}
 {% for letter, items in groups %}
 <p class="term-letter" id="letra-{{ letter }}">{{ letter }}</p>
 {% for term in items %}
@@ -10,5 +10,8 @@
 </a>
 {% endfor %}
 {% empty %}
-<p class="muted" style="padding:12px">{% translate "Ninguna palabra coincide. Probá con otra." %}</p>
+<div class="empty-state">
+  <span aria-hidden="true">{% sow_strip %}</span>
+  <p class="muted">{% translate "Ninguna palabra coincide. Probá con otra." %}</p>
+</div>
 {% endfor %}
