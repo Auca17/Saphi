@@ -8,6 +8,16 @@ use the plain Django test client.
 import pytest
 
 
+def pytest_addoption(parser):
+    parser.addoption(
+        "--update-goldens",
+        action="store_true",
+        help="Regenerate the art golden PNGs under tests/golden/art/ "
+        "instead of comparing them (review the diff in git after an "
+        "intentional art change).",
+    )
+
+
 @pytest.fixture(autouse=True)
 def _dev_security(settings):
     settings.SECURE_SSL_REDIRECT = False

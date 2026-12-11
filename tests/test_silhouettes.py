@@ -4,34 +4,42 @@ The descriptor test passes as long as two species differ in feature
 values, but two drawings can still look alike. This test rasterizes the
 real SVG output (pure-Python renderer in saphi_art.raster) to a coarse
 occupancy mask and asserts that every pair inside a confusable group has
-a meaningfully different silhouette at the stages a gardener compares:
-flor and the final stage (cosecha/madurez, both rendered as "fruto").
+a meaningfully different silhouette at every stage a gardener sees.
 
 Threshold: masks are compared by IoU (intersection over union of inked
 cells). Two identical drawings give 1.0; the current worst confusable
-pair sits near 0.45. We assert < 0.5 so real regressions fail while
-harmless jitter (a leaf a pixel off) does not.
+pair sits near 0.45. We assert < 0.5 at crecimiento/flor/fruto so real
+regressions fail while harmless jitter (a leaf a pixel off) does not.
 
-It also asserts every adult drawing occupies a reasonable share of the
-frame so no species regresses to a sparse "dot" drawing.
+At ``brote`` some pairs intentionally share the sprout silhouette — a
+lavender needle-pair and a rosemary one are the same shape on purpose —
+so the seedling rule is weaker: a pair must differ in silhouette OR in
+sprout shape OR in sprout (leaf) color.
+
+It also asserts every drawing occupies a reasonable share of the frame
+so no species regresses to a sparse "dot" drawing (younger stages get
+lower bars — a brote *is* a seedling).
 """
 
 import itertools
 
 import pytest
 
-from saphi_art import CONFUSABLE_GROUPS, plant_svg, species_keys
+from saphi_art import CONFUSABLE_GROUPS, get_species, plant_svg, species_keys
 from saphi_art.raster import bbox, ink_count, iou, rasterize
 
 MAX_PAIR_IOU = 0.5
-MIN_HEIGHT_CELLS = 14  # of a 60-cell-tall raster
-MIN_INK_CELLS = 100
+# Per-stage frame minimums (of a 48x60 raster): seedlings are small by
+# design, adults must fill the frame.
+MIN_HEIGHT_CELLS = {"brote": 5, "crecimiento": 10, "flor": 14, "fruto": 14}
+MIN_INK_CELLS = {"brote": 50, "crecimiento": 90, "flor": 100, "fruto": 100}
+STAGES = ("brote", "crecimiento", "flor", "fruto")
 
 _PAIRS = [(a, b) for group in CONFUSABLE_GROUPS for a, b in itertools.combinations(group, 2)]
 
 
 @pytest.mark.parametrize(("key_a", "key_b"), _PAIRS, ids=lambda k: k)
-@pytest.mark.parametrize("stage", ["flor", "fruto"])
+@pytest.mark.parametrize("stage", ["crecimiento", "flor", "fruto"])
 def test_confusable_pair_silhouettes_differ(key_a, key_b, stage):
     mask_a = rasterize(plant_svg(key_a, stage))
     mask_b = rasterize(plant_svg(key_b, stage))
@@ -42,15 +50,29 @@ def test_confusable_pair_silhouettes_differ(key_a, key_b, stage):
     )
 
 
+@pytest.mark.parametrize(("key_a", "key_b"), _PAIRS, ids=lambda k: k)
+def test_confusable_pair_sprouts_differ(key_a, key_b):
+    """Seedlings may share a silhouette shape, but a pair of confusable
+    sprouts must still differ somewhere a beginner can see: silhouette,
+    sprout shape, or leaf color."""
+    sa, sb = get_species(key_a), get_species(key_b)
+    score = iou(rasterize(plant_svg(key_a, "brote")), rasterize(plant_svg(key_b, "brote")))
+    same = score >= MAX_PAIR_IOU and sa.sprout == sb.sprout and sa.leaf_color == sb.leaf_color
+    assert not same, (
+        f"{key_a} vs {key_b} at brote: identical sprout shape, color and "
+        f"silhouette (IoU {score:.3f}) — a beginner cannot tell them apart"
+    )
+
+
 @pytest.mark.parametrize("key", sorted(species_keys()))
-@pytest.mark.parametrize("stage", ["flor", "fruto"])
-def test_adult_drawing_fills_frame(key, stage):
+@pytest.mark.parametrize("stage", STAGES)
+def test_drawing_fills_frame(key, stage):
     mask = rasterize(plant_svg(key, stage))
     x0, y0, x1, y1 = bbox(mask)
     height = y1 - y0
     ink = ink_count(mask)
-    assert height >= MIN_HEIGHT_CELLS, f"{key}/{stage}: only {height} cells tall"
-    assert ink >= MIN_INK_CELLS, f"{key}/{stage}: only {ink} cells inked"
+    assert height >= MIN_HEIGHT_CELLS[stage], f"{key}/{stage}: only {height} cells tall"
+    assert ink >= MIN_INK_CELLS[stage], f"{key}/{stage}: only {ink} cells inked"
 
 
 # --- Review-pin assertions -----------------------------------------------------
