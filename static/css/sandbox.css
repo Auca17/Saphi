@@ -7,7 +7,11 @@
 .chip-btn {
   display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px 0 14px;
   border-radius: 999px; font-weight: 600; font-size: 14px; max-width: 100%;
+  color: var(--ink); text-decoration: none; transition: transform .1s var(--ease), background-color .15s;
 }
+.chip-btn:hover { background: var(--line); }
+.chip-btn:active { transform: scale(.96); }
+.chip-btn .ic { color: var(--ink-3); }
 /* nowrap is reserved for .pill (mobile-layout rule); the chip clips instead. */
 .chip-btn span { overflow: hidden; text-overflow: ellipsis; max-height: 2.9em; }
 .dims { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; color: var(--ink-2); }
@@ -43,7 +47,6 @@
 .pl:hover ellipse.body { fill-opacity: calc(var(--plant-fill) + .1); }
 .pl text { font-family: var(--f-body); font-weight: 600; fill: var(--ink); paint-order: stroke; stroke: var(--bed); stroke-linejoin: round; pointer-events: none; }
 .pl .art { pointer-events: none; }
-.pl-init { fill: var(--paper); font-family: var(--f-body); font-weight: 700; pointer-events: none; }
 .lbl-layer { pointer-events: none; }
 .pl-lbl, .rt-lbl { font-family: var(--f-body); font-weight: 600; fill: var(--ink); paint-order: stroke; stroke: var(--bed); stroke-width: 3px; stroke-linejoin: round; }
 .lbl-leader { stroke: var(--ink-3); stroke-dasharray: 2 2; opacity: .7; }
