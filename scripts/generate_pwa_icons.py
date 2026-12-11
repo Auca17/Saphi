@@ -92,9 +92,7 @@ def render_monochrome(size):
     draw.polygon([pt(x, y) for x, y in leaf_polygon()], fill=(255, 255, 255, 255))
     # Punch the vein out as transparent — the themed tint then reads as a
     # leaf, not a blob. ImageDraw replaces pixels, so alpha 0 erases.
-    draw.line(
-        [pt(*VEIN[0]), pt(*VEIN[1])], fill=(0, 0, 0, 0), width=max(2, int(size * ss * 0.014))
-    )
+    draw.line([pt(*VEIN[0]), pt(*VEIN[1])], fill=(0, 0, 0, 0), width=max(2, int(size * ss * 0.014)))
     return img.resize((size, size), Image.LANCZOS)
 
 
