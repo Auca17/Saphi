@@ -3,6 +3,7 @@
 import pytest
 
 from apps.catalog.models import Plant
+from apps.catalog.templatetags.catalog_extras import msize
 
 pytestmark = pytest.mark.django_db
 
@@ -42,6 +43,41 @@ class TestCatalogIndex:
     def test_empty_result_message(self, client):
         html = client.get("/catalogo/", {"q": "zzzqqq"}).content.decode()
         assert "Ninguna planta coincide" in html
+
+
+class TestCatalogRows:
+    """Distill pass: quieter rows — exception-only pills, metric sizes."""
+
+    def test_subtitle_speaks_plain(self, client):
+        html = client.get("/catalogo/").content.decode()
+        assert "con el lugar que ocupan de grandes" in html
+        assert "Los tamaños son de planta adulta" not in html
+
+    def test_full_sun_is_the_default_not_a_pill(self, client):
+        """'Sol pleno' stops repeating on every row; only the shade
+        exceptions ('Media sombra'/'Sombra') keep the pill."""
+        html = client.get("/catalogo/").content.decode()
+        assert "Sol pleno" not in html
+        assert "Media sombra" in html  # lechuga, azalea, menta, hortensia
+
+    def test_sizes_read_in_metres_from_a_metre_up(self, client):
+        html = client.get("/catalogo/").content.decode()
+        assert "8 m de ancho · 12 m de alto" in html  # acacia negra
+        assert "60 cm de ancho · 60 cm de alto" in html  # lavanda
+
+
+class TestMsize:
+    """The msize filter: metres (comma decimal) at ≥ 100 cm, else cm."""
+
+    def test_metres_from_one_metre_up(self):
+        assert msize(800, 800) == "8 m"
+        assert msize(400, 500) == "4–5 m"
+        assert msize(120, 120) == "1,2 m"
+        assert msize(90, 150) == "0,9–1,5 m"
+
+    def test_centimetres_below_a_metre(self):
+        assert msize(60, 60) == "60 cm"
+        assert msize(30, 80) == "30–80 cm"
 
 
 class TestPlantDetail:

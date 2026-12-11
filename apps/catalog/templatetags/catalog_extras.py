@@ -23,6 +23,24 @@ def rng(minimum, maximum):
     return f"{minimum}–{maximum}"
 
 
+def _metres(cm):
+    """cm -> metres with a comma decimal and no trailing zeros (120 -> '1,2')."""
+    return str(round(cm / 100, 2)).rstrip("0").rstrip(".").replace(".", ",")
+
+
+@register.filter
+def msize(minimum, maximum):
+    """A beginner-readable size range: metres once it reaches 1 m
+    ("8 m", "1–1,5 m"), centimetres below ("60 cm", "30–80 cm")."""
+    if maximum >= 100:
+        unit, fmt = " m", _metres
+    else:
+        unit, fmt = " cm", str
+    if minimum == maximum:
+        return f"{fmt(minimum)}{unit}"
+    return f"{fmt(minimum)}–{fmt(maximum)}{unit}"
+
+
 @register.filter
 def current(value, expected):
     """ARIA-friendly "true"/"false" for aria-current on filter links."""
