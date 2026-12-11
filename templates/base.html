@@ -6,9 +6,7 @@
 <title>{% block title %}Saphi{% endblock %}</title>
 <meta name="description" content="{% translate "Saphi te ayuda a planificar tu jardín o huerta y cuidar tus plantas con el clima de Mendoza." %}">
 <link rel="manifest" href="/manifest.webmanifest">
-<meta name="theme-color" content="#1F4A34">
-<link rel="icon" type="image/png" href="{% static 'icons/icon-192.png' %}">
-<link rel="apple-touch-icon" href="{% static 'icons/icon-192.png' %}">
+{% include "partials/pwa_head.html" %}
 {% comment %}First-paint latin faces: preloading makes them available before
 the first text paint so font-display:swap never re-lays out (the sandbox
 coach card alone measured CLS 0.084). Latin-ext subsets stay lazy.{% endcomment %}

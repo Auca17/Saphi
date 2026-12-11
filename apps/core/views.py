@@ -18,7 +18,7 @@ from apps.weather import views as wx_views
 from apps.weather.models import Forecast
 from saphi_art.descriptors import SPECIES
 
-from .pwa import SHELL_STATIC, sw_version
+from .pwa import SHELL_STATIC, SHORTCUT_URLS, sw_version
 
 
 def healthz(request):
@@ -48,7 +48,7 @@ def service_worker(request):
     response = render(
         request,
         "core/sw.js",
-        {"sw_version": sw_version(), "shell_static": SHELL_STATIC},
+        {"sw_version": sw_version(), "shell_static": SHELL_STATIC, "shortcuts": SHORTCUT_URLS},
         content_type="application/javascript",
     )
     response["Service-Worker-Allowed"] = "/"
