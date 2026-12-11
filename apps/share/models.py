@@ -10,6 +10,7 @@ Revoking ("Dejar de compartir") deletes the row; the URL then 404s.
 import secrets
 
 from django.db import models
+from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
 from apps.spaces.models import Space
@@ -38,6 +39,9 @@ class ShareLink(models.Model):
 
     def __str__(self):
         return f"share link for {self.space.name}"
+
+    def get_absolute_url(self):
+        return reverse("share-public", args=[self.token])
 
     @classmethod
     def issue(cls, space: Space, *, show_name: bool = False) -> "ShareLink":

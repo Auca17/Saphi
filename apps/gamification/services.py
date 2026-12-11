@@ -29,6 +29,7 @@ from django.utils.translation import gettext_lazy as _
 from apps.accounts.models import EmailLoginCode, RateLimitCounter
 from apps.accounts.rate_limit import _digest, normalize_email
 from apps.catalog.models import Plant
+from apps.share.models import ShareLink
 from apps.spaces import engine
 from apps.spaces.models import Placement
 from apps.waitlist.models import Signup
@@ -334,7 +335,18 @@ def export_data(user) -> dict:
     """Small GDPR-style JSON export: profile, spaces and placements —
     only the rows that belong to the user."""
     spaces = []
-    for space in user.spaces.prefetch_related("placements__plant"):
+    share_links = []
+    for space in user.spaces.prefetch_related("placements__plant").select_related("share_link"):
+        link = getattr(space, "share_link", None)
+        if link:
+            share_links.append(
+                {
+                    "space": space.name,
+                    "url_path": link.get_absolute_url(),
+                    "show_name": link.show_name,
+                    "created_at": link.created_at.isoformat(),
+                }
+            )
         spaces.append(
             {
                 "name": space.name,
@@ -369,6 +381,7 @@ def export_data(user) -> dict:
             "level": {"name": level.name, "points": level.points},
         },
         "spaces": spaces,
+        "share_links": share_links,
         "precautions_done": [
             {"key": p.key, "done_at": p.done_at.isoformat()}
             for p in user.precautions_done.order_by("done_at")
@@ -394,6 +407,7 @@ def delete_account(user) -> None:
     counts = {
         "spaces": user.spaces.count(),
         "placements": Placement.objects.filter(space__user=user).count(),
+        "share_links": ShareLink.objects.filter(space__user=user).count(),
         "precautions": PrecautionDone.objects.filter(user=user).count(),
         "unlocks": AchievementUnlock.objects.filter(user=user).count(),
         "signups": Signup.objects.filter(email__iexact=email).count(),
@@ -416,11 +430,12 @@ def delete_account(user) -> None:
                 sessions += 1
         user.delete()
     logger.info(
-        "account deleted user_id=%s spaces=%s placements=%s precautions=%s "
-        "unlocks=%s signups=%s sessions=%s",
+        "account deleted user_id=%s spaces=%s placements=%s share_links=%s "
+        "precautions=%s unlocks=%s signups=%s sessions=%s",
         uid,
         counts["spaces"],
         counts["placements"],
+        counts["share_links"],
         counts["precautions"],
         counts["unlocks"],
         counts["signups"],
