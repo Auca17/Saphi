@@ -33,8 +33,8 @@ never move in sync.
 
 | Name | Where | Duration / easing | Why |
 | --- | --- | --- | --- |
-| `settle` | `.pl.settle .pl-b`, origin at the base | .32 s `ease-out`, scale 1.08 → squash 1.05/.96 → 1 | Weight: the plant lands instead of teleporting |
-| `puffDot` | `.pl.settle .puff .pd` — 7 soil-colored specks at the base | .45 s `ease-out` `forwards`, 0–60 ms stagger, fade + per-speck `--dx`/`--dy` outward drift | A visible soil puff sells the drop; emitted once per real drop (`settleAt` re-emits with negative delays if the PATCH redraw lands mid-flight, so it plays once and isn't cut) |
+| `settle` | `.pl.settle .pl-b`, origin at the base | .32 s `ease-out`, scale 1.09 → squash 1.07/.90 → rebound .99/1.02 → 1 | Weight: the plant lands instead of teleporting |
+| `puffDot` + `puffRing` | `.pl.settle .puff .pd` — 7 soil-colored specks at the base + `.puff-ring` ellipse at the footprint edge | .45 s `ease-out` `forwards`, 0–60 ms stagger, fade + per-speck `--dx`/`--dy` outward drift; ring .5 s, scale .45→1.6 + fade | A visible soil puff and shockwave sell the drop; emitted once per real drop (`settleAt` re-emits with negative delays if the PATCH redraw lands mid-flight, so it plays once and isn't cut) |
 | `badgePop` | `.pl .flag-badge.pop` — badge rides the footprint's top-right edge, pushed outside it | .3 s `var(--ease)`, scale .3→1.18→1 + fade, `backwards` | "This plant needs attention" — pops once per new flag (JS keeps a `uid:severity` seen-set so redraws don't replay it); label rows treat badge boxes as obstacles |
 | `badgeBye` + `sparkIn`/`sparkRing` | `.pl .resolved` at the badge spot | .22 s `ease-in` shrink-away + .85 s check pop with a fading ring | A cleared flag gets a small positive cue; JS diffs `flagMap` before/after each mutation (`resolvedUids`, emitted once) |
 | `.pl.lift` + `.drag-ring` | lifted marker + dashed ring under `.lbl-layer` | transition .12 s; live `cx`/`cy` per pointermove, no keyframes | Picking up a plant reads as lifting (scale 1.04 + shadow); the dashed ring keeps the real adult footprint following the finger |

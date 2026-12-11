@@ -216,6 +216,29 @@ class TestRootsReveal:
         assert 'classList.remove("reveal")' in JS
 
 
+class TestRootsLayerLabels:
+    def test_layer_names_leave_the_root_plot(self):
+        """Soil-layer names (tierra vegetal, subsuelo, caliche…) sit rotated
+        in the right margin, outside the root plot — a rhizome crossing the
+        right edge (menta) must never cross a label."""
+        m = re.search(r'class="layer-name"[^>]*/?>', JS)
+        assert m, "roots view no longer emits .layer-name labels"
+        assert re.search(r'class="layer-name"[^>]*rotate\(-90', JS), (
+            "layer names should be rotated -90° into the margin"
+        )
+        assert re.search(r'layer-name[^>]*x="\$\{axisL \+ plotW \+', JS), (
+            "layer name anchors must sit right of the root plot (plotW)"
+        )
+
+    def test_right_margin_reserved_for_labels(self):
+        """padR reserves room for the rotated annotations so they never
+        share ink with the plot."""
+        m = re.search(r"padR\s*=\s*(\d+)", JS)
+        assert m and int(m.group(1)) >= 10, (
+            "right margin must fit a rotated 9px label (>=10px)"
+        )
+
+
 class TestMotionReviewScenes:
     SCRIPT = (ROOT / "scripts/motion_review.py").read_text(encoding="utf-8")
 
@@ -230,6 +253,15 @@ class TestMotionReviewScenes:
         for fn in ("scene_sandbox_drop", "scene_sandbox_add", "scene_roots_reveal"):
             body = re.search(rf"def {fn}\(.*?\n(?:.*\n)*?    return", self.SCRIPT)
             assert body and "_sandbox_page" in body.group(0), fn
+
+    def test_drop_scene_samples_at_30ms_or_finer(self):
+        """The squash + puff run ~620 ms; frames at >30 ms gaps blur the
+        read — the contact sheet must sample at 30 ms or finer."""
+        m = re.search(r'"sandbox-drop":\s*\([^)]*?(\d+),\s*([\d.]+),\s*(\d+)\)', self.SCRIPT)
+        assert m, "sandbox-drop scene tuple not found"
+        n_frames, interval = int(m.group(1)), float(m.group(2))
+        assert interval <= 0.03, f"drop scene samples every {interval}s, want <=0.03s"
+        assert n_frames * interval >= 0.6, "frame window should cover the whole settle"
 
 
 class TestReducedMotion:

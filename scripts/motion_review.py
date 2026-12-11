@@ -372,7 +372,7 @@ SCENES = {
     "success": ("success-growth", "success seedling", scene_success, 24, 0.07, 6),
     "inicio": ("weather-icons", "inicio 5-day strip", scene_inicio, 18, 0.15, 6),
     "sheet": ("growth-strip", "plant sheet growth strip", scene_sheet, 18, 0.08, 6),
-    "sandbox-drop": ("sandbox-drop", "drop squash + soil puff", scene_sandbox_drop, 16, 0.06, 8),
+    "sandbox-drop": ("sandbox-drop", "drop squash + soil puff", scene_sandbox_drop, 24, 0.03, 8),
     "sandbox-add": ("sandbox-add", "catalog plant-in", scene_sandbox_add, 16, 0.06, 8),
     "roots-reveal": ("roots-reveal", "roots grow-in", scene_roots_reveal, 18, 0.07, 9),
 }

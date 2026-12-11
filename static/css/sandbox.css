@@ -45,14 +45,16 @@
 .pl-b { transform-box: fill-box; transform-origin: center; transition: transform .12s var(--ease), filter .12s; }
 .pl.lift .pl-b { transform: scale(1.04); filter: drop-shadow(0 5px 6px rgba(0,0,0,.2)); }
 .pl.settle .pl-b { transform-origin: 50% 100%; animation: settle .32s ease-out; }
-@keyframes settle { 0% { transform: scale(1.08); } 45% { transform: scale(1.05, .96); } 100% { transform: none; } }
+@keyframes settle { 0% { transform: scale(1.09); } 45% { transform: scale(1.07, .90); } 78% { transform: scale(.99, 1.02); } 100% { transform: none; } }
 /* drop landing: soil specks bursting outward and up from the plant's base
    (emitted once per real drop; per-speck --dx/--dy come from the markup,
    and a redraw mid-flight re-emits them with negative delays so the burst
    continues instead of restarting) */
 .pl.settle .puff { pointer-events: none; }
 .pl.settle .puff .pd { fill: var(--soil); opacity: 0; animation: puffDot .45s ease-out forwards; }
-@keyframes puffDot { 0% { opacity: .75; transform: translate(0, 0) scale(.6); } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(1.2); } }
+@keyframes puffDot { 0% { opacity: .9; transform: translate(0, 0) scale(.5); } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(1.4); } }
+.pl.settle .puff .puff-ring { fill: none; stroke: var(--soil); stroke-width: 3; opacity: 0; transform-box: fill-box; transform-origin: 50% 50%; animation: puffRing .5s ease-out forwards; }
+@keyframes puffRing { 0% { opacity: .7; transform: scale(.45); } 100% { opacity: 0; transform: scale(1.6); } }
 /* attention badge pops in once when a new issue flags a plant */
 .pl .flag-badge { transform-box: fill-box; transform-origin: center; }
 .pl .flag-badge.pop { animation: badgePop .3s var(--ease) backwards; }
@@ -190,7 +192,7 @@ select.input { height: 44px; border-radius: 12px; border: 1px solid var(--line);
 .rt { cursor: pointer; }
 .rt-art { pointer-events: none; }
 .rt-lbl { stroke: var(--paper); }
-.layer-name { font-family: var(--f-mono); font-size: 9px; letter-spacing: .05em; text-transform: uppercase; fill: var(--ink-3); paint-order: stroke; stroke: var(--bed); stroke-width: 3px; stroke-linejoin: round; }
+.layer-name { font-family: var(--f-mono); font-size: 9px; letter-spacing: .05em; text-transform: uppercase; fill: var(--ink-3); paint-order: stroke; stroke: var(--paper); stroke-width: 3px; stroke-linejoin: round; }
 .depth-tick { font-family: var(--f-mono); fill: var(--ink-3); }
 .roots-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--ink-2); padding-top: 10px; align-items: center; }
 .roots-legend span { display: inline-flex; align-items: center; gap: 6px; }

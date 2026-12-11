@@ -21,13 +21,13 @@ let settleAt = 0; // performance.now() of the drop; the puff/squash re-emits
 const SETTLE_MS = 620; // squash (.32 s) + slowest puff speck (.45 s + delay)
 // [pos along base, radius px, drift x px, drift y px, delay ms] — outward & up
 const PUFF_DOTS = [
-  [-0.95, 2.6, -13, -12, 0],
-  [-0.6, 2.2, -8, -15, 30],
-  [-0.25, 2.8, -4, -18, 55],
-  [0.05, 2.4, 1, -14, 20],
-  [0.4, 2.7, 6, -17, 45],
-  [0.7, 2.3, 10, -13, 10],
-  [0.95, 2.5, 14, -10, 60],
+  [-0.95, 4.2, -20, -17, 0],
+  [-0.6, 3.5, -13, -22, 30],
+  [-0.25, 4.5, -6, -26, 55],
+  [0.05, 3.8, 1, -20, 20],
+  [0.4, 4.3, 9, -24, 45],
+  [0.7, 3.6, 15, -19, 10],
+  [0.95, 4.0, 21, -14, 60],
 ];
 let seenBadges = new Set(); // flag badges already popped, keyed uid:severity
 const BADGE_R = 8.5; // attention-badge radius incl. stroke, in screen px
@@ -267,7 +267,7 @@ function sandboxSVG(scale) {
       // soil puff at the drop point: specks in soil color bursting outward
       // and up, each on its own drift vector and delay
       const pr = Math.max(p.sx / 2, p.sy / 2) * 0.9;
-      s += `<g class="puff">${PUFF_DOTS.map(([t, r, dx, dy, delay]) => `<circle class="pd" cx="${(t * pr).toFixed(1)}" cy="${(p.sy * 0.4).toFixed(1)}" r="${(r * px).toFixed(1)}" style="--dx:${(dx * px).toFixed(1)};--dy:${(dy * px).toFixed(1)};animation-delay:${(delay - settleAge).toFixed(0)}ms"/>`).join("")}</g>`;
+      s += `<g class="puff"><ellipse class="puff-ring" cx="0" cy="${(p.sy * 0.42).toFixed(1)}" rx="${pr.toFixed(1)}" ry="${(pr * 0.55).toFixed(1)}" style="animation-delay:${(-settleAge).toFixed(0)}ms"/>${PUFF_DOTS.map(([t, r, dx, dy, delay]) => `<circle class="pd" cx="${(t * pr).toFixed(1)}" cy="${(p.sy * 0.4).toFixed(1)}" r="${(r * px).toFixed(1)}" style="--dx:${(dx * px).toFixed(1)};--dy:${(dy * px).toFixed(1)};animation-delay:${(delay - settleAge).toFixed(0)}ms"/>`).join("")}</g>`;
     }
     s += `</g>`;
   }
@@ -331,7 +331,7 @@ async function drawRoots() {
   const targetH = clamp(window.innerHeight - top - 108 - navH - 26, 360, 700);
 
   const axisL = 34;                      // left gutter: depth labels
-  const padR = 8;                        // right gutter: nothing under the rail
+  const padR = 14;                       // right gutter: rotated layer names
   const plotW = svgW - axisL - padR;
   const sx = plotW / space.w;            // px per cm along the real width
   const maxDepth = Math.max(60, ...items.map((i) => (i.pot ? 0 : i.root_depth_cm))) * 1.2;
@@ -401,11 +401,11 @@ async function drawRoots() {
     if (a >= maxDepth) break;
     const y0 = yOf(a), y1 = yOf(Math.min(b, maxDepth));
     s += `<g class="soil-band" style="animation-delay:${a * 3}ms"><rect x="${axisL}" y="${y0}" width="${plotW}" height="${y1 - y0}" fill="${fill}"/><rect x="${axisL}" y="${y0}" width="${plotW}" height="${y1 - y0}" fill="url(#${tex})"/><line x1="${axisL}" y1="${y0}" x2="${axisL + plotW}" y2="${y0}" stroke="var(--bed-edge)" stroke-width="1" opacity=".6"/></g>`;
-    if (y1 - y0 >= 15) layerNames.push([name, (y0 + y1) / 2 + 3]);
+    if (y1 - y0 >= 15) layerNames.push([name, (y0 + y1) / 2]);
   }
   if (space.depth && space.depth < maxDepth) {
     s += `<rect x="${axisL}" y="${yOf(space.depth)}" width="${plotW}" height="3" fill="var(--ink)" opacity=".22"/>`;
-    layerNames.push(["fondo del cantero", yOf(space.depth) - 4]);
+    layerNames.push(["fondo del cantero", yOf(space.depth)]);
   }
   // depth axis: cm gridlines + ticks every 20 cm
   for (let d = 0; d <= maxDepth; d += 20) {
@@ -472,9 +472,17 @@ async function drawRoots() {
     s += `<svg class="rt-art" x="${c.x - artW / 2}" y="${baseY - artH}" width="${artW}" height="${artH}" viewBox="0 0 ${aw} ${ah}">${mk}</svg>`;
     s += `</g>`;
   });
-  // band names sit on top of the roots, right edge, with a soil halo
-  for (const [name, y] of layerNames) {
-    s += `<text class="layer-name" x="${axisL + plotW - 6}" y="${y}" text-anchor="end">${name}</text>`;
+  // band names run up the right margin, rotated — root ink never crosses them
+  const lane = layerNames.map(([name, y]) => ({ name, y, h: name.length * 5.4 + 10 }))
+    .sort((a, b) => a.y - b.y);
+  for (let i = 1; i < lane.length; i++) {
+    const need = (lane[i - 1].h + lane[i].h) / 2;
+    if (lane[i].y - lane[i - 1].y < need) lane[i].y = lane[i - 1].y + need;
+  }
+  const overflow = lane.length ? lane[lane.length - 1].y + lane[lane.length - 1].h / 2 - (svgH - 16) : 0;
+  if (overflow > 0) for (const l of lane) l.y -= overflow;
+  for (const l of lane) {
+    s += `<text class="layer-name" transform="rotate(-90 ${axisL + plotW + 8} ${l.y})" x="${axisL + plotW + 8}" y="${l.y}" text-anchor="middle">${l.name}</text>`;
   }
   // labels on top, leader lines down to each column
   for (const l of lbls) {
