@@ -68,18 +68,34 @@ def free_soil(space: Space) -> FreeSoil:
     """Port of `freeSoil`: sample the space on an adaptive grid and report the
     share of sample points not covered by any plant ellipse."""
     c = max(10, math.ceil(math.sqrt((space.width_cm * space.length_cm) / 20000)))
+    # Hoist per-plant geometry out of the sample loop and precompute each
+    # ellipse's bounding box: a sample outside the box can never satisfy
+    # dx^2 + dy^2 <= 1, so most plants reject on four comparisons instead of
+    # two js_div calls. Result is IEEE-identical: a zero or NaN half-spread
+    # never covers a sample under js_div (nan or +-inf never compares <= 1),
+    # so those placements are skipped outright; for real numbers js_div is
+    # just a/b, |hx| squares the same as hx, and an infinite half-spread
+    # divides to 0 exactly like js_div.
+    ellipses = []
+    for p in space.placements:
+        hx, hy = abs(p.sx / 2), abs(p.sy / 2)
+        if not (hx > 0 and hy > 0):
+            continue
+        x_cm, y_cm = p.x_cm, p.y_cm
+        ellipses.append((x_cm, y_cm, hx, hy, x_cm - hx, x_cm + hx, y_cm - hy, y_cm + hy))
     tot = cov = 0
     y = c / 2
     while y < space.length_cm:
         x = c / 2
         while x < space.width_cm:
             tot += 1
-            for p in space.placements:
-                dx = js_div(x - p.x_cm, p.sx / 2)
-                dy = js_div(y - p.y_cm, p.sy / 2)
-                if dx * dx + dy * dy <= 1:
-                    cov += 1
-                    break
+            for px, py, hx, hy, xlo, xhi, ylo, yhi in ellipses:
+                if xlo <= x <= xhi and ylo <= y <= yhi:
+                    dx = (x - px) / hx
+                    dy = (y - py) / hy
+                    if dx * dx + dy * dy <= 1:
+                        cov += 1
+                        break
             x += c
         y += c
     pct = int(js_round((tot - cov) / tot * 100)) if tot else 100
@@ -91,13 +107,20 @@ def find_free_spot(space: Space, spread_x_cm: float, spread_y_cm: float) -> Free
     whose footprint does not overlap any existing plant, or the snapped
     center with ok=False."""
     step = space.cell_size_cm
-    probe = Footprint(0, 0, spread_x_cm, spread_y_cm)
+    # Same scan as the prototype; footprints are resolved once so each cell
+    # check is scalar math, not a Footprint allocation per placement.
+    footprints = [p.footprint for p in space.placements]
     y = spread_y_cm / 2
     while y <= space.length_cm - spread_y_cm / 2:
         x = spread_x_cm / 2
         while x <= space.width_cm - spread_x_cm / 2:
-            probe = Footprint(x, y, spread_x_cm, spread_y_cm)
-            if all(gap_between(probe, p.footprint) >= 0 for p in space.placements):
+            if all(
+                gap_between_ax(
+                    x, y, spread_x_cm, spread_y_cm, f.x_cm, f.y_cm, f.spread_x_cm, f.spread_y_cm
+                )
+                >= 0
+                for f in footprints
+            ):
                 return FreeSpot(snap(x, step), snap(y, step), True)
             x += step
         y += step
