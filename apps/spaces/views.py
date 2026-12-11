@@ -2,6 +2,7 @@
 the sandbox page itself. JSON lives in api.py."""
 
 from django.contrib.auth.decorators import login_required
+from django.db.models import Count
 from django.http import HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.translation import gettext as _
@@ -27,7 +28,9 @@ def space_list(request, kind):
             "nav_active": meta["nav"],
             "page_title": meta["title"],
             "kind": kind,
-            "spaces": request.user.spaces.filter(kind=kind),
+            "spaces": request.user.spaces.filter(kind=kind).annotate(
+                plant_count=Count("placements")
+            ),
             "example_name": meta["example"],
         },
     )
