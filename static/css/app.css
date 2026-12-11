@@ -279,7 +279,8 @@ a.gloss::after { content: ""; position: absolute; inset: -13px -8px; }
 .fday.alert { background: var(--warn-bg); }
 .fday b { font-size: 13px; font-weight: 600; }
 .fday .ic { color: var(--ink-2); }
-.fday.alert .ic { color: var(--warn); }
+/* alert days get a bigger icon so the hazard motion reads at arm's length */
+.fday.alert .ic { color: var(--warn); width: 30px; height: 30px; }
 .fday span { font-size: 12px; color: var(--ink-2); }
 .fday .tag { font-size: 10.5px; font-weight: 700; color: color-mix(in srgb, var(--warn) 68%, var(--ink)); letter-spacing: .02em; }
 .note { font-size: 12px; color: var(--ink-3); padding: 6px 10px; }
@@ -313,26 +314,68 @@ a.gloss::after { content: ""; position: absolute; inset: -13px -8px; }
 .wx-pemo { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; background: color-mix(in srgb, var(--leaf) 16%, transparent); color: var(--leaf); flex: none; }
 .wx-pemo .ic { width: 26px; height: 26px; }
 
-/* subtle icon micro-animations — the global prefers-reduced-motion rule
-   at the bottom of this file disables all of them */
+/* subtle icon micro-animations — each hazard loop runs ~2.4-3.6s with a
+   quiet tail so it reads at arm's length without nagging, and the frozen
+   frame is a natural rest state (stones on the ground, frost line drawn).
+   The global prefers-reduced-motion rule at the bottom disables all. */
 .wx-drop { animation: wx-fall 1.7s linear infinite; }
 .wx-drop.d2 { animation-delay: .55s; }
 .wx-drop.d3 { animation-delay: 1.1s; }
-.wx-haild { animation: wx-fall 1.3s linear infinite; }
-.wx-haild.d2 { animation-delay: .4s; }
-.wx-haild.d3 { animation-delay: .85s; }
 @keyframes wx-fall {
-  0% { transform: translateY(-2.5px); opacity: 0; }
-  25% { opacity: 1; }
-  75% { opacity: 1; }
-  100% { transform: translateY(3.5px); opacity: 0; }
+  0% { transform: translateY(-4px); opacity: 0; }
+  20% { opacity: 1; }
+  78% { opacity: 1; }
+  100% { transform: translateY(5px); opacity: 0; }
 }
-.wx-sway { animation: wx-sway 2.6s ease-in-out infinite alternate; }
-.wx-sway.s2 { animation-delay: .4s; }
-.wx-sway.s3 { animation-delay: .8s; }
-@keyframes wx-sway { from { transform: translateX(-1.2px); } to { transform: translateX(1.2px); } }
-.wx-drift { animation: wx-drift 5s ease-in-out infinite alternate; transform-origin: center; transform-box: fill-box; }
-@keyframes wx-drift { from { transform: translateX(-1.5px) rotate(-12deg); } to { transform: translateX(1.5px) rotate(12deg); } }
+/* hail: stones drop, bounce on the ground line, then rest */
+.wx-haild { animation: wx-hailb 2.8s ease-in-out infinite; }
+.wx-haild.d2 { animation-delay: .9s; }
+.wx-haild.d3 { animation-delay: 1.8s; }
+@keyframes wx-hailb {
+  0% { transform: translateY(-7px); opacity: 0; }
+  8% { opacity: 1; }
+  30% { transform: translateY(0); }
+  40% { transform: translateY(-2px); }
+  50% { transform: translateY(0); }
+  58% { transform: translateY(-.8px); }
+  64%, 100% { transform: translateY(0); opacity: 1; }
+}
+/* Zonda: wind lines sweep across and a leaf tumbles over the icon */
+.wx-gust { animation: wx-gust 3.4s ease-in-out infinite; opacity: 0; }
+.wx-gust.g2 { animation-delay: .25s; }
+.wx-gust.g3 { animation-delay: .5s; }
+@keyframes wx-gust {
+  0% { transform: translateX(-6px); opacity: 0; }
+  15% { opacity: 1; }
+  45% { transform: translateX(5px); opacity: 1; }
+  60%, 100% { transform: translateX(6px); opacity: 0; }
+}
+.wx-leaf { transform-box: fill-box; transform-origin: center; animation: wx-tumble 3.4s ease-in-out infinite; }
+@keyframes wx-tumble {
+  0% { transform: translate(3px, 15px) rotate(0deg); opacity: 0; }
+  8% { opacity: 1; }
+  55% { transform: translate(18px, 11px) rotate(320deg); opacity: 1; }
+  70%, 100% { transform: translate(18px, 11px) rotate(320deg); opacity: 0; }
+}
+/* frost: the snowflake twinkles while a thin frost line grows and stays */
+.wx-flake { transform-box: fill-box; transform-origin: center; animation: wx-twinkle 3.6s ease-in-out infinite; }
+@keyframes wx-twinkle {
+  0%, 100% { transform: scale(.9); opacity: .7; }
+  12% { transform: scale(1.08); opacity: 1; }
+  26% { transform: scale(.95); opacity: .85; }
+  42% { transform: scale(1); opacity: 1; }
+}
+.wx-creep { stroke-dasharray: 18; animation: wx-creep 3.6s ease-out infinite; }
+@keyframes wx-creep {
+  0% { stroke-dashoffset: 18; opacity: 0; }
+  10% { opacity: 1; }
+  35%, 100% { stroke-dashoffset: 0; opacity: 1; }
+}
+/* heat: the shimmer line slides and the sun hazes */
+.wx-shim { animation: wx-shim 2.8s ease-in-out infinite alternate; }
+@keyframes wx-shim { from { transform: translateX(-2px) scaleY(1); } to { transform: translateX(2px) scaleY(1.2); } }
+.wx-haze { animation: wx-haze 2.8s ease-in-out infinite; }
+@keyframes wx-haze { 0%, 100% { opacity: 1; } 50% { opacity: .72; } }
 .wx-bolt { animation: wx-bolt 3.2s ease-in-out infinite; }
 @keyframes wx-bolt { 0%, 100% { opacity: .55; } 6% { opacity: 1; } 12% { opacity: .55; } }
 
