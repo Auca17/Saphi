@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "Saliste" %} · Saphi{% endblock %}
+
+{% block content %}
+<header class="brand">
+  <span class="mark" aria-hidden="true"><svg class="ic"><use href="#i-leaf"/></svg></span>
+  <b>Saphi</b>
+</header>
+
+<section class="panel glass pad">
+  <div class="success">
+    <span class="bfig" aria-hidden="true"><svg class="ic"><use href="#i-check"/></svg></span>
+    <h1>{% translate "Listo, saliste" %}</h1>
+    <p class="muted">{% translate "Lo que este dispositivo tenía guardado de tu cuenta se borró." %}</p>
+    <a class="btn primary" href="{% url "landing" %}">{% translate "Volver al inicio" %}</a>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}{% include "partials/clear_sw_caches.html" %}{% endblock %}

@@ -37,6 +37,7 @@ _EXEMPT_EXACT = {
     "/sw.js",
     "/favicon.ico",
     "/offline/",
+    "/salida/",
 }
 
 

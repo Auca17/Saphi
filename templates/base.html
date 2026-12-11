@@ -33,6 +33,10 @@
 </head>
 <body>
 {% include "icons.html" %}
+<div class="offline-banner" id="offline-banner" role="status" aria-live="polite" hidden>
+  <svg class="ic sm" aria-hidden="true"><use href="#i-alert"/></svg>
+  <span>{% translate "Estás sin conexión. Lo que ya viste sigue acá." %}</span>
+</div>
 <div class="app {% block app_class %}{% endblock %}">
   <main class="screens">
     <div class="view">
@@ -45,6 +49,19 @@
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("/sw.js");
 }
+/* Offline banner: shows while the signal is down (or a request fails) and
+   hides itself when it comes back. Non-blocking: pointer-events are off. */
+(function () {
+  var banner = document.getElementById("offline-banner");
+  if (!banner) return;
+  var show = function (on) { banner.hidden = !on; };
+  window.addEventListener("offline", function () { show(true); });
+  window.addEventListener("online", function () { show(false); });
+  if (document.body) {
+    document.body.addEventListener("htmx:sendError", function () { show(true); });
+  }
+  show(!navigator.onLine);
+})();
 </script>
 {% block scripts %}{% endblock %}
 </body>
