@@ -1,6 +1,7 @@
 """Template helpers for catalog and glossary pages."""
 
 from django import template
+from django.utils.translation import gettext_lazy as _
 
 from ..glosslink import GlossLinker
 
@@ -39,6 +40,17 @@ def msize(minimum, maximum):
     if minimum == maximum:
         return f"{fmt(minimum)}{unit}"
     return f"{fmt(minimum)}–{fmt(maximum)}{unit}"
+
+
+@register.simple_tag
+def riego(water):
+    """Beginner word for the 1–10 water score. Thresholds: 7+ 'seguido'
+    (water often), 4–6 'medio', 1–3 'poco' (it mostly looks after itself)."""
+    if water >= 7:
+        return _("seguido")
+    if water >= 4:
+        return _("medio")
+    return _("poco")
 
 
 @register.filter

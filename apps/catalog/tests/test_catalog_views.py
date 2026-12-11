@@ -88,8 +88,52 @@ class TestPlantDetail:
         assert "Lavanda" in html
         assert "Lavandula angustifolia" in html
         assert "Sol pleno" in html
-        assert "Agua 2/10" in html
+        assert "Riego: poco" in html  # water 2 -> the beginner word
         assert "Nativa" not in html
+
+    def test_water_score_maps_to_a_word(self, client):
+        """'Agua N/10' was engineering output; thresholds: >=7 'seguido',
+        4-6 'medio', <=3 'poco' (riego tag, documented in catalog_extras)."""
+        html = client.get("/catalogo/tomate/").content.decode()
+        assert "Riego: seguido" in html  # water 7
+        assert "Agua 7/10" not in html
+
+    def test_jargon_rows_are_gone(self, client):
+        """Emoji, family, the doubled pH pill, 'Marco de plantación' and
+        the root-type row are removed — the data stays in the model."""
+        html = client.get("/catalogo/tomate/").content.decode()
+        assert 'class="pemo"' not in html
+        assert "🍅" not in html
+        assert "Solanaceae" not in html
+        assert "Marco de plantación" not in html
+        assert "fasciculada" not in html
+
+    def test_ph_lives_only_inside_the_soil_row(self, client):
+        html = client.get("/catalogo/lavanda/").content.decode()
+        assert "6,5–8" in html
+        assert html.count("pH") == 1  # was twice: facts pill + soil row
+        assert 'href="/glosario/ph/"' in html
+
+    def test_spacing_merged_into_how_much_room(self, client):
+        html = client.get("/catalogo/tomate/").content.decode()
+        assert "a 60 cm de otras plantas" in html
+        html = client.get("/catalogo/acacia-negra/").content.decode()
+        assert "8 m de ancho" in html and "12 m de alto" in html
+        assert "a 8 m de otras plantas" in html
+
+    def test_sections_follow_the_beginners_questions(self, client):
+        html = client.get("/catalogo/tomate/").content.decode()
+        order = ["Dónde", "Cuánto lugar", "Cuándo sembrar", "Cuándo cosechar", "Con quién se lleva"]
+        positions = [html.index(label) for label in order]
+        assert positions == sorted(positions)
+
+    def test_evidence_sits_behind_the_confidence_pill(self, client):
+        """No footnote paragraphs: the confidence pill taps into the
+        glossary entry that explains 'documentado' vs 'tradicional'."""
+        html = client.get("/catalogo/tomate/").content.decode()
+        assert "Documentado: respaldado" not in html
+        assert "Fuentes:" not in html
+        assert "/glosario/relacion-entre-plantas/" in html
 
     def test_shows_pair_relations_with_reason_and_confidence(self, client):
         html = client.get("/catalogo/tomate/").content.decode()
@@ -97,10 +141,6 @@ class TestPlantDetail:
         assert "compañera tradicional" in html
         assert "Tradicional" in html
         assert "Maíz" in html  # the bad pair
-
-    def test_shows_root_system(self, client):
-        html = client.get("/catalogo/zanahoria/").content.decode()
-        assert "Raíz pivotante" in html
 
     def test_flags_are_labeled(self, client):
         html = client.get("/catalogo/acacia-negra/").content.decode()
