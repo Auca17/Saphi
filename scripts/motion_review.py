@@ -182,9 +182,15 @@ def print_amplitude(scene, rows):
 
 
 def perf_metrics(cdp, s, seconds):
-    """Diff of Performance.getMetrics over ``seconds`` of animation."""
+    """Diff of Performance.getMetrics over ``seconds`` of animation.
+
+    Headless Chrome only produces frames when something asks for them, so
+    a rAF pump runs during the window — otherwise layout/paint counters
+    read ~0 even while CSS animations are active.
+    """
     cdp.call("Performance.enable", session=s)
     m0 = {m["name"]: m["value"] for m in cdp.call("Performance.getMetrics", session=s)["metrics"]}
+    cdp.eval("(()=>{let n=0;const p=()=>{if(++n<1e5)requestAnimationFrame(p)};p()})()", s)
     time.sleep(seconds)
     m1 = {m["name"]: m["value"] for m in cdp.call("Performance.getMetrics", session=s)["metrics"]}
     keys = (

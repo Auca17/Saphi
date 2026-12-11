@@ -46,14 +46,14 @@ MOTION_PROFILES = {
         # grasses ripple blade by blade — a traveling wave across the clump
         MotionProfile("grass-blades", 6, 2.6, 2.4, 3.4, 0.5, 5.0, 1.6, "wave", 5.0, 8.0),
         # feathery fronds (carrot, fennel): fast, light, visibly fluttering
-        MotionProfile("feathery-fronds", 5, 2.4, 1.9, 3.0, 0.45, 4.5, 1.3, "rotate", 4.6, 8.0),
+        MotionProfile("feathery-fronds", 5, 3.3, 1.6, 4.0, 0.45, 5.8, 1.0, "rotate", 5.0, 8.0),
         # soft green herbs and vines bend easily
         MotionProfile("flexible-herb", 4, 2.0, 3.0, 2.8, 0.5, 2.4, 2.1, "rotate", 3.8, 8.0),
         # woody shrubs barely yield; flower heads still trail a little
         MotionProfile("stiff-shrub", 3, 1.0, 4.0, 1.6, 0.5, 1.0, 3.0, "rotate", 2.0, 8.0),
         # a lettuce/strawberry rosette is low and heavy: base stays still,
         # only the outer leaf tips ripple slightly
-        MotionProfile("heavy-rosette", 2, 0.4, 4.4, 0.9, 0.4, 1.8, 2.6, "rotate", 1.2, 8.0),
+        MotionProfile("heavy-rosette", 2, 0.4, 4.4, 0.9, 0.4, 2.8, 2.2, "rotate", 1.2, 8.0),
         # tree trunks don't sway — the crown does the moving, lagging behind
         MotionProfile("tree-crown", 1, 0.6, 4.6, 2.2, 0.7, 0.0, 0.0, "", 1.6, 8.0),
     )
