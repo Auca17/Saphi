@@ -33,8 +33,8 @@ never move in sync.
 
 | Name | Where | Duration / easing | Why |
 | --- | --- | --- | --- |
-| `settle` | `.pl.settle .pl-b` | .12 s `ease-out`, squash 1.06/.94→1 | Weight: the plant lands instead of teleporting (existing) |
-| `puffDot` | `.pl.settle .puff .pd` — 4 dust dots at the base | .55 s `ease-out` `forwards`, 0/.05/.1/.14 s delays, fade + 8 px drift up | A small soil puff sells the drop; emitted once per drop (`settleUid` clears after the redraw) |
+| `settle` | `.pl.settle .pl-b`, origin at the base | .32 s `ease-out`, scale 1.08 → squash 1.05/.96 → 1 | Weight: the plant lands instead of teleporting |
+| `puffDot` | `.pl.settle .puff .pd` — 7 soil-colored specks at the base | .45 s `ease-out` `forwards`, 0–60 ms stagger, fade + per-speck `--dx`/`--dy` outward drift | A visible soil puff sells the drop; emitted once per real drop (`settleAt` re-emits with negative delays if the PATCH redraw lands mid-flight, so it plays once and isn't cut) |
 | `badgePop` | `.pl .flag-badge.pop` | .3 s `var(--ease)`, scale .3→1.18→1 + fade, `backwards` | "This plant needs attention" — pops once per new flag (JS keeps a `uid:severity` seen-set so redraws don't replay it) |
 | `follow`, `soildrop`, `rootgrow` | sheet / roots view | transform/opacity | Pre-existing sheet and roots-view entrances |
 

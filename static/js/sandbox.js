@@ -16,6 +16,19 @@ let issues = state.issues;
 let stats = state.stats;
 let selected = null;
 let settleUid = null;
+let settleAt = 0; // performance.now() of the drop; the puff/squash re-emits
+// with negative delays so the PATCH redraw continues it instead of cutting it
+const SETTLE_MS = 620; // squash (.32 s) + slowest puff speck (.45 s + delay)
+// [pos along base, radius px, drift x px, drift y px, delay ms] — outward & up
+const PUFF_DOTS = [
+  [-0.95, 2.6, -13, -12, 0],
+  [-0.6, 2.2, -8, -15, 30],
+  [-0.25, 2.8, -4, -18, 55],
+  [0.05, 2.4, 1, -14, 20],
+  [0.4, 2.7, 6, -17, 45],
+  [0.7, 2.3, 10, -13, 10],
+  [0.95, 2.5, 14, -10, 60],
+];
 let seenBadges = new Set(); // flag badges already popped, keyed uid:severity
 let rootsData = null; // cached /raices/ payload
 let viewMode = "top"; // "top" | "roots"
@@ -183,10 +196,12 @@ function sandboxSVG(scale) {
   const order = [...space.plants].sort((a, b) => b.sx * b.sy - a.sx * a.sy);
   const labels = [];
   const flaggedNow = new Set();
+  const settleAge = settleUid == null ? 0 : performance.now() - settleAt;
+  const settling = settleUid != null && settleAge < SETTLE_MS;
   for (const p of order) {
     const c = cat(p);
     const flag = flags[p.uid];
-    s += `<g class="pl${settleUid === p.uid ? " settle" : ""}" data-uid="${p.uid}" transform="translate(${p.x} ${p.y})" tabindex="0" role="button" aria-label="${esc(c.name)}, ${p.sx} por ${p.sy} cm${p.pot ? `, en maceta de ${p.pot} cm` : ""}${flag ? ", necesita atención" : ""}"><g class="pl-b">`;
+    s += `<g class="pl${settling && settleUid === p.uid ? " settle" : ""}" data-uid="${p.uid}" transform="translate(${p.x} ${p.y})" tabindex="0" role="button" aria-label="${esc(c.name)}, ${p.sx} por ${p.sy} cm${p.pot ? `, en maceta de ${p.pot} cm` : ""}${flag ? ", necesita atención" : ""}"><g class="pl-b"${settling && settleUid === p.uid ? ` style="animation-delay:${(-settleAge).toFixed(0)}ms"` : ""}>`;
     if (p.pot) {
       const R = p.pot / 2, rim = Math.max(3 * px, Math.min(p.pot * 0.09, 6 * px));
       s += `<circle cy="${2 * px}" r="${R + px}" fill="#000" fill-opacity=".16"/>`;
@@ -217,10 +232,11 @@ function sandboxSVG(scale) {
       s += `<g class="flag-badge${popCls}" transform="translate(${bx} ${by})"><circle r="${7 * px}" fill="var(--${flag})" stroke="var(--bed)" stroke-width="${1.5 * px}"/><path d="M0 ${-3.6 * px}V${0.8 * px}M0 ${3.2 * px}v${0.1 * px}" stroke="var(--paper)" stroke-width="${1.8 * px}" stroke-linecap="round"/></g>`;
     }
     s += `</g>`;
-    if (settleUid === p.uid) {
-      // dust puff at the drop point: a few dots drifting up and fading
-      const pr = Math.max(p.sx, p.sy) * 0.3;
-      s += `<g class="puff">${[-1, -0.35, 0.3, 0.85].map((t) => `<circle class="pd" cx="${(t * pr).toFixed(1)}" cy="${(p.sy * 0.45).toFixed(1)}" r="${(1.6 + Math.abs(t)).toFixed(1)}"/>`).join("")}</g>`;
+    if (settling && settleUid === p.uid) {
+      // soil puff at the drop point: specks in soil color bursting outward
+      // and up, each on its own drift vector and delay
+      const pr = Math.max(p.sx / 2, p.sy / 2) * 0.9;
+      s += `<g class="puff">${PUFF_DOTS.map(([t, r, dx, dy, delay]) => `<circle class="pd" cx="${(t * pr).toFixed(1)}" cy="${(p.sy * 0.4).toFixed(1)}" r="${(r * px).toFixed(1)}" style="--dx:${(dx * px).toFixed(1)};--dy:${(dy * px).toFixed(1)};animation-delay:${(delay - settleAge).toFixed(0)}ms"/>`).join("")}</g>`;
     }
     s += `</g>`;
   }
@@ -464,7 +480,7 @@ function drawSpace(o = {}) {
   else {
     const scale = stageScale(stage);
     stage.innerHTML = sandboxSVG(scale);
-    settleUid = null;
+    if (settleUid != null && performance.now() - settleAt >= SETTLE_MS) settleUid = null;
     bindSandbox(stage.querySelector("svg"));
   }
   if (focusUid) stage.querySelector(`.pl[data-uid="${focusUid}"], .rt[data-uid="${focusUid}"]`)?.focus();
@@ -523,11 +539,12 @@ function bindSandbox(svg) {
   });
   const commit = (d) => {
     svg.classList.remove("dragging");
-    if (d.nx === d.p.x && d.ny === d.p.y) { settleUid = d.p.uid; drawSpace({ keepSheet: true }); return; }
+    if (d.nx === d.p.x && d.ny === d.p.y) { settleUid = d.p.uid; settleAt = performance.now(); drawSpace({ keepSheet: true }); return; }
     if (offline()) { blockEdit(); return; } // drop the drag, keep the plan honest
     pushPatch(d.p);
     d.p.x = d.nx; d.p.y = d.ny;
     settleUid = d.p.uid;
+    settleAt = performance.now();
     drawSpace({ keepSheet: true });
     fail(async () => {
       try {

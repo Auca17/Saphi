@@ -21,20 +21,68 @@ def _keyframes(name):
 
 class TestSettlePuff:
     def test_drop_emits_puff_dots(self):
-        """A dropped plant gets 3-4 fading dust dots at its base."""
-        m = re.search(r'settleUid === p\.uid[\s\S]{0,500}?class="puff"', JS)
+        """A dropped plant gets 6-8 fading soil specks at its base."""
+        m = re.search(r'settleUid === p\.uid[\s\S]{0,800}?class="puff"', JS)
         assert m, "sandbox.js never emits .puff for the settled plant"
         assert re.search(r'class="pd"', JS), "puff markup has no .pd dots"
+        dots = re.search(r"PUFF_DOTS\s*=\s*\[([\s\S]*?)\];", JS)
+        assert dots, "sandbox.js should define a PUFF_DOTS speck table"
+        n = len(re.findall(r"\[", dots.group(1)))
+        assert 6 <= n <= 8, f"puff should emit 6-8 specks, found {n}"
+
+    def test_puff_specks_drift_outward_and_up(self):
+        """Each speck carries its own --dx/--dy drift so the puff bursts
+        outward instead of rising in a single column."""
+        assert re.search(r"--dx", JS) and re.search(r"--dy", JS), (
+            "puff specks need per-speck --dx/--dy drift vars"
+        )
+        body = _keyframes("puffDot")
+        assert "var(--dx)" in body and "var(--dy)" in body
+
+    def test_puff_soil_color(self):
+        m = re.search(r"\.pl\.settle \.puff \.pd\s*\{[^}]*\}", CSS)
+        assert m and "var(--soil)" in m.group(0), "puff specks should be soil-colored"
 
     def test_puff_keyframes_fade_and_drift(self):
         body = _keyframes("puffDot")
         assert "opacity" in body
         assert "transform" in body
         assert ".pl.settle .puff" in CSS
+        m = re.search(r"animation:\s*puffDot\s+([\d.]+)s", CSS)
+        assert m and 0.4 <= float(m.group(1)) <= 0.55, "puff should last ~450 ms"
 
     def test_puff_animates_once(self):
         m = re.search(r"animation:\s*puffDot[^;}]*", CSS)
         assert m and "forwards" in m.group(0), "puff must end invisible (forwards), not loop"
+
+    def test_squash_and_settle(self):
+        """The marker itself squashes 1.08 -> 0.96 -> 1 over ~320 ms,
+        anchored at its base so it lands instead of teleporting."""
+        m = re.search(r"animation:\s*settle\s+([\d.]+)s", CSS)
+        assert m and 0.25 <= float(m.group(1)) <= 0.4, "settle should last ~320 ms"
+        body = _keyframes("settle")
+        assert re.search(r"scale\(\s*1\.0[5-9]", body), "settle should start oversize"
+        assert re.search(r"scale\([^)]*\.9[0-9]", body), "settle should squash below 1"
+        origin = re.search(r"\.pl\.settle \.pl-b\s*\{[^}]*transform-origin:\s*[^;}]+", CSS)
+        assert origin and "100%" in origin.group(0), (
+            "settle transform-origin should be the marker's base"
+        )
+
+    def test_settle_survives_the_patch_redraw(self):
+        """applyResponse re-renders ~100 ms after the drop; the puff/settle
+        must re-emit with a negative animation-delay (settleAt) so the
+        animation continues instead of being cut or restarted."""
+        assert "settleAt" in JS, "no settleAt timestamp: redraws cut the drop animation"
+        assert re.search(r"animation-delay:\s*\$\{", JS), (
+            "re-emitted specks should carry a negative animation-delay"
+        )
+
+    def test_only_real_drops_settle(self):
+        """Tap (no move) opens the plant sheet without a settle; only the
+        pointer-move commit path may set settleUid."""
+        for m in re.finditer(r"settleUid\s*=", JS):
+            ctx = JS[max(0, m.start() - 400) : m.start()]
+            assert "openPlant" not in ctx[-80:], "tap path must not emit a settle"
 
 
 class TestBadgePopOnce:
