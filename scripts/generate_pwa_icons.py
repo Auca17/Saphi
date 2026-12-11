@@ -66,6 +66,8 @@ def main():
     render(512, leaf_scale=0.72, rounded=True).save(OUT / "icon-512.png")
     # Maskable: full-bleed square, mark inside the 80% safe zone.
     render(512, leaf_scale=0.58, rounded=False).save(OUT / "icon-maskable-512.png")
+    # Tiny mark for transactional emails (attached as a CID image).
+    render(96, leaf_scale=0.72, rounded=True).save(OUT / "email-leaf.png")
     for path in sorted(OUT.iterdir()):
         print(f"wrote {path.name} ({path.stat().st_size} bytes)")
 

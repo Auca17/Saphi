@@ -1,0 +1,8 @@
+{% load i18n %}{% translate "¡Ya sos parte de Saphi!" %}
+
+{% translate "Saphi te ayuda a planificar tu jardín o huerta a escala, te dice qué sembrar cada mes y te avisa cuando viene granizo, Zonda o helada." %}
+
+{% translate "Para empezar, dibujá tu espacio y soltá tus plantas a su tamaño adulto." %}
+{% if site_url %}
+{{ site_url }}/inicio/
+{% endif %}

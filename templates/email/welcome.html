@@ -1,0 +1,28 @@
+{% extends "email/base.html" %}
+{% load i18n %}
+
+{% block preheader %}{% translate "Tu cuenta quedó lista — empezá por dibujar tu espacio." %}{% endblock %}
+
+{% block content %}
+<h1 class="e-ink" style="margin:0 0 10px;font-family:'Bricolage Grotesque','Segoe UI',system-ui,sans-serif;font-size:22px;line-height:28px;font-weight:700;color:#1B2620;">{% translate "¡Ya sos parte de Saphi!" %}</h1>
+<p class="e-mut" style="margin:0 0 16px;font-family:Figtree,'Segoe UI',system-ui,sans-serif;font-size:15px;line-height:22px;color:#4F5E54;">
+  {% translate "Saphi te ayuda a planificar tu jardín o huerta a escala, te dice qué sembrar cada mes y te avisa cuando viene granizo, Zonda o helada." %}
+</p>
+<p class="e-mut" style="margin:0;font-family:Figtree,'Segoe UI',system-ui,sans-serif;font-size:15px;line-height:22px;color:#4F5E54;">
+  {% translate "Para empezar, dibujá tu espacio y soltá tus plantas a su tamaño adulto." %}
+</p>
+{% if site_url %}
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:22px;">
+  <tr>
+    <td class="e-cta" style="background-color:#1F4A34;border-radius:14px;">
+      <a href="{{ site_url }}/inicio/" class="e-cta" style="display:inline-block;padding:12px 22px;font-family:Figtree,'Segoe UI',system-ui,sans-serif;font-size:15px;font-weight:600;line-height:20px;color:#F4F8F3;text-decoration:none;">{% translate "Abrir Saphi" %}</a>
+    </td>
+  </tr>
+</table>
+{% endif %}
+{% endblock %}
+
+{% block footer %}
+{% translate "Saphi · tu jardín y tu huerta, en Mendoza" %}<br>
+{% translate "Recibís este correo porque creaste tu cuenta." %}
+{% endblock %}
