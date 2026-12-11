@@ -97,8 +97,13 @@ def seed_big_space(user, plant_count):
 
 
 def measure(client, method, path, body=None, runs=5):
-    """Median query count and ms for one request after a warm-up pass."""
-    headers = {"HTTP_HX_REQUEST": "false"}
+    """Median query count and ms for one request after a warm-up pass.
+
+    Accept-Encoding: gzip is sent on every request so `bytes` is the real
+    on-the-wire size the middleware emits (the test client does not
+    decompress response.content).
+    """
+    headers = {"HTTP_HX_REQUEST": "false", "HTTP_ACCEPT_ENCODING": "gzip"}
     if method == "PATCH":
         do = lambda: client.patch(path, data=body or {}, content_type="application/json", **headers)  # noqa: E731
     else:
