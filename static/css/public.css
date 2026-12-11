@@ -45,6 +45,40 @@
   animation: chip-pop .3s var(--ease) .1s backwards;
 }
 
+/* --- landing form: one contact field, optional data behind a <details> --- */
+.contact-pane { display: flex; flex-direction: column; gap: 6px; }
+.contact-pane[hidden] { display: none; }
+.contact-swap {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font: 500 13px var(--f-body);
+  color: var(--ink-2);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.contact-swap:hover { color: var(--ink); }
+.contact-swap:focus-visible,
+.more summary:focus-visible {
+  outline: 2px solid var(--leaf);
+  outline-offset: 2px;
+  border-radius: var(--r-sm);
+}
+.more summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.more-body { display: grid; gap: 12px; padding-top: 10px; }
+
 /* --- form feedback: soft leaf glow on focus --- */
 .field input, .field select, select.input, .dial, .search {
   transition: border-color .15s, box-shadow .2s var(--ease), background-color .15s;
