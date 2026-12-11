@@ -154,8 +154,6 @@ select.input { height: 44px; border-radius: 12px; border: 1px solid var(--line);
 .toast button[hidden] { display: none; }
 
 /* space list (Jardín / Cosecha tabs) */
-.space-row { width: 100%; text-align: left; text-decoration: none; color: inherit; }
-.space-row:hover { background: var(--line); }
 .empty-cta { display: flex; flex-direction: column; gap: 14px; align-items: flex-start; padding: 18px 16px; }
 
 /* roots cross-section (Ver raíces): the svg fills the space between the

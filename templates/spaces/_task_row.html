@@ -10,7 +10,7 @@
     </button>
   </form>
   <div class="grow">
-    <h3 class="wx"><svg class="ic sm" aria-hidden="true"><use href="#{{ item.icon }}"/></svg>{% gloss item.short %}</h3>
+    <h3 class="wx"><svg class="ic sm" aria-hidden="true"><use href="#{{ item.icon }}"/></svg><span>{% gloss item.short %}</span></h3>
     <p>{% gloss item.meta %}</p>
   </div>
   <form method="post" action="{% url "task-snooze" item.key %}"
