@@ -33,11 +33,7 @@ def js():
 
 def rules(css_text, selector):
     """Bodies of every rule whose selector list contains `selector`."""
-    return [
-        body
-        for sel, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css_text)
-        if selector in sel
-    ]
+    return [body for sel, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css_text) if selector in sel]
 
 
 class TestPayloadBudget:
@@ -65,9 +61,7 @@ class TestLandingEntrance:
 
     def test_hero_plants_sprout_in_staggered(self, css):
         assert "@keyframes sprout" in css
-        assert re.search(
-            r"\.patio-art\s*>\s*g\s*>\s*svg[^{]*\{[^}]*animation:\s*sprout", css
-        )
+        assert re.search(r"\.patio-art\s*>\s*g\s*>\s*svg[^{]*\{[^}]*animation:\s*sprout", css)
         delays = re.findall(
             r"\.patio-art\s*>\s*g\s*>\s*svg:nth-of-type\(\d\)\s*\{[^}]*animation-delay:\s*([\d.]+)s",
             css,
@@ -128,9 +122,7 @@ class TestCatalogList:
 
     def test_filter_pill_has_a_sliding_indicator(self, css):
         assert re.search(r"\.seg::before[^{]*\{[^}]*transition:[^}]*transform", css)
-        assert re.search(
-            r"\.seg:has\([^}]*aria-current[^}]*\)::before[^{]*\{[^}]*transform:", css
-        )
+        assert re.search(r"\.seg:has\([^}]*aria-current[^}]*\)::before[^{]*\{[^}]*transform:", css)
 
     def test_public_js_updates_aria_current_after_swaps(self, js):
         assert "aria-current" in js
