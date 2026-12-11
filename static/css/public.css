@@ -87,3 +87,61 @@
   animation: glow-in .9s var(--ease) .1s backwards;
 }
 @keyframes glow-in { from { opacity: 0; transform: scale(.5); } }
+
+/* cross-document morphs between public pages (list <-> sheet): the row
+   art and the sheet hero share a view-transition-name, so the plant
+   grows from the row into the hero where supported */
+@view-transition { navigation: auto; }
+
+/* --- catalog --- */
+/* rows rise in on first paint and after every htmx swap */
+#catalogo-lista > *, #glosario-lista > * { animation: pub-in .3s var(--ease) both; }
+#catalogo-lista > :nth-child(2), #glosario-lista > :nth-child(2) { animation-delay: .04s; }
+#catalogo-lista > :nth-child(3), #glosario-lista > :nth-child(3) { animation-delay: .08s; }
+#catalogo-lista > :nth-child(4), #glosario-lista > :nth-child(4) { animation-delay: .12s; }
+#catalogo-lista > :nth-child(5), #glosario-lista > :nth-child(5) { animation-delay: .16s; }
+#catalogo-lista > :nth-child(6), #glosario-lista > :nth-child(6) { animation-delay: .2s; }
+#catalogo-lista > :nth-child(7), #glosario-lista > :nth-child(7) { animation-delay: .24s; }
+#catalogo-lista > :nth-child(8), #glosario-lista > :nth-child(8) { animation-delay: .28s; }
+#catalogo-lista > :nth-child(n+9), #glosario-lista > :nth-child(n+9) { animation-delay: .3s; }
+#catalogo-lista, #glosario-lista { transition: opacity .15s var(--ease-in); }
+#catalogo-lista.is-loading, #glosario-lista.is-loading { opacity: .45; }
+
+/* the kind filter: a forest pill that slides under the active link
+   (:has-capable browsers; elsewhere the link keeps its own pill) */
+@supports selector(:has(> a)) {
+  .pub .seg { position: relative; }
+  .pub .seg a { position: relative; z-index: 1; }
+  .pub .seg::before {
+    content: ""; position: absolute; top: 4px; bottom: 4px; left: 4px;
+    width: calc((100% - 16px) / 3); border-radius: 999px;
+    background: var(--forest);
+    transition: transform .3s var(--ease);
+  }
+  .pub .seg:has(> a:nth-child(2)[aria-current="true"])::before { transform: translateX(calc(100% + 4px)); }
+  .pub .seg:has(> a:nth-child(3)[aria-current="true"])::before { transform: translateX(calc(200% + 8px)); }
+  .pub .seg a[aria-current="true"] { background: transparent; }
+}
+
+/* --- plant sheet --- */
+.sh-hero {
+  padding: 18px 12px 6px; border-radius: var(--r-lg);
+  background: linear-gradient(var(--paper-2) 55%, var(--bed));
+  overflow: hidden; text-align: center;
+}
+.sh-hero svg { display: inline-block; animation: sprout .45s var(--ease) .1s backwards; transform-origin: 50% 100%; }
+.growth-strip { padding: 4px 2px 0; }
+.growth-strip > svg { display: block; width: 100%; height: auto; }
+.rel-art { flex: none; width: 40px; align-self: flex-start; }
+.rel-art svg { display: block; }
+
+/* --- glossary link popover --- */
+.gloss-tip {
+  position: absolute; z-index: 40; max-width: 230px;
+  padding: 10px 12px; border-radius: var(--r-md);
+  background: var(--ink); color: var(--paper);
+  font-size: 13px; line-height: 1.45; font-weight: 500; text-align: left;
+  box-shadow: 0 12px 28px -12px color-mix(in srgb, var(--ink) 55%, transparent);
+  animation: tip-in .18s var(--ease);
+}
+@keyframes tip-in { from { opacity: 0; transform: translateY(4px); } }

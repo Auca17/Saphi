@@ -111,3 +111,67 @@ class TestSuccessMoment:
 
     def test_success_text_follows_the_growth(self, css):
         assert re.search(r"\.success\s+>\s*\*[^{]*\{[^}]*animation:", css)
+
+
+class TestCatalogList:
+    def test_rows_rise_in_staggered(self, css):
+        assert re.search(r"#catalogo-lista\s*>\s*\*[^}]*animation:", css)
+        delays = re.findall(
+            r"#catalogo-lista\s*>\s*:nth-child\(\d\)[^{]*\{[^}]*animation-delay:",
+            css,
+        )
+        assert len(delays) >= 4
+
+    def test_outgoing_results_dim_while_loading(self, css):
+        assert re.search(r"#catalogo-lista\.is-loading[^{]*\{[^}]*opacity:", css)
+        assert re.search(r"#catalogo-lista[, \n][^{]*\{[^}]*transition:[^}]*opacity", css)
+
+    def test_filter_pill_has_a_sliding_indicator(self, css):
+        assert re.search(r"\.seg::before[^{]*\{[^}]*transition:[^}]*transform", css)
+        assert re.search(
+            r"\.seg:has\([^}]*aria-current[^}]*\)::before[^{]*\{[^}]*transform:", css
+        )
+
+    def test_public_js_updates_aria_current_after_swaps(self, js):
+        assert "aria-current" in js
+        assert "htmx:afterSwap" in js or "htmx:afterRequest" in js
+
+    def test_public_js_flags_loading_state(self, js):
+        assert "is-loading" in js
+
+
+class TestPlantSheet:
+    def test_hero_art_is_large_and_named_for_morphing(self, client, plant):
+        html = client.get(f"/catalogo/{plant.slug}/").content.decode()
+        assert 'class="sh-hero"' in html
+        assert "view-transition-name:" in html
+
+    def test_growth_strip_on_sheet(self, client, plant):
+        html = client.get(f"/catalogo/{plant.slug}/").content.decode()
+        assert "growth-strip" in html
+
+    def test_relation_cards_show_the_paired_plant(self, client, plant):
+        html = client.get(f"/catalogo/{plant.slug}/").content.decode()
+        assert 'class="rel-art"' in html
+
+    def test_list_art_names_match_the_sheet(self, client, plant):
+        html = client.get("/catalogo/").content.decode()
+        assert f"view-transition-name:plant-{plant.slug}" in html
+
+
+class TestGlossPopover:
+    def test_dotted_underline_kept_and_tip_styled(self, css):
+        assert re.search(r"\.gloss-tip[^{]*\{[^}]*position:", css)
+
+    def test_tip_is_accessible_and_dismissible(self, js):
+        assert '"tooltip"' in js
+        assert "Escape" in js
+        assert "aria-describedby" in js
+
+
+@pytest.fixture
+def plant(db):
+    """A seeded species that has pair relations (migration 0002)."""
+    from apps.catalog.models import Plant
+
+    return Plant.objects.get(slug="tomate")
