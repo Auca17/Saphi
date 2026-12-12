@@ -125,16 +125,20 @@ function sheetHtml({ url, show_name: showName }) {
     ${
       navigator.share
         ? `<button class="btn primary" data-sact="native">${ic("share")}Compartir</button>`
-        : ""
+        : `<a class="btn primary" href="${wa}" target="_blank" rel="noopener">${ic("chat")}Mandar por WhatsApp</a>
+           <button class="btn" data-sact="copy">${ic("copy")}Copiar link</button>`
     }
-    <button class="btn" data-sact="copy">${ic("copy")}Copiar link</button>
-    <a class="btn" href="${wa}" target="_blank" rel="noopener">${ic("chat")}Mandar por WhatsApp</a>
     <a class="btn" href="${url}postal.png" download>${ic("download")}Descargar imagen</a>
-    <label class="share-name">
-      <input type="checkbox" data-sact="name" ${showName ? "checked" : ""}>
-      <span>Mostrar mi nombre en la página</span>
-    </label>
-    <button class="btn share-danger" data-sact="revoke">${ic("trash")}Dejar de compartir</button>`;
+    <div class="share-disc">
+      <button class="share-more" data-sact="more" aria-expanded="false" aria-controls="share-more-body">Más opciones${ic("chev")}</button>
+      <div class="share-more-body" id="share-more-body"><div>
+        <label class="share-name">
+          <input type="checkbox" data-sact="name" ${showName ? "checked" : ""}>
+          <span>Mostrar mi nombre en la página</span>
+        </label>
+        <button class="btn share-danger" data-sact="revoke">${ic("trash")}Dejar de compartir</button>
+      </div></div>
+    </div>`;
 }
 
 async function openFor(spaceId) {
@@ -179,6 +183,12 @@ document.addEventListener("click", (e) => {
           window.prompt("Copiá el link:", state.url);
         });
       break;
+    case "more": {
+      const d = b.closest(".share-disc");
+      d.classList.toggle("open");
+      b.setAttribute("aria-expanded", d.classList.contains("open"));
+      break;
+    }
     case "name":
       post(state.spaceId, "compartir/", { show_name: b.checked }).catch(() => {
         b.checked = !b.checked;
