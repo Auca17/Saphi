@@ -35,17 +35,9 @@
   <div class="stage" id="stage" aria-live="off"></div>
   <div class="tools glass" role="toolbar" aria-label="{% translate "Herramientas del plano" %}">
     <button class="tool primary" data-act="add" aria-label="{% translate "Agregar una planta" %}"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></button>
-    <button class="tool" data-act="roots" aria-pressed="false" aria-label="{% translate "Ver raíces" %}" id="roots-btn"><svg class="ic" aria-hidden="true"><use href="#i-sprout"/></svg></button>
-    <button class="tool" data-act="sun" aria-pressed="false" aria-label="{% translate "Sol y sombras" %}" id="sun-btn"><svg class="ic" aria-hidden="true"><use href="#i-sun"/></svg></button>
-    <button class="tool" data-act="toggle-issues" aria-pressed="true" aria-label="{% translate "Mostrar los problemas de las plantas" %}" id="issues-btn"><svg class="ic" aria-hidden="true"><use href="#i-eye"/></svg></button>
-    <button class="tool" data-act="legend" aria-expanded="false" aria-controls="legend-pop" aria-label="{% translate "Referencias del plano" %}" id="legend-btn"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg></button>
+    <button class="tool tag" data-act="roots" aria-pressed="false" id="roots-btn"><svg class="ic" aria-hidden="true"><use href="#i-sprout"/></svg><span>{% translate "Ver raíces" %}</span></button>
+    <button class="tool" data-act="issues" aria-label="{% translate "Problemas" %}"><svg class="ic" aria-hidden="true"><use href="#i-alert"/></svg></button>
     <button class="tool" data-act="undo" aria-label="{% translate "Deshacer el último cambio" %}" id="undo-btn" disabled><svg class="ic" aria-hidden="true"><use href="#i-undo"/></svg></button>
-  </div>
-  <div class="legend legend-pop glass" id="legend-pop" role="note" aria-label="{% translate "Referencias del plano" %}">
-    <span><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="var(--pot-soil)" stroke="var(--pot)" stroke-width="2"/></svg>{% translate "En maceta" %}</span>
-    <span><i class="lg-issue">!</i>{% translate "Necesita atención, tocala" %}</span>
-    <span><i class="lg-good"></i>{% translate "Buena pareja" %}</span>
-    <span><i class="lg-sel"></i>{% translate "Seleccionada" %}</span>
   </div>
 </div>
 

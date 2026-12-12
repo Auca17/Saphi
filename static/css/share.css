@@ -34,6 +34,15 @@
 #share-sheet .share-sub { margin: 4px 0 0; font-size: 14px; }
 #share-sheet .share-name { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 4px; font-weight: 600; font-size: 14px; }
 #share-sheet .share-name input { width: 20px; height: 20px; accent-color: var(--forest); }
+/* the extras (name toggle, revoke) fold behind "Más opciones" */
+#share-sheet .share-more { width: 100%; min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 10px; font-weight: 600; font-size: 14px; color: var(--ink-2); }
+#share-sheet .share-more .ic { transition: transform .2s var(--ease); }
+#share-sheet .share-more[aria-expanded="true"] .ic { transform: rotate(180deg); }
+#share-sheet .share-more-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .15s var(--ease-in); }
+#share-sheet .share-more-body > div { min-height: 0; overflow: hidden; visibility: hidden; transition: visibility 0s .15s; display: flex; flex-direction: column; gap: 8px; }
+#share-sheet .share-more-body > div > * { flex: none; }
+#share-sheet .share-disc.open .share-more-body { grid-template-rows: 1fr; transition: grid-template-rows .24s var(--ease); }
+#share-sheet .share-disc.open .share-more-body > div { visibility: visible; transition: visibility 0s; }
 #share-sheet .share-err { padding: 18px; text-align: center; color: var(--warn-ink, var(--warn)); }
 
 /* Space-card "Compartir" button (Jardín / Cosecha lists). */
