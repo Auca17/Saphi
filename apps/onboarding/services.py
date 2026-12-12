@@ -5,6 +5,7 @@ Everything here is pure server-side helpers so the views stay thin and
 the rules can be tested without the HTTP layer.
 """
 
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from apps.catalog.models import Plant
@@ -60,7 +61,7 @@ def _fits(plant, width_cm, length_cm):
     return (sx <= width_cm and sy <= length_cm) or (sy <= width_cm and sx <= length_cm)
 
 
-def suggest_plants(kind, width_cm, length_cm, month, limit=6):
+def suggest_plants(kind, width_cm, length_cm, month, limit=4):
     """Species that fit the space, sowable-now first.
 
     `kind` is the Space kind (garden|harvest). `month` is 1-12, southern
@@ -80,6 +81,64 @@ def suggest_plants(kind, width_cm, length_cm, month, limit=6):
         )
     )
     return candidates[:limit]
+
+
+def suggest_compatible_plants(kind, width_cm, length_cm, month, picks=4, pool=15):
+    """Up to `picks` suggestions that auto-place without a rule warning.
+
+    Simulates the exact placement `create_first_space` performs — same
+    `find_free_spot` scan, same footprint rotation, same space defaults —
+    and keeps a candidate only if adding it to the simulated space leaves
+    `compute_issues` clean. The pre-checked trio therefore never greets
+    the new user with a crowding, shade or soil warning.
+    """
+    import saphi_rules as rules
+    from apps.catalog.rules_adapter import all_pair_specs, plant_spec
+    from apps.spaces.models import MENDOZA_SOIL_PH
+
+    pairs = all_pair_specs()
+    placements: list = []
+    chosen = []
+
+    def rules_space():
+        return rules.Space(
+            width_cm=width_cm,
+            length_cm=length_cm,
+            placements=tuple(placements),
+            cell_size_cm=10,
+            orientation_deg=0,
+            season=rules.SEASON_TODAY,
+            soil_ph=MENDOZA_SOIL_PH,
+            kind=kind,
+            today=timezone.localdate(),
+        )
+
+    for plant in suggest_plants(kind, width_cm, length_cm, month, limit=pool):
+        spec = plant_spec(plant)
+        sx, sy = spec.spread_x_cm, spec.spread_y_cm
+        if not (sx <= width_cm and sy <= length_cm):
+            sx, sy = sy, sx  # rotated footprint, same as create_first_space
+        spot = rules.find_free_spot(rules_space(), sx, sy)
+        if not spot.ok:
+            continue
+        placements.append(
+            rules.Placement(
+                id=plant.slug,
+                plant=spec,
+                x_cm=spot.x_cm,
+                y_cm=spot.y_cm,
+                spread_x_cm=sx,
+                spread_y_cm=sy,
+            )
+        )
+        issues = rules.compute_issues(rules_space(), pairs)
+        if any(i.severity != rules.SEVERITY_GOOD for i in issues):
+            placements.pop()
+            continue
+        chosen.append(plant)
+        if len(chosen) >= picks:
+            break
+    return chosen
 
 
 def create_first_space(user, space_type, width_cm, length_cm, plant_slugs):

@@ -196,11 +196,15 @@ def guide_plants(request):
         error = _("Elegí entre 1 y 3 plantas.")
     month_name = date_format(today, "F")
     suggestions = []
-    for i, plant in enumerate(services.suggest_plants(kind, width_cm, length_cm, today.month)):
+    for i, plant in enumerate(
+        services.suggest_compatible_plants(kind, width_cm, length_cm, today.month)
+    ):
         if today.month in (plant.sowing_months or []):
             reason = _("Se siembra en %(mes)s") % {"mes": month_name}
+        elif plant.native:
+            reason = _("Nativa de Mendoza")
         else:
-            reason = _("Ocupa poco lugar")
+            reason = ""
         suggestions.append(
             {
                 "plant": plant,

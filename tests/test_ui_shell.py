@@ -103,9 +103,10 @@ class TestHoyList:
         tray = html.split('class="done-box"', 1)[1]
         assert 'aria-checked="true"' in tray
 
-    def test_counter_and_sheet_scaffold(self, logged):
+    def test_sheet_scaffold_and_no_counter(self, logged):
+        # the "x/y" counter was distilled away — Hoy is a list, not a score
         html = logged.get("/inicio/").content.decode()
-        assert 'id="hoy-count"' in html
+        assert 'id="hoy-count"' not in html
         assert 'id="day-sheet"' in html and 'id="day-sheet-body"' in html
         assert 'class="grab"' in html
 
@@ -145,9 +146,10 @@ class TestSpaceCards:
         assert "@keyframes tl-grow" in css
         assert ".tl-fill" in css and "scaleX" in css
 
-    def test_ready_pill_has_a_soft_glow(self):
+    def test_ready_pill_has_no_glow_loop(self):
+        # distill: 'Lista para cosechar' is a plain pill — no pulsing halo
         css = CSS.read_text(encoding="utf-8")
-        assert "glow-pulse" in css
+        assert "glow-pulse" not in css
 
 
 class TestPerfil:
@@ -163,9 +165,10 @@ class TestPerfil:
         assert "@keyframes rise-in" in css or "row-in" in css
         assert ".ach" in css
 
-    def test_medals_have_a_shine_sweep(self):
+    def test_medals_have_no_shine_loop(self):
+        # distill: no infinite sheen sweep on earned medals
         css = Path("static/css/profile.css").read_text(encoding="utf-8")
-        assert "medal-shine" in css
+        assert "medal-shine" not in css
 
     def test_confetti_styles_live_in_app_css(self):
         css = CSS.read_text(encoding="utf-8")

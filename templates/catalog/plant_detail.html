@@ -14,10 +14,10 @@
 
 <section class="panel glass sheet-panel">
   <div class="sh-head">
-    {% if plant.kind == "harvest" and plant.emoji %}<span class="pemo" style="--c:{{ plant.color }}" aria-hidden="true">{{ plant.emoji }}</span>{% else %}<span class="swatch" style="--c:{{ plant.color }}"></span>{% endif %}
+    <span class="swatch" style="--c:{{ plant.color }}"></span>
     <div class="grow">
       <h1>{{ plant.name }}{% if plant.default_count %} <span class="faint mono">×{{ plant.default_count }}</span>{% endif %}</h1>
-      <p class="sci">{{ plant.scientific_name }} · {{ plant.family }}</p>
+      <p class="sci">{{ plant.scientific_name }}</p>
     </div>
     <a class="icon-btn" href="{% url "catalog-index" %}" aria-label="{% translate "Volver al catálogo" %}"><svg class="ic"><use href="#i-x"/></svg></a>
   </div>
@@ -28,9 +28,7 @@
   <div class="growth-strip">{% growth_strip plant.art_key 520 %}</div>
 
   <div class="facts">
-    <span class="fact"><svg class="ic sm" aria-hidden="true"><use href="#i-sun"/></svg>{% gloss plant.get_sun_display %}</span>
-    <span class="fact"><svg class="ic sm" aria-hidden="true"><use href="#i-drop"/></svg>{% blocktranslate with w=plant.water %}Agua {{ w }}/10{% endblocktranslate %}</span>
-    <span class="fact mono">{% gloss ph_text %}</span>
+    <span class="fact"><svg class="ic sm" aria-hidden="true"><use href="#i-drop"/></svg>{% translate "Riego" %}: {% riego plant.water %}</span>
     <span class="fact">{% gloss plant.get_lifecycle_display %}</span>
     {% if plant.native %}{% translate "Nativa" as t %}<span class="fact fact-good">{% gloss t %}</span>{% endif %}
     {% if plant.invasive %}{% translate "Se expande" as t %}<span class="fact fact-crit">{% gloss t %}</span>{% endif %}
@@ -39,20 +37,20 @@
     {% if plant.pollinator %}{% translate "Atrae polinizadores" as t %}<span class="fact fact-good">{% gloss t %}</span>{% endif %}
   </div>
 
+  {% comment %}Rows follow the beginner's questions: where does it go, how
+     much room does it take, when do I sow, when do I harvest, who does it
+     get along with.{% endcomment %}
   <div class="panel">
-    <div class="kv"><span>{% translate "Tamaño adulto" %}</span><span class="mono">{{ plant.spread_x_cm_min|rng:plant.spread_x_cm_max }} × {{ plant.spread_y_cm_min|rng:plant.spread_y_cm_max }} cm · {{ plant.height_cm_min|rng:plant.height_cm_max }} cm de alto</span></div>
-    <div class="kv"><span>{% gloss "Marco de plantación" %}</span><span class="mono">{{ plant.spacing_cm }} cm</span></div>
+    <div class="kv"><span>{% translate "Dónde" %}</span><span>{% gloss plant.get_sun_display %}</span></div>
+    <div class="kv"><span>{% translate "Cuánto lugar" %}</span><span class="mono">{% if plant.spread_x_cm_min != plant.spread_y_cm_min or plant.spread_x_cm_max != plant.spread_y_cm_max %}{{ plant.spread_x_cm_min|msize:plant.spread_x_cm_max }} × {{ plant.spread_y_cm_min|msize:plant.spread_y_cm_max }} {% gloss "de huella" %}{% else %}{{ plant.spread_x_cm_min|msize:plant.spread_x_cm_max }} de ancho{% endif %} · {{ plant.height_cm_min|msize:plant.height_cm_max }} de alto · a {{ plant.spacing_cm|msize:plant.spacing_cm }} de otras plantas</span></div>
     <div class="kv"><span>{% translate "Suelo" %}</span><span class="mono">{% gloss ph_text %}</span></div>
-    {% if plant.root_type %}
-    <div class="kv"><span>{% translate "Raíces" %}</span><span>{% gloss plant.get_root_type_display %} · <span class="mono">{{ plant.root_depth_cm_min|rng:plant.root_depth_cm_max }} cm de profundidad · {{ plant.root_spread_cm_min|rng:plant.root_spread_cm_max }} cm de ancho</span></span></div>
-    {% endif %}
-    {% if sowing_labels %}<div class="kv"><span>{% translate "Sembrá en" %}</span><span>{{ sowing_labels|join:" " }}</span></div>{% endif %}
-    {% if plant.days_to_harvest_min %}<div class="kv"><span>{% translate "Cosechá a los" %}</span><span class="mono">{% blocktranslate with min=plant.days_to_harvest_min|rng:plant.days_to_harvest_max %}{{ min }} días{% endblocktranslate %}</span></div>{% endif %}
+    {% if sowing_labels %}<div class="kv"><span>{% translate "Cuándo sembrar" %}</span><span>{{ sowing_labels|join:" " }}</span></div>{% endif %}
+    {% if plant.days_to_harvest_min %}<div class="kv"><span>{% translate "Cuándo cosechar" %}</span><span class="mono">{% blocktranslate with min=plant.days_to_harvest_min|rng:plant.days_to_harvest_max %}a los {{ min }} días{% endblocktranslate %}</span></div>{% endif %}
   </div>
 
   {% if relations %}
   <div class="section">
-    <h2>{% gloss "Relación entre plantas" %}</h2>
+    <h2>{% translate "Con quién se lleva" %}</h2>
     <div class="issues">
       {% for rel, other in relations %}
       <div class="issue {% if rel.kind == "good" %}good{% else %}warn{% endif %}">
@@ -61,19 +59,14 @@
         <div class="grow">
           <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
             <b><a class="link" href="{% url "plant-detail" other.slug %}">{{ other.name }}</a></b>
-            <span class="pill plain">{{ rel.get_confidence_display }}</span>
+            <a class="pill plain gloss" href="{% url "glossary-detail" "relacion-entre-plantas" %}">{{ rel.get_confidence_display }}</a>
           </div>
           <span>{{ rel.reason }}</span>
         </div>
       </div>
       {% endfor %}
     </div>
-    <p class="faint" style="font-size:12px">{% translate "Documentado: respaldado por fuentes de horticultura. Tradicional: consejo común de jardinería, con menos evidencia." %}</p>
   </div>
-  {% endif %}
-
-  {% if plant.sources %}
-  <p class="faint" style="font-size:12px">{% translate "Fuentes: guías de horticultura generales; datos aproximados." %}</p>
   {% endif %}
 </section>
 

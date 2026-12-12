@@ -162,8 +162,10 @@ class TestGlossPopover:
 
 
 class TestGlossary:
-    def test_letter_index_sticks_while_scrolling(self, css):
-        assert re.search(r"nav\.letters[^{]*\{[^}]*position:\s*sticky", css)
+    def test_no_sticky_az_index_bar(self, css):
+        """The A–Z bar was removed with its sticky styling — the letter
+        group headers remain but nothing floats over the list."""
+        assert not re.search(r"nav\.letters", css)
 
     def test_category_chips_resync_in_js(self, js):
         assert ".chip" in js and '"cat"' in js

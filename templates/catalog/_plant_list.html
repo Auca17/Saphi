@@ -7,9 +7,11 @@
       {% if plant.native %}<span class="pill good">{% translate "Nativa" %}</span>{% endif %}
       {% if plant.invasive_ar %}<span class="pill crit">{% translate "Invasora" %}</span>{% endif %}
     </h2>
-    <p class="mono">Ø {{ plant.spread_x_cm_min|rng:plant.spread_x_cm_max }}{% if plant.spread_x_cm_min != plant.spread_y_cm_min or plant.spread_x_cm_max != plant.spread_y_cm_max %}×{{ plant.spread_y_cm_min|rng:plant.spread_y_cm_max }}{% endif %} cm · {{ plant.height_cm_min|rng:plant.height_cm_max }} cm de alto</p>
+    <p class="mono">{{ plant.spread_x_cm_min|msize:plant.spread_x_cm_max }} de ancho · {{ plant.height_cm_min|msize:plant.height_cm_max }} de alto</p>
   </div>
-  <span class="fact" style="height:26px"><svg class="ic sm" aria-hidden="true"><use href="{% if plant.sun == "full" %}#i-sun{% else %}#i-leaf{% endif %}"/></svg>{{ plant.get_sun_display }}</span>
+  {% if plant.sun != "full" %}
+  <span class="fact" style="height:26px"><svg class="ic sm" aria-hidden="true"><use href="#i-leaf"/></svg>{{ plant.get_sun_display }}</span>
+  {% endif %}
 </a>
 {% empty %}
 <div class="empty-state">

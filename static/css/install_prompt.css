@@ -1,6 +1,6 @@
 /* Install prompt — self-contained card above the bottom nav.
-   Motion budget: entrances under 450 ms on transform/opacity; the leaf
-   sway is an ambient 2.8 s loop; everything stops under reduced motion. */
+   Motion budget: a one-time entrance under 450 ms on transform/opacity;
+   no ambient loops; everything stops under reduced motion. */
 
 .install-prompt {
   position: fixed;
@@ -45,14 +45,6 @@
 .ip-leaf svg {
   width: 26px;
   height: 26px;
-  /* ambient sway: the mark is alive, like the plants in the sandbox */
-  transform-origin: 50% 80%;
-  animation: ip-sway 2.8s ease-in-out infinite alternate;
-}
-
-@keyframes ip-sway {
-  from { transform: rotate(-2.6deg); }
-  to { transform: rotate(2.6deg); }
 }
 
 .ip-copy { flex: 1; min-width: 0; }
@@ -104,5 +96,5 @@
 .ip-close:active { transform: scale(0.96); }
 
 @media (prefers-reduced-motion: reduce) {
-  .ip-card, .ip-leaf svg { animation: none; }
+  .ip-card { animation: none; }
 }

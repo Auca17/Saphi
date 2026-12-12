@@ -39,28 +39,43 @@ def _pct(part: float, whole: float) -> float:
 
 
 def timeline_rows(space: Space, today: date | None = None) -> list[dict]:
-    """One row per placement: everything the template needs to draw the
-    bar, the window band, the today marker and the harvest dots."""
+    """One row per CROP: duplicate placements of the same species merge
+    into a single row with the summed count, the earliest planting date
+    and every logged harvest — one plant kind, one line."""
     today = today or timezone.localdate()
+    placements = space.placements.select_related("plant").prefetch_related("harvests")
+    by_plant: dict[int, list] = {}
+    for pl in placements:
+        by_plant.setdefault(pl.plant_id, []).append(pl)
+
     rows = []
-    for pl in space.placements.select_related("plant").prefetch_related("harvests"):
-        plant = pl.plant
+    for pls in by_plant.values():
+        plant = pls[0].plant
+        planted_dates = [p.planted_at for p in pls if p.planted_at is not None]
+        # The ask-date form targets one placement: the first still
+        # missing its date, else the earliest planted one.
+        undated = next((p for p in pls if p.planted_at is None), None)
+        anchor = undated or min(pls, key=lambda p: p.planted_at or date.max)
+        counts = [p.count if p.count is not None else plant.default_count for p in pls]
+        # None stays None (catalog has no default) — a single unknown count
+        # must not drag the merged row down to 0.
+        count = sum(c or 0 for c in counts) if any(c is not None for c in counts) else None
         row = {
-            "uid": pl.pk,
+            "uid": anchor.pk,
             "name": plant.name,
             "sci": plant.scientific_name,
             "g": plant.g,
-            "count": pl.count if pl.count is not None else plant.default_count,
+            "count": count,
             "color": plant.color,
             "art_key": plant.art_key,
             "has_art": plant.art_key in SPECIES,
-            "harvest_count": len(pl.harvests.all()),
+            "harvest_count": sum(len(p.harvests.all()) for p in pls),
             "in_window": False,
             "past_window": False,
             "ask_date": False,
             "no_estimate": False,
         }
-        if pl.planted_at is None:
+        if not planted_dates:
             row["ask_date"] = True
             rows.append(row)
             continue
@@ -69,10 +84,16 @@ def timeline_rows(space: Space, today: date | None = None) -> list[dict]:
             row["no_estimate"] = True
             rows.append(row)
             continue
-        age = max((today - pl.planted_at).days, 0)
+        planted = min(planted_dates)
+        age = max((today - planted).days, 0)
+        entries = [
+            {"date": e.date, "pct": _pct((e.date - planted).days, dmax)}
+            for p in pls
+            for e in p.harvests.all()
+        ]
         row.update(
             {
-                "planted": pl.planted_at,
+                "planted": planted,
                 "age": age,
                 "days_min": dmin,
                 "days_max": dmax,
@@ -82,13 +103,7 @@ def timeline_rows(space: Space, today: date | None = None) -> list[dict]:
                 "in_window": dmin <= age <= dmax,
                 "past_window": age > dmax,
                 "days_left": dmin - age,
-                "entries": [
-                    {
-                        "date": e.date,
-                        "pct": _pct((e.date - pl.planted_at).days, dmax),
-                    }
-                    for e in sorted(pl.harvests.all(), key=lambda e: e.date)
-                ],
+                "entries": sorted(entries, key=lambda e: e["date"]),
             }
         )
         rows.append(row)

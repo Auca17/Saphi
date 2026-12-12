@@ -59,7 +59,6 @@ POINTS_PER_DAY = 1
 
 # Tier labels shown to the user (Bronce / Plata / Oro).
 TIER_NAMES = ("", "Bronce", "Plata", "Oro")
-ROMAN = ("", "I", "II", "III")
 
 
 def activity_stats(user, *, today=None) -> dict:
@@ -207,10 +206,6 @@ class Chain:
     @property
     def tier_name(self) -> str:
         return TIER_NAMES[self.tier]
-
-    @property
-    def tier_roman(self) -> str:
-        return ROMAN[self.tier]
 
     @property
     def remaining(self) -> int:

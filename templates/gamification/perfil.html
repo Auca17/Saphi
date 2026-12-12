@@ -16,28 +16,24 @@
     <svg class="ic"><use href="#i-sprout"/></svg>
   </div>
   <div class="grow">
-    <h1>{{ level.name }}</h1>
+    <h1>{% if display_name %}{{ display_name }}{% else %}{% translate "Tu perfil" %}{% endif %}</h1>
+    <p class="muted">{% blocktranslate with n=level.index|add:1 name=level.name %}Nivel {{ n }} · {{ name }}{% endblocktranslate %}</p>
   </div>
   <a class="icon-btn glass" href="{% url "perfil-logros" %}" aria-label="{% translate "Logros" %}"><svg class="ic" aria-hidden="true"><use href="#i-trophy"/></svg></a>
   <a class="icon-btn glass" href="#ajustes" aria-label="{% translate "Ajustes" %}"><svg class="ic" aria-hidden="true"><use href="#i-sliders"/></svg></a>
 </header>
 
-<div class="stat-blocks" aria-label="{% translate "Tus números" %}">
-  <div class="stat"><b>{{ placed_count }}</b> <span>{% blocktranslate count n=placed_count %}especie{% plural %}especies{% endblocktranslate %}</span></div>
-  <div class="stat"><b>{{ level.points }}</b> <span>{% blocktranslate count n=level.points %}punto{% plural %}puntos{% endblocktranslate %}</span></div>
-  <div class="stat"><b>{{ streak }}</b> <span>{% blocktranslate count n=streak %}semana{% plural %}semanas{% endblocktranslate %}</span></div>
-</div>
-
 <div class="level">
-  <p class="muted">
-    {% blocktranslate with n=level.index|add:1 %}Nivel {{ n }}{% endblocktranslate %}{% if level.next_name %}
-    · {% blocktranslate with name=level.next_name count p=level.points_to_next %}falta {{ p }} punto para {{ name }}{% plural %}faltan {{ p }} puntos para {{ name }}{% endblocktranslate %}{% endif %}
-  </p>
   <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"
        aria-valuenow="{% widthratio level.pct 1 100 %}"
        aria-label="{% translate "Progreso de nivel" %}">
     <i style="width:{% widthratio level.pct 1 100 %}%"></i>
   </div>
+  {% if level.next_name %}
+  <p class="muted">
+    {% blocktranslate with name=level.next_name count p=level.points_to_next %}falta {{ p }} punto para {{ name }}{% plural %}faltan {{ p }} puntos para {{ name }}{% endblocktranslate %}
+  </p>
+  {% endif %}
 </div>
 
 <section class="section" aria-labelledby="coll-h">
@@ -45,16 +41,16 @@
     <h2 id="coll-h">{% translate "Colección" %}</h2>
     <span class="faint num">{{ placed_count }}/{{ total_species }}</span>
   </div>
-  <p class="muted coll-hint">{% translate "Tus plantas reales. Las siluetas son especies por descubrir — las raras suman más puntos." %}</p>
   <div class="herb">
-    {% for item in placed_items %}{% include "gamification/_coll_item.html" %}{% endfor %}
-    {% for item in undisc_shown %}{% include "gamification/_coll_item.html" %}{% endfor %}
+    {% for item in placed_items %}{% include "gamification/_coll_item.html" %}{% empty %}
+      <p class="muted">{% translate "Las plantas que agregues a tus espacios aparecen acá." %}</p>
+    {% endfor %}
   </div>
-  {% if undisc_rest %}
+  {% if undisc_items %}
   <details class="coll-more">
-    <summary>{% blocktranslate count n=undisc_rest|length %}Ver la {{ n }} por descubrir{% plural %}Ver las {{ n }} por descubrir{% endblocktranslate %}</summary>
+    <summary>{% blocktranslate count n=undisc_items|length %}Ver la {{ n }} por descubrir{% plural %}Ver las {{ n }} por descubrir{% endblocktranslate %}</summary>
     <div class="herb">
-      {% for item in undisc_rest %}{% include "gamification/_coll_item.html" %}{% endfor %}
+      {% for item in undisc_items %}{% include "gamification/_coll_item.html" %}{% endfor %}
     </div>
   </details>
   {% endif %}

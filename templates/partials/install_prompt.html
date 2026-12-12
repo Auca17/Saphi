@@ -1,7 +1,7 @@
 {% load static i18n %}{% comment %}Install prompt: one include line in
-   base.html brings the card, its styles and its logic. The card only appears
-   after the user has a space — the moment Saphi became theirs
-   (see install_prompt.js).{% endcomment %}
+   base.html brings the card, its styles and its logic. The card appears
+   once, after the moment of value — the first space or the first done
+   task (see install_prompt.js).{% endcomment %}
 <link rel="stylesheet" href="{% static 'css/install_prompt.css' %}">
 <aside class="install-prompt" id="install-prompt" hidden>
   <div class="ip-card" role="dialog" aria-modal="false" aria-labelledby="ip-title">
@@ -10,7 +10,7 @@
     </span>
     <div class="ip-copy">
       <p class="ip-title" id="ip-title">{% translate "Instalá Saphi" %}</p>
-      <p class="ip-sub" data-ip-native>{% translate "Abrilo como una app y recibí los avisos de granizo." %}</p>
+      <p class="ip-sub" data-ip-native>{% translate "Tenelo a mano en tu pantalla de inicio." %}</p>
       <p class="ip-sub" data-ip-ios hidden>{% translate "Tocá Compartir → «Agregar a pantalla de inicio»." %}</p>
     </div>
     <button type="button" class="ip-cta" data-ip-install>{% translate "Instalar" %}</button>

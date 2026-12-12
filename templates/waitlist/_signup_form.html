@@ -1,4 +1,5 @@
 {% load i18n waitlist_tags %}
+{% email_contact_active as email_active %}
 <form method="post" action="{{ request.path }}"
       hx-post="{{ request.path }}" hx-target="#signup-box" hx-swap="outerHTML"
       novalidate>
@@ -12,46 +13,43 @@
       {% for e in form.name.errors %}<span class="err">{{ e }}</span>{% endfor %}
     </div>
 
-    <div class="field full">
-      <label for="id_whatsapp">{% translate "Tu WhatsApp" %} <span class="faint">({% translate "o tu email" %})</span></label>
-      <div class="phone-row">
-        <span class="dial-wrap">
-          <span class="dial" aria-hidden="true">
-            <span class="dial-code" id="id_dial_code">{{ form.country.value|dial_code|default:"+54" }}</span>
-            <svg class="ic sm" aria-hidden="true"><use href="#i-chev"/></svg>
+    <div class="field full contact">
+      {% comment %}One contact field: WhatsApp by default, swapped for email
+         by the text button below. The hidden `contact` marker keeps the
+         chosen side across a failed POST.{% endcomment %}
+      <div class="contact-pane" id="contact-whatsapp"{% if email_active %} hidden{% endif %}>
+        <label for="id_whatsapp">{% translate "Tu WhatsApp" %}</label>
+        <div class="phone-row">
+          <span class="dial-wrap">
+            <span class="dial" aria-hidden="true">
+              <span class="dial-code" id="id_dial_code">{{ form.country.value|dial_code|default:"+54" }}</span>
+              <svg class="ic sm" aria-hidden="true"><use href="#i-chev"/></svg>
+            </span>
+            <select name="country" id="id_country" class="dial-select" aria-label="{% translate "País del número" %}">
+              {% for value, label in form.fields.country.choices %}
+                <option value="{{ value }}" {% if form.country.value == value or not form.country.value and value == "AR" %}selected{% endif %} data-dial="{{ value|dial_code }}">{{ label }}</option>
+              {% endfor %}
+            </select>
           </span>
-          <select name="country" id="id_country" class="dial-select" aria-label="{% translate "País del número" %}">
-            {% for value, label in form.fields.country.choices %}
-              <option value="{{ value }}" {% if form.country.value == value or not form.country.value and value == "AR" %}selected{% endif %} data-dial="{{ value|dial_code }}">{{ label }}</option>
-            {% endfor %}
-          </select>
-        </span>
-        <input type="tel" name="whatsapp" id="id_whatsapp" inputmode="tel"
-               autocomplete="tel-national" value="{{ form.whatsapp.value|default:"" }}">
+          <input type="tel" name="whatsapp" id="id_whatsapp" inputmode="tel"
+                 autocomplete="tel-national" value="{{ form.whatsapp.value|default:"" }}">
+        </div>
+        <span class="hint">{% translate "Ej: 261 555 1234" %}</span>
+        {% for e in form.country.errors %}<span class="err">{{ e }}</span>{% endfor %}
+        {% for e in form.whatsapp.errors %}<span class="err">{{ e }}</span>{% endfor %}
       </div>
-      <script>
-      /* Compact country picker: the pill shows just the dial code while the
-         native <select> keeps the full "Argentina (+54)" options. */
-      (function () {
-        var sel = document.getElementById("id_country");
-        var view = document.getElementById("id_dial_code");
-        if (!sel || !view) return;
-        sel.addEventListener("change", function () {
-          var opt = sel.selectedOptions[0];
-          if (opt && opt.dataset.dial) view.textContent = opt.dataset.dial;
-        });
-      })();
-      </script>
-      <span class="hint">{% translate "Ej: 261 555 1234" %}</span>
-      {% for e in form.country.errors %}<span class="err">{{ e }}</span>{% endfor %}
-      {% for e in form.whatsapp.errors %}<span class="err">{{ e }}</span>{% endfor %}
-    </div>
-
-    <div class="field full">
-      <label for="id_email">{% translate "Tu email" %} <span class="faint">({% translate "o tu WhatsApp" %})</span></label>
-      <input type="email" name="email" id="id_email" autocomplete="email"
-             value="{{ form.email.value|default:"" }}">
-      {% for e in form.email.errors %}<span class="err">{{ e }}</span>{% endfor %}
+      <div class="contact-pane" id="contact-email"{% if not email_active %} hidden{% endif %}>
+        <label for="id_email">{% translate "Tu email" %}</label>
+        <input type="email" name="email" id="id_email" autocomplete="email"
+               value="{{ form.email.value|default:"" }}">
+        {% for e in form.email.errors %}<span class="err">{{ e }}</span>{% endfor %}
+      </div>
+      <input type="hidden" name="contact" value="{% if email_active %}email{% else %}whatsapp{% endif %}" data-contact-marker>
+      <button type="button" class="contact-swap" data-contact-toggle
+              aria-controls="contact-whatsapp contact-email">
+        <span data-to-email{% if email_active %} hidden{% endif %}>{% translate "Prefiero que me escriban por email" %}</span>
+        <span data-to-whatsapp{% if not email_active %} hidden{% endif %}>{% translate "Prefiero que me escriban por WhatsApp" %}</span>
+      </button>
     </div>
 
     <div class="field">
@@ -76,28 +74,33 @@
       {% for e in form.space_type.errors %}<span class="err">{{ e }}</span>{% endfor %}
     </div>
 
-    <div class="field full">
-      <label for="id_irrigation">{% translate "Cómo regás" %} <span class="faint">({% translate "opcional" %})</span></label>
-      <select name="irrigation" id="id_irrigation">
-        <option value="" {% if not form.irrigation.value %}selected{% endif %}>{% translate "Elegí" %}</option>
-        {% for value, label in form.fields.irrigation.choices %}
-          <option value="{{ value }}" {% if form.irrigation.value == value %}selected{% endif %}>{{ label }}</option>
-        {% endfor %}
-      </select>
-    </div>
+    <details class="field full more"{% if form.irrigation.value or form.interests.value %} open{% endif %}>
+      <summary>{% translate "Contame más" %} <span class="faint">({% translate "opcional" %})</span></summary>
+      <div class="more-body">
+        <div class="field full">
+          <label for="id_irrigation">{% translate "Cómo regás" %}</label>
+          <select name="irrigation" id="id_irrigation">
+            <option value="" {% if not form.irrigation.value %}selected{% endif %}>{% translate "Elegí" %}</option>
+            {% for value, label in form.fields.irrigation.choices %}
+              <option value="{{ value }}" {% if form.irrigation.value == value %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
 
-    <div class="field full">
-      <label>{% translate "Te interesa" %} <span class="faint">({% translate "opcional" %})</span></label>
-      <div class="choices">
-        {% for value, label in form.fields.interests.choices %}
-          <label>
-            <input type="checkbox" name="interests" value="{{ value }}"
-                   {% if form.interests.value and value in form.interests.value %}checked{% endif %}>
-            <span class="opt">{{ label }}</span>
-          </label>
-        {% endfor %}
+        <div class="field full">
+          <label>{% translate "Te interesa" %}</label>
+          <div class="choices">
+            {% for value, label in form.fields.interests.choices %}
+              <label>
+                <input type="checkbox" name="interests" value="{{ value }}"
+                       {% if form.interests.value and value in form.interests.value %}checked{% endif %}>
+                <span class="opt">{{ label }}</span>
+              </label>
+            {% endfor %}
+          </div>
+        </div>
       </div>
-    </div>
+    </details>
 
     <div class="field full">
       <label class="consent" for="id_consent">
@@ -114,3 +117,34 @@
 
   </div>
 </form>
+<script>
+/* Compact country picker: the pill shows just the dial code while the
+   native <select> keeps the full "Argentina (+54)" options. */
+(function () {
+  var sel = document.getElementById("id_country");
+  var view = document.getElementById("id_dial_code");
+  if (!sel || !view) return;
+  sel.addEventListener("change", function () {
+    var opt = sel.selectedOptions[0];
+    if (opt && opt.dataset.dial) view.textContent = opt.dataset.dial;
+  });
+})();
+/* Contact channel swap: one field, two alternatives. */
+(function () {
+  var btn = document.querySelector("[data-contact-toggle]");
+  var wa = document.getElementById("contact-whatsapp");
+  var em = document.getElementById("contact-email");
+  var marker = document.querySelector("[data-contact-marker]");
+  if (!btn || !wa || !em) return;
+  btn.addEventListener("click", function () {
+    var toEmail = em.hidden;
+    em.hidden = !toEmail;
+    wa.hidden = toEmail;
+    btn.querySelector("[data-to-email]").hidden = toEmail;
+    btn.querySelector("[data-to-whatsapp]").hidden = !toEmail;
+    if (marker) marker.value = toEmail ? "email" : "whatsapp";
+    var input = (toEmail ? em : wa).querySelector("input");
+    if (input) input.focus();
+  });
+})();
+</script>

@@ -2,8 +2,8 @@
 
 The prompt is a self-contained partial (one include line in base.html) plus
 its own CSS/JS. These pins check the rendering rules: hidden by default,
-both copy variants present, the 30-day dismissal, the space-moment gate and
-the reduced-motion budget.
+both copy variants present, the show-once gate (first space or first done
+task), the login-page exclusion and the reduced-motion budget.
 """
 
 import re
@@ -31,12 +31,15 @@ class TestPartial:
         assert "css/install_prompt.css" in html
         assert "js/install_prompt.js" in html
 
-    def test_copy_is_rioplatense_and_names_the_payoff(self, client):
-        html = render(client)
+    def test_copy_is_rioplatense_and_names_the_payoff(self):
+        html = PARTIAL.read_text(encoding="utf-8")
         assert "Instalá Saphi" in html
-        assert "granizo" in html
+        # honest payoff: there is no push channel, so the card only
+        # promises the home-screen shortcut — no "avisos de granizo".
+        assert "pantalla de inicio" in html
+        assert "granizo" not in html
         # iOS gets the Share → Add to Home Screen hint instead
-        assert "Compartir" in html and "Agregar" in html and "inicio" in html
+        assert "Compartir" in html and "Agregar" in html
         # dismissable, with an accessible name
         assert "data-ip-dismiss" in html and "aria-label" in html
 
@@ -62,16 +65,28 @@ class TestScript:
         assert "navigator.standalone" in self.js
 
     def test_waits_for_the_moment_of_value(self):
-        """The card is gated on having a space: reaching a sandbox
-        (/espacios/<id>/) sets the flag; the prompt only reads flags from
-        earlier visits, so it can never appear on a first visit."""
+        """The card is gated on the moment of value: reaching a sandbox
+        (/espacios/<id>/) or completing a first care task
+        (/espacios/tareas/<key>/hecha/) sets the flag; the prompt only
+        reads flags stamped earlier, so it can never appear on a first
+        visit or inside the moment itself."""
         assert re.search(r"/espacios/\\d\+", self.js) or "/espacios/" in self.js
         assert "localStorage" in self.js
         # the sandbox page returns before any show() path
         assert re.search(r"espacios[\s\S]{0,200}return", self.js)
+        # the task-done HTMX request also stamps the flag
+        assert "tareas" in self.js and "hecha" in self.js
 
-    def test_dismissal_is_remembered_for_thirty_days(self):
-        assert re.search(r"30 \* 24 \* 60 \* 60 \* 1000|2592000000", self.js)
+    def test_never_shows_on_the_login_screens(self):
+        assert "/entrar/" in self.js
+
+    def test_shows_once_not_on_every_page(self):
+        """A 'seen' flag is written when the card is displayed and gates
+        every later show — the 30-day resurface is gone on purpose: the
+        prompt is a one-time nudge, not ambient noise."""
+        seen = re.search(r'([a-zA-Z-]*seen[a-zA-Z-]*)"|SEEN', self.js, re.IGNORECASE)
+        assert seen, "no shown-once flag in install_prompt.js"
+        assert "30 * 24" not in self.js and "2592000000" not in self.js
 
     def test_storage_failures_are_swallowed(self):
         # private-mode Safari throws on localStorage — the page must not
@@ -89,6 +104,12 @@ class TestStyles:
 
     def test_motion_stops_under_reduced_motion(self):
         assert "prefers-reduced-motion" in self.css
+
+    def test_no_infinite_animation_loops(self):
+        """The leaf sway loop was removed: entrances may play once,
+        nothing on the card may loop forever."""
+        assert "infinite" not in self.css
+        assert "ip-sway" not in self.css
 
     def test_keyframes_stay_compositor_cheap(self):
         allowed = {"transform", "opacity", "stroke-dashoffset"}

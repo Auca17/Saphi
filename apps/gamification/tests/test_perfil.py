@@ -32,28 +32,29 @@ class TestLevel:
         assert "Nivel 1" in html
         assert 'role="progressbar"' in html
 
-    def test_points_reflect_real_activity(self, logged_client, user):
+    def test_progress_reflects_real_activity(self, logged_client, user):
         space = mk_space(user)
         mk_plant(space, "lavanda")
         mk_plant(space, "romero", x=200)
         html = logged_client.get("/perfil/").content.decode()
-        # 1 space (10) + 2 placements (4) + 2 species (30) + 1 day (1) = 45
-        assert ">45</b>" in html
-        assert "<span>puntos</span>" in html
+        # the bar carries the level; the "puntos para" line keeps the goal
+        assert "puntos para" in html
 
 
 class TestHeaderLayout:
-    """R3: the stats are three small blocks under the name, not a cramped
-    line wrapping next to the avatar at 320–414 px."""
+    """Distill: a name (or 'Tu perfil'), the level as a subtitle with the
+    bar — no stat tiles, no point counts."""
 
-    def test_three_stat_blocks(self, logged_client):
+    def test_header_shows_name_or_default_and_level_subtitle(self, logged_client):
         html = logged_client.get("/perfil/").content.decode()
-        assert html.count('class="stat"') == 3
-        assert "stats-line" not in html
+        assert "Tu perfil" in html
+        assert "Nivel 1" in html and "Plantín" in html
+        assert html.find("Nivel 1") < html.find("</header>")
 
-    def test_stat_blocks_sit_under_the_header(self, logged_client):
+    def test_no_stat_blocks(self, logged_client):
         html = logged_client.get("/perfil/").content.decode()
-        assert html.find("</header>") < html.find('class="stat-blocks"')
+        assert 'class="stat"' not in html
+        assert "stat-blocks" not in html
 
 
 class TestCollection:
@@ -63,48 +64,48 @@ class TestCollection:
         html = logged_client.get("/perfil/").content.decode()
         total = Plant.objects.count()
         assert f"0/{total}" in html
-        # all silhouettes stay in the markup: 4 visible + the rest collapsed
-        assert html.count("Sin descubrir") == total
+        # all silhouettes stay in the markup, behind the expander
+        assert html.count("Por descubrir") == total
 
-    def test_silhouettes_capped_with_expander(self, logged_client, user):
-        """R4: discovered species first, then at most 4 silhouettes plus
-        a 'Ver las N por descubrir' inline expander."""
+    def test_silhouettes_all_behind_the_expander(self, logged_client, user):
+        """Distill: the open grid shows only the user's own plants; every
+        undiscovered silhouette waits behind 'Ver las N por descubrir'."""
         from apps.catalog.models import Plant
 
         mk_plant(mk_space(user), "lavanda")
         html = logged_client.get("/perfil/").content.decode()
         before, _, rest = html.partition('<details class="coll-more">')
-        assert before.count("Sin descubrir") == 4
-        hidden = Plant.objects.count() - 1 - 4
+        assert before.count("Por descubrir") == 0
+        hidden = Plant.objects.count() - 1
         assert f"las {hidden} por descubrir" in rest
-        # the remaining silhouettes live inside the collapsed expander
-        assert rest.count("Sin descubrir") == hidden
+        assert rest.count("Por descubrir") == hidden
 
-    def test_expander_hidden_when_few_undiscovered(self, logged_client, user):
+    def test_no_expander_without_undiscovered(self, logged_client, user):
         from apps.catalog.models import Plant
 
-        # place every species but two → only 2 silhouettes, no expander
         space = mk_space(user, w=900, length=900)
-        for i, plant in enumerate(Plant.objects.all()[2:]):
+        for i, plant in enumerate(Plant.objects.all()):
             mk_plant(space, None, plant=plant, x=20 + (i % 6) * 140, y=20 + (i // 6) * 140)
         html = logged_client.get("/perfil/").content.decode()
         assert '<details class="coll-more">' not in html
-        assert html.count("Sin descubrir") == 2
+        assert "Por descubrir" not in html
 
-    def test_placed_species_show_name_and_count(self, logged_client, user):
+    def test_placed_species_show_name_and_art_only(self, logged_client, user):
         space = mk_space(user)
         mk_plant(space, "lavanda")
         mk_plant(space, "lavanda", x=200)
         html = logged_client.get("/perfil/").content.decode()
         assert "Lavanda" in html
-        assert "Lavandula angustifolia" in html
-        assert "×2" in html
+        # distilled away: scientific name, rarity pill, 'desde el …'
+        assert "Lavandula angustifolia" not in html
+        assert "desde el" not in html
 
-    def test_undiscovered_show_family_and_points(self, logged_client, user):
+    def test_undiscovered_show_only_silhouette_and_label(self, logged_client, user):
         mk_plant(mk_space(user), "lavanda")
         html = logged_client.get("/perfil/").content.decode()
-        assert "Sin descubrir" in html
-        assert "pts" in html
+        assert "Por descubrir" in html
+        # distilled away: family name and '3×10 pts'
+        assert "×10" not in html
 
 
 class TestTrophyHidesAchievements:

@@ -2,6 +2,8 @@
 
 "Faltan 1 especies" is wrong twice — the verb and the noun. Every counter
 the user sees must use the singular form at 1 and the plural otherwise.
+(The stat tiles whose counts were pinned here were removed in the distill
+pass; the remaining plurals live in the level sentence and the logros.)
 """
 
 import pytest
@@ -22,30 +24,6 @@ def logged_client(client, user):
 
 def logros_html(client):
     return client.get("/perfil/logros/").content.decode()
-
-
-class TestHeaderStats:
-    def test_singular_forms(self, logged_client, user):
-        space = mk_space(user)
-        mk_plant(space, "lavanda")
-        html = logged_client.get("/perfil/").content.decode()
-        assert "1</b> <span>especie</span>" in html
-        assert "1</b> <span>semana</span>" in html
-        assert "especies</span>" not in html
-        assert "semanas</span>" not in html
-
-    def test_plural_forms(self, logged_client, user):
-        space = mk_space(user)
-        mk_plant(space, "lavanda")
-        mk_plant(space, "romero", x=300)
-        html = logged_client.get("/perfil/").content.decode()
-        assert "2</b> <span>especies</span>" in html
-        assert "puntos</span>" in html
-
-    def test_zero_is_plural(self, logged_client):
-        html = logged_client.get("/perfil/").content.decode()
-        assert "0</b> <span>especies</span>" in html
-        assert "0</b> <span>semanas</span>" in html
 
 
 class TestLevelSentence:
