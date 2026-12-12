@@ -20,23 +20,25 @@
 #sheet-body h2, .roots-list h2 { font-family: var(--f-body); font-size: 15px; font-weight: 600; letter-spacing: 0; }
 
 /* sandbox */
-.sandbox-row { position: relative; display: grid; grid-template-columns: minmax(0,1fr) 52px; gap: 10px; align-items: start; }
+.sandbox-row { position: relative; display: flex; flex-direction: column; gap: 12px; }
 .stage { min-width: 0; display: flex; justify-content: center; align-items: flex-start; }
 .stage svg { display: block; touch-action: none; user-select: none; -webkit-user-select: none; overflow: visible; }
-.tools { display: flex; flex-direction: column; gap: 8px; padding: 4px; border-radius: 999px; }
-.tool { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--ink-2); position: relative; transition: background-color .15s, color .15s, transform .1s var(--ease); }
+.tools { display: flex; flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; padding: 6px; border-radius: 999px; align-self: center; }
+.tool { flex: none; width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--ink-2); position: relative; transition: background-color .15s, color .15s, transform .1s var(--ease); }
+/* the founder's flagship reads as a labeled pill, never an icon guess */
+.tool.tag { width: auto; border-radius: 999px; padding: 0 16px; gap: 7px; font-weight: 600; font-size: 14px; color: var(--ink); }
 .tool:hover { background: var(--line); color: var(--ink); }
 .tool.primary { background: var(--forest); color: var(--forest-ink); box-shadow: 0 8px 18px -8px var(--forest); }
 .tool.primary:hover { background: var(--forest); filter: brightness(1.1); }
 .tool[aria-pressed="true"], .tool[aria-expanded="true"] { color: var(--leaf); background: var(--good-bg); }
+.tool.tag[aria-pressed="true"] { color: var(--ink); }
 .tool:disabled { opacity: .35; cursor: default; }
-.tool .badge { position: absolute; top: 2px; right: 1px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--crit); color: var(--paper); font-size: 10px; font-weight: 600; display: grid; place-items: center; }
 /* thumb press compresses the rail deeper than the global .96 */
 .tool:active:not(:disabled) { transform: scale(.88); }
 /* long-press tooltip: the rail's aria-labels are invisible on touch —
-   a ~500 ms hold pops the name beside the button */
-.tool-tip { position: absolute; right: calc(100% + 10px); top: 50%; translate: 0 -50%; z-index: 5; max-width: 210px; background: var(--ink); color: var(--paper); font-size: 12px; font-weight: 600; padding: 7px 11px; border-radius: 9px; pointer-events: none; box-shadow: 0 6px 18px -8px rgba(0,0,0,.4); animation: tipIn .15s var(--ease) both; }
-@keyframes tipIn { from { opacity: 0; transform: translateX(6px) scale(.9); } }
+   a ~500 ms hold pops the name above the button */
+.tool-tip { position: absolute; bottom: calc(100% + 10px); left: 50%; translate: -50% 0; z-index: 5; max-width: 210px; background: var(--ink); color: var(--paper); font-size: 12px; font-weight: 600; padding: 7px 11px; border-radius: 9px; pointer-events: none; box-shadow: 0 6px 18px -8px rgba(0,0,0,.4); animation: tipIn .15s var(--ease) both; }
+@keyframes tipIn { from { opacity: 0; transform: translateY(6px) scale(.9); } }
 /* undo: the icon counter-rotates while the request is in flight */
 #undo-btn.rewinding .ic { animation: undoRewind .5s var(--ease); }
 @keyframes undoRewind { to { transform: rotate(-360deg); } }
@@ -81,11 +83,10 @@
 @keyframes badgeBye { to { transform: scale(.2); opacity: 0; } }
 @keyframes sparkIn { 0% { transform: scale(.2); opacity: 0; } 30% { transform: scale(1.15); opacity: 1; } 55% { transform: scale(1); } 80% { opacity: 1; } 100% { transform: scale(1); opacity: 0; } }
 @keyframes sparkRing { 0% { transform: scale(.5); opacity: .9; } 100% { transform: scale(1.8); opacity: 0; } }
-/* a flagged plant's footprint breathes — a slow, quiet pulse that says
-   "this one is alive and needs you" without shouting */
-.pl .breathe { fill: none; pointer-events: none; transform-box: fill-box; transform-origin: 50% 50%; opacity: .12; animation: breathe 3.2s ease-in-out infinite; }
-@keyframes breathe { 0%, 100% { transform: scale(1); opacity: .12; } 50% { transform: scale(1.07); opacity: .4; } }
-svg.dragging .breathe { animation-play-state: paused; }
+/* a new flag pulses the footprint ONCE — an expanding ring that fades
+   out, emitted only when a flag first appears (never loops) */
+.pl .breathe { fill: none; pointer-events: none; transform-box: fill-box; transform-origin: 50% 50%; opacity: 0; animation: breathe 1s ease-out forwards; }
+@keyframes breathe { 0% { transform: scale(.92); opacity: .55; } 100% { transform: scale(1.3); opacity: 0; } }
 /* a new pair-relation line draws itself from plant A to plant B: a clip
    rect grows along the segment (transform only) */
 .pair-clip { transform-box: fill-box; transform-origin: 0% 50%; animation: pairIn .45s var(--ease) backwards; }
@@ -99,20 +100,13 @@ svg.dragging .breathe { animation-play-state: paused; }
 .pl.planted .pl-b { transform-origin: center; animation: plantIn .4s var(--ease); }
 @keyframes plantIn { 0% { transform: scale(.06); opacity: 0; } 55% { transform: scale(1.06); opacity: 1; } 100% { transform: none; } }
 
-/* map key popover */
+/* map key (lives inside the Detalles "Referencias" row now) */
 .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--ink-2); }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .legend i { width: 14px; height: 14px; border-radius: 50%; flex: none; display: grid; place-items: center; font-style: normal; font-size: 10px; font-weight: 700; color: var(--paper); }
 .legend .lg-issue { background: var(--warn); }
 .legend .lg-sel { border: 2px solid var(--ink); }
 .legend .lg-good { width: 16px; height: 0; border-radius: 0; border-top: 2px dotted var(--good); }
-.legend-pop {
-  position: absolute; z-index: 4; right: 62px; top: 0; max-width: calc(100% - 72px); padding: 12px 14px; border-radius: var(--r-md);
-  background: var(--glass-strong); flex-direction: column; flex-wrap: nowrap; gap: 10px; font-size: 13px;
-  opacity: 0; visibility: hidden; transform: scale(.9); transform-origin: 100% 22px;
-  transition: opacity .15s var(--ease-in), transform .15s var(--ease-in), visibility 0s .15s;
-}
-.legend-pop.open { opacity: 1; visibility: visible; transform: none; transition: opacity .2s var(--ease), transform .24s var(--ease), visibility 0s; }
 
 /* stats strip */
 .stats { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); border-radius: var(--r-md); overflow: hidden; }
@@ -129,9 +123,6 @@ button.stat:hover { background: var(--line); }
 /* sheet — fixed (the page scrolls; the prototype's .app was viewport-height) */
 .scrim { position: fixed; inset: 0; z-index: 30; background: var(--scrim); opacity: 0; transition: opacity .15s var(--ease-in); }
 .scrim.show { opacity: 1; transition: opacity .28s var(--ease); }
-/* while the sun sheet is open the plan is the content: keep it readable
-   so the shadow sweep can be watched under the panel */
-.scrim.show.lite { opacity: .18; }
 .sheet {
   position: fixed; z-index: 31;
   left: max(0px, calc(50% - 230px)); right: max(0px, calc(50% - 230px)); bottom: 0; max-height: 84%;
@@ -163,14 +154,6 @@ button.stat:hover { background: var(--line); }
 .strip .strip-on rect { fill: var(--good-bg); }
 .strip .strip-on text { font-weight: 700; }
 
-/* sun arc: the day's path in the Sol sheet — the dot rides the arc while
-   the sweep plays or the hour slider is scrubbed */
-.sun-track .sun-arc { width: 100%; height: auto; display: block; }
-.sun-arc .arc-horizon { stroke: var(--ink-3); stroke-width: 1; }
-.sun-arc .arc-path { stroke: var(--warn); stroke-width: 1.2; stroke-dasharray: 3 4; fill: none; opacity: .6; }
-.sun-arc .arc-sun-dot { fill: var(--warn); stroke: var(--paper); stroke-width: 2; }
-.arc-caps { display: flex; justify-content: space-between; font-family: var(--f-mono); font-size: 11px; color: var(--ink-3); }
-
 .slider { display: grid; grid-template-columns: 64px 1fr 62px; align-items: center; gap: 10px; }
 .slider label { font-size: 13px; color: var(--ink-2); }
 .slider output { text-align: right; }
@@ -188,6 +171,8 @@ input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border-radius: 
 .disc-btn[aria-expanded="true"] .ic { transform: rotate(180deg); }
 .disc-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .15s var(--ease-in); }
 .disc-body > div { min-height: 0; overflow: hidden; visibility: hidden; transition: visibility 0s .15s; display: flex; flex-direction: column; gap: 4px; }
+/* a collapsed disc must not squash its interactive children (<44px taps) */
+.disc-body > div > * { flex: none; }
 .disc.open .disc-body { grid-template-rows: 1fr; transition: grid-template-rows .24s var(--ease); }
 .disc.open .disc-body > div { visibility: visible; transition: visibility 0s; }
 .plant-in { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
@@ -199,7 +184,6 @@ input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border-radius: 
 .switch[aria-checked="true"] { background: var(--leaf); }
 .switch[aria-checked="true"]::after { transform: translateX(18px); }
 select.input { height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--paper); padding: 0 10px; width: 100%; }
-.example { font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-3); }
 
 /* toast */
 .toast {
@@ -234,7 +218,6 @@ select.input { height: 44px; border-radius: 12px; border: 1px solid var(--line);
 .rt { cursor: pointer; }
 .rt-art { pointer-events: none; }
 .rt-lbl { stroke: var(--paper); }
-.layer-name { font-family: var(--f-mono); font-size: 9px; letter-spacing: .05em; text-transform: uppercase; fill: var(--ink-3); paint-order: stroke; stroke: var(--paper); stroke-width: 3px; stroke-linejoin: round; }
 .depth-tick { font-family: var(--f-mono); fill: var(--ink-3); }
 .roots-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--ink-2); padding-top: 10px; align-items: center; }
 .roots-legend span { display: inline-flex; align-items: center; gap: 6px; }
@@ -249,3 +232,19 @@ select.input { height: 44px; border-radius: 12px; border: 1px solid var(--line);
 .rt-row[aria-pressed="true"] { background: var(--good-bg); }
 .rt-row .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .rt-row .grow span { font-size: 12px; color: var(--ink-2); }
+
+/* reduced motion: every sandbox-specific animation and transition snaps
+   (the global app.css block already caps durations — this kills them
+   outright so nothing visibly plays) */
+@media (prefers-reduced-motion: reduce) {
+  .tool, .tool-tip, .scrim, .sheet, .sheet-body.enter > *, .issue-layer,
+  .pl ellipse.body, .pl-b, .pl.lift .pl-b, .pl.settle .pl-b,
+  .pl.settle .puff *, .pl .flag-badge.pop, .pl .resolved *, .pl .breathe,
+  .pl.planted .pl-b, .pair-clip, .roots.reveal .soil-band,
+  .roots.reveal .rt-clip, #undo-btn.rewinding .ic, .disc-btn .ic,
+  .disc-body, .disc-body > div, .disc.open .disc-body, .disc.open .disc-body > div,
+  .switch, .switch::after, .toast {
+    animation: none !important;
+    transition: none !important;
+  }
+}
