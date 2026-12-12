@@ -60,7 +60,9 @@ class TestPlaceholders:
         """M3 part C replaced the placeholders with the spaces list."""
         html = logged_client.get(path).content.decode()
         assert f"<h1>{title}</h1>" in html
-        assert "Nuevo espacio" in html
+        # distill: the space-creation form hides behind '+ Otro espacio'
+        assert "Otro espacio" in html
+        assert "Nuevo espacio" not in html
         assert f'href="{path}" aria-current="page"' in html
 
 

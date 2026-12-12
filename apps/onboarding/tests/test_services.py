@@ -11,6 +11,8 @@ from saphi_rules import Footprint, gap_between
 
 pytestmark = pytest.mark.django_db
 
+TODAY_MONTH = timezone.localdate().month
+
 
 @pytest.fixture
 def user(django_user_model):
@@ -157,6 +159,27 @@ class TestCreateFirstSpace:
         for pl in space.placements.all():
             assert pl.sx / 2 <= pl.x_cm <= space.width_cm - pl.sx / 2
             assert pl.sy / 2 <= pl.y_cm <= space.length_cm - pl.sy / 2
+
+    def test_suggested_trio_never_warns(self, user):
+        """The pre-checked trio must land clean: run every space preset
+        through suggest + auto-place and assert the rules engine reports
+        no crowding or incompatibility."""
+        from apps.spaces.engine import compute_issues
+
+        for space_type, presets in services.SPACE_PRESETS.items():
+            for _label, w_cm, l_cm in presets:
+                kind = "harvest" if space_type == "huerta" else "garden"
+                picks = services.suggest_compatible_plants(kind, w_cm, l_cm, month=TODAY_MONTH)
+                slugs = [p.slug for p in picks[:3]]
+                if not slugs:
+                    continue
+                space = services.create_first_space(user, space_type, w_cm, l_cm, slugs)
+                issues = compute_issues(space)
+                assert not issues, (
+                    f"{space_type} {w_cm}x{l_cm}: suggested trio {slugs} "
+                    f"triggered {[i['type'] for i in issues]}"
+                )
+                space.delete()
 
     def test_unknown_or_too_big_plants_are_skipped(self, user):
         mk_plant("t-gigante", sx=600, sy=600)

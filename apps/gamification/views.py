@@ -25,6 +25,9 @@ def perfil(request):
     placed = [i for i in items if i.placed]
     undiscovered = [i for i in items if not i.placed]
     level = services.level_info(user)
+    # Greet by first name when the waitlist signup told it to us.
+    signup = Signup.objects.filter(email__iexact=user.email).first()
+    display_name = signup.name.split()[0] if signup and signup.name.strip() else ""
     return render(
         request,
         "gamification/perfil.html",
@@ -33,12 +36,10 @@ def perfil(request):
             "level": level,
             # filled length of the level ring inside the avatar (r=26 → C≈163.4)
             "ring_fill": f"{163.4 * level.pct:.1f}",
-            "streak": services.activity_streak_weeks(user),
-            # discovered species first; at most 4 silhouettes out in the
-            # open, the rest collapsed behind 'Ver las N por descubrir'
+            "display_name": display_name,
             "placed_items": placed,
-            "undisc_shown": undiscovered[:4],
-            "undisc_rest": undiscovered[4:],
+            # every silhouette stays one tap away behind 'Ver las N por descubrir'
+            "undisc_items": undiscovered,
             "placed_count": len(placed),
             "total_species": len(items),
             "zone_choices": Zone.choices,

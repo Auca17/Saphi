@@ -7,7 +7,6 @@ Inicio precaution rows.
 """
 
 import re
-from datetime import timedelta
 
 import pytest
 from django.utils import timezone
@@ -121,10 +120,12 @@ class TestInicioPrecautionGloss:
             space=space, plant=Plant.objects.get(slug="tomate"), x_cm=50, y_cm=50
         )
         # WMO code 96 = thunderstorm with hail → the "Cubrí la huerta del
-        # granizo" precaution; "granizo" is a glossary term.
+        # granizo" precaution; "granizo" is a glossary term. The forecast
+        # must be TODAY: since the distill pass 'Hoy' only lists today's
+        # precautions, a tomorrow forecast only shows in the week line.
         Forecast.objects.create(
             zone="capital",
-            date=TODAY + timedelta(days=1),
+            date=TODAY,
             temperature_max_c=26.0,
             temperature_min_c=14.0,
             precipitation_mm=12.0,

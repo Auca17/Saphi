@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n art_tags %}
+{% load i18n art_tags weather_extras %}
 
 {% block app_class %}has-nav{% endblock %}
 {% block title %}{% translate "Inicio" %} · Saphi{% endblock %}
@@ -16,24 +16,25 @@
 <section class="section" aria-labelledby="today-h">
   <div class="section-head">
     <h2 id="today-h">{% translate "Hoy" %}</h2>
-    <span class="faint num" id="hoy-count">{{ done_count }}/{{ items|length }}</span>
   </div>
   <div class="panel glass" id="today-panel">
     <div class="stg">
       {% for item in shown %}
         {% include item.template %}
       {% empty %}
-        <div class="row"><p class="muted pad">
-          {% if zone_missing %}
-            {% translate "Elegí tu zona más abajo para ver los avisos del clima." %}
-          {% elif done_items %}
-            {% translate "Todo hecho por hoy — el jardín respira." %}
-          {% else %}
-            {% translate "Hoy no hay tareas ni avisos. Saphi revisa el clima cada mañana." %}
-          {% endif %}
-        </p></div>
+        <div class="row"><p class="muted pad">{% translate "Listo por hoy." %}</p></div>
       {% endfor %}
     </div>
+    {% with days|week_mentions as week %}
+    {% if week %}
+    <p class="week-note">
+      {% translate "Esta semana:" %}
+      {% for m in week %}<a href="{% url "weather-day" m.date %}"
+         hx-get="{% url "weather-day" m.date %}"
+         hx-target="#day-sheet-body" hx-swap="innerHTML">{{ m.text }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}
+    </p>
+    {% endif %}
+    {% endwith %}
     <details class="done-box"{% if not done_items %} hidden{% endif %}>
       <summary>
         <span>{% translate "Hechas hoy" %}</span>

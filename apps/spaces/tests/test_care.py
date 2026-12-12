@@ -56,11 +56,6 @@ def mk_placed(space, slug, days_ago=None, **kw):
     )
 
 
-def sowable_slug():
-    """Any catalog species whose sowing months include this month."""
-    return next(p for p in Plant.objects.all() if TODAY.month in (p.sowing_months or []))
-
-
 def crowded(space):
     """Two plants at the same spot: a real 'Muy juntas' engine issue."""
     mk_placed(space, "tomate")
@@ -74,27 +69,12 @@ def sighted_crowding(space, days_ago):
     )
 
 
-class TestSowTask:
-    def test_sowable_species_listed(self, user):
-        plant = sowable_slug()
-        found = [t for t in care.care_tasks(user, today=TODAY) if t["kind"] == "sow"]
-        assert any(t["short"] == f"Sembrá {plant.name}" for t in found)
-        assert f"sow-{plant.slug}-{TODAY:%Y%m}" in keys(user)
+class TestNoSowTasks:
+    """Distill: sowing suggestions are no longer tasks — the 'Sembrá en
+    <mes>' carousel on Inicio already covers them."""
 
-    def test_max_three_sow_tasks(self, user):
-        """Sowing options are a nudge, not a wall — cap them even when
-        more species are sowable this month."""
-        found = [t for t in care.care_tasks(user, today=TODAY) if t["kind"] == "sow"]
-        assert 0 < len(found) <= 3
-        assert len({t["key"] for t in found}) == len(found)
-
-    def test_next_month_same_species_is_a_new_task(self, user):
-        """The key carries the month, so a species sowable two months in a
-        row produces a fresh task (and a fresh done state) each month."""
-        next_month = TODAY.replace(day=1) + timedelta(days=32)
-        tasks = [t for t in care.care_tasks(user, today=next_month) if t["kind"] == "sow"]
-        for t in tasks:
-            assert t["key"].endswith(f"{next_month:%Y%m}")
+    def test_no_sow_kind_tasks(self, user):
+        assert not any(t["kind"] == "sow" for t in care.care_tasks(user, today=TODAY))
 
 
 class TestPlantTask:
@@ -292,10 +272,11 @@ class TestInicioMerge:
         html = logged.get("/inicio/").content.decode()
         assert "plantaste" in html
 
-    def test_snooze_button_rendered(self, logged, user, space):
+    def test_no_snooze_button_on_the_row(self, logged, user, space):
+        # distill: X means close only; snooze stays in the model, off the row
         mk_placed(space, "tomate", days_ago=None)
         html = logged.get("/inicio/").content.decode()
-        assert "posponer" in html
+        assert "posponer/" not in html
 
     def test_done_task_struck_through(self, logged, user, space):
         pl = mk_placed(space, "tomate", days_ago=None)

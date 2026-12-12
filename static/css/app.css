@@ -201,6 +201,7 @@ p { margin: 0; }
 .fact-warn { background: var(--warn-bg); color: var(--warn); }
 .search { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px; border-radius: 999px; background: var(--line); }
 .search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; }
+input::placeholder { color: var(--ink-3); opacity: 1; }
 .search input::placeholder { color: var(--ink-3); }
 .space-row { width: 100%; box-sizing: border-box; text-align: left; text-decoration: none; color: inherit; }
 .space-row:hover { background: var(--line); }
@@ -276,9 +277,11 @@ a.gloss::after { content: ""; position: absolute; inset: -13px -8px; }
   font-family: var(--f-mono); font-size: 22px; text-align: center;
   letter-spacing: 0.5em; padding-left: 0.5em;
 }
-.code-cells { display: flex; gap: 8px; justify-content: center; margin: 4px 0 2px; }
+/* six cells sized by the container: at 375px each stays ~46px wide and
+   the row can never overflow its card */
+.code-cells { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin: 4px auto 2px; max-width: 340px; }
 .code-cells input {
-  width: 46px; height: 56px; text-align: center;
+  width: 100%; min-width: 0; height: auto; aspect-ratio: 46/56; text-align: center;
   font-family: var(--f-mono); font-size: 24px; font-weight: 600; color: var(--ink);
   border: 1.5px solid var(--line); border-radius: 14px; background: var(--paper);
   transition: border-color .15s var(--ease), background-color .15s, transform .12s var(--ease);
@@ -405,7 +408,7 @@ a.gloss::after { content: ""; position: absolute; inset: -13px -8px; }
 .sky-dusk .sky-bg { fill: color-mix(in srgb, var(--warn) 16%, var(--paper-2)); }
 .sky-night .sky-bg { fill: color-mix(in srgb, var(--forest) 18%, var(--paper-2)); }
 .sky-sun { fill: var(--warn); }
-.sky-rays { stroke: var(--warn); stroke-width: 1.4; stroke-linecap: round; opacity: .85; transform-box: fill-box; transform-origin: center; animation: sky-rays 14s linear infinite; }
+.sky-rays { stroke: var(--warn); stroke-width: 1.4; stroke-linecap: round; opacity: .85; transform-box: fill-box; transform-origin: center; animation: sky-rays 14s linear 1; }
 @keyframes sky-rays { to { transform: rotate(360deg); } }
 .sky-dusk .sky-sun { transform: translateY(7px); }
 .sky-dusk .sky-rays { display: none; }
@@ -414,7 +417,7 @@ a.gloss::after { content: ""; position: absolute; inset: -13px -8px; }
 .sky-night .sky-moon { display: block; }
 .sky-night .sky-sun, .sky-night .sky-rays { display: none; }
 .sky-night .sky-stars { opacity: 1; }
-.sky-night .sky-stars circle { animation: sky-twinkle 3.2s ease-in-out infinite; }
+.sky-night .sky-stars circle { animation: sky-twinkle 3.2s ease-in-out 2; }
 .sky-night .sky-stars circle:nth-child(2) { animation-delay: .8s; }
 .sky-night .sky-stars circle:nth-child(3) { animation-delay: 1.6s; }
 .sky-night .sky-stars circle:nth-child(4) { animation-delay: 2.4s; }
@@ -423,13 +426,20 @@ a.gloss::after { content: ""; position: absolute; inset: -13px -8px; }
 .sky-gusts { display: none; stroke: var(--warn); stroke-width: 1.6; stroke-linecap: round; fill: none; opacity: .8; }
 .sky-alert .sky-bg { fill: color-mix(in srgb, var(--warn) 22%, var(--paper-2)); }
 .sky-alert .sky-gusts { display: block; }
-.sky-gusts .g1 { animation: sky-gust 2.6s ease-in-out infinite; }
-.sky-gusts .g2 { animation: sky-gust 2.6s .4s ease-in-out infinite; }
+.sky-gusts .g1 { animation: sky-gust 2.6s ease-in-out 1 both; }
+.sky-gusts .g2 { animation: sky-gust 2.6s .4s ease-in-out 1 both; }
 @keyframes sky-gust {
   0% { transform: translateX(-3px); opacity: .3; }
   30% { opacity: .95; }
   60%, 100% { transform: translateX(3px); opacity: .3; }
 }
+
+/* 'Hoy': upcoming alert days collapse to one plain line of mentions,
+   each linking to its day sheet */
+.week-note {
+  margin: 2px 12px 8px; font-size: 13px; color: var(--ink-2);
+}
+.week-note a { color: var(--forest); font-weight: 600; }
 
 /* 'Hoy': done rows rest in a collapsed tray; fresh checks fold the row
    away via app.js (max-height transition), never a jump-cut */
@@ -444,6 +454,19 @@ a.gloss::after { content: ""; position: absolute; inset: -13px -8px; }
 .done-box .chev { transition: transform .2s var(--ease); }
 .done-box[open] > summary .chev { transform: rotate(180deg); }
 .done-box[open] .done-list .row { animation: row-in .25s var(--ease) both; }
+
+/* progressive disclosure ('+ Otro espacio', 'Más datos'): a quiet text
+   trigger that opens into its content, same affordance as done-box */
+.disclose > summary.disclose-sum {
+  list-style: none; cursor: pointer; min-height: 44px;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  color: var(--forest); font-size: 14px; font-weight: 600;
+}
+.disclose > summary.disclose-sum::-webkit-details-marker { display: none; }
+details.field.disclose { grid-column: 1 / -1; }
+details.field.disclose > summary.disclose-sum { justify-content: flex-start; color: var(--ink-3); font-size: 13px; }
+details.field.disclose[open] { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+details.field.disclose[open] > summary.disclose-sum { grid-column: 1 / -1; }
 .done-list { padding: 2px 0 6px; }
 /* rows arriving past the first screen (Ver todas, tray) settle in with a
    short rise — capped stagger, transform+opacity only */
@@ -454,7 +477,7 @@ a.gloss::after { content: ""; position: absolute; inset: -13px -8px; }
 .stg .row:nth-child(n+8) { animation-delay: 160ms; }
 @keyframes row-in { from { opacity: 0; transform: translateY(-8px); } }
 /* counter tick when a check lands */
-#hoy-count.tick, #done-count.tick { display: inline-block; animation: tick .3s var(--ease); color: var(--leaf); }
+#done-count.tick { display: inline-block; animation: tick .3s var(--ease); color: var(--leaf); }
 @keyframes tick { 40% { transform: scale(1.25); } }
 
 /* unlock celebration: a short drift of leaves/petals over the screen —
@@ -534,11 +557,11 @@ a.gloss::after { content: ""; position: absolute; inset: -13px -8px; }
 .wx-pemo { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; background: color-mix(in srgb, var(--leaf) 16%, transparent); color: var(--leaf); flex: none; }
 .wx-pemo .ic { width: 26px; height: 26px; }
 
-/* subtle icon micro-animations — each hazard loop runs ~2.4-3.6s with a
-   quiet tail so it reads at arm's length without nagging, and the frozen
-   frame is a natural rest state (stones on the ground, frost line drawn).
+/* subtle icon micro-animations — each hazard gesture plays ONCE on load
+   (~2.4-3.6s) and parks on a natural rest state (stones on the ground,
+   frost line drawn). No loops: nothing moves without a state change.
    The global prefers-reduced-motion rule at the bottom disables all. */
-.wx-drop { animation: wx-fall 1.7s linear infinite; }
+.wx-drop { animation: wx-fall 1.7s linear 1 both; }
 .wx-drop.d2 { animation-delay: .55s; }
 .wx-drop.d3 { animation-delay: 1.1s; }
 @keyframes wx-fall {
@@ -548,7 +571,7 @@ a.gloss::after { content: ""; position: absolute; inset: -13px -8px; }
   100% { transform: translateY(5px); opacity: 0; }
 }
 /* hail: stones drop, bounce on the ground line, then rest */
-.wx-haild { animation: wx-hailb 2.8s ease-in-out infinite; }
+.wx-haild { animation: wx-hailb 2.8s ease-in-out 1 both; }
 .wx-haild.d2 { animation-delay: .9s; }
 .wx-haild.d3 { animation-delay: 1.8s; }
 @keyframes wx-hailb {
@@ -563,7 +586,7 @@ a.gloss::after { content: ""; position: absolute; inset: -13px -8px; }
 /* Zonda: wind lines sweep across and a leaf tumbles over the icon */
 /* gusts dim but never vanish: a blank "Zonda" card reads as broken, and
    reduced motion parks the animation on its end state */
-.wx-gust { animation: wx-gust 3.4s ease-in-out infinite; opacity: .45; }
+.wx-gust { animation: wx-gust 3.4s ease-in-out 1 both; opacity: .45; }
 .wx-gust.g2 { animation-delay: .25s; }
 .wx-gust.g3 { animation-delay: .5s; }
 @keyframes wx-gust {
@@ -572,7 +595,7 @@ a.gloss::after { content: ""; position: absolute; inset: -13px -8px; }
   45% { transform: translateX(4px); opacity: 1; }
   60%, 100% { transform: translateX(0); opacity: .45; }
 }
-.wx-leaf { transform-box: fill-box; transform-origin: center; animation: wx-tumble 3.4s ease-in-out infinite; }
+.wx-leaf { transform-box: fill-box; transform-origin: center; animation: wx-tumble 3.4s ease-in-out 1 both; }
 @keyframes wx-tumble {
   0% { transform: translate(3px, 15px) rotate(0deg); opacity: 0; }
   8% { opacity: 1; }
@@ -580,25 +603,25 @@ a.gloss::after { content: ""; position: absolute; inset: -13px -8px; }
   70%, 100% { transform: translate(18px, 11px) rotate(320deg); opacity: 0; }
 }
 /* frost: the snowflake twinkles while a thin frost line grows and stays */
-.wx-flake { transform-box: fill-box; transform-origin: center; animation: wx-twinkle 3.6s ease-in-out infinite; }
+.wx-flake { transform-box: fill-box; transform-origin: center; animation: wx-twinkle 3.6s ease-in-out 1 both; }
 @keyframes wx-twinkle {
   0%, 100% { transform: scale(.9); opacity: .7; }
   12% { transform: scale(1.08); opacity: 1; }
   26% { transform: scale(.95); opacity: .85; }
   42% { transform: scale(1); opacity: 1; }
 }
-.wx-creep { stroke-dasharray: 18; animation: wx-creep 3.6s ease-out infinite; }
+.wx-creep { stroke-dasharray: 18; animation: wx-creep 3.6s ease-out 1 both; }
 @keyframes wx-creep {
   0% { stroke-dashoffset: 18; opacity: 0; }
   10% { opacity: 1; }
   35%, 100% { stroke-dashoffset: 0; opacity: 1; }
 }
-/* heat: the shimmer line slides and the sun hazes */
-.wx-shim { animation: wx-shim 2.8s ease-in-out infinite alternate; }
+/* heat: the shimmer line slides and the sun hazes — once, then rest */
+.wx-shim { animation: wx-shim 2.8s ease-in-out 1 both; }
 @keyframes wx-shim { from { transform: translateX(-2px) scaleY(1); } to { transform: translateX(2px) scaleY(1.2); } }
-.wx-haze { animation: wx-haze 2.8s ease-in-out infinite; }
+.wx-haze { animation: wx-haze 2.8s ease-in-out 1 both; }
 @keyframes wx-haze { 0%, 100% { opacity: 1; } 50% { opacity: .72; } }
-.wx-bolt { animation: wx-bolt 3.2s ease-in-out infinite; }
+.wx-bolt { animation: wx-bolt 3.2s ease-in-out 1 both; }
 @keyframes wx-bolt { 0%, 100% { opacity: .55; } 6% { opacity: 1; } 12% { opacity: .55; } }
 
 /* press feedback for every tappable control */
@@ -628,15 +651,7 @@ a.gloss::after { content: ""; position: absolute; inset: -13px -8px; }
   transform-origin: left center; animation: tl-grow .55s var(--ease) .15s both; }
 @keyframes tl-grow { from { transform: scaleX(0); } }
 .tl-fill.ready { background: var(--soil); }
-/* "Lista para cosechar" breathes — a soft halo on the pill, opacity only */
-.tl-head .pill.good { position: relative; }
-.tl-head .pill.good::after {
-  content: ""; position: absolute; inset: -4px; border-radius: inherit;
-  box-shadow: 0 0 10px 2px color-mix(in srgb, var(--good) 45%, transparent);
-  opacity: .35; animation: glow-pulse 2.6s ease-in-out infinite;
-  pointer-events: none;
-}
-@keyframes glow-pulse { 50% { opacity: .9; } }
+/* "Lista para cosechar" reads as a plain pill — no pulsing halo */
 .tl-dot { position: absolute; top: -4px; width: 8px; height: 8px; margin-left: -6px;
   border-radius: 50%; background: var(--soil); border: 2px solid var(--paper); }
 .tl-today { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px;

@@ -49,6 +49,34 @@ def mk_placed(space, slug, days_ago=None, **kw):
 # tomate: days_to_harvest 70–85 in the seeded catalog.
 
 
+class TestRowMerging:
+    """Distill: one row per crop — duplicate placements of a species merge
+    into a single row (summed count, earliest date, every harvest dot)."""
+
+    def test_same_species_merges_with_summed_count(self, space):
+        mk_placed(space, "tomate", days_ago=77, count=2)
+        mk_placed(space, "tomate", days_ago=50, count=3)
+        rows = timeline.timeline_rows(space, TODAY)
+        assert len(rows) == 1
+        assert rows[0]["count"] == 5
+
+    def test_merged_row_uses_earliest_planted(self, space):
+        mk_placed(space, "tomate", days_ago=50)
+        mk_placed(space, "tomate", days_ago=77)
+        row = timeline.timeline_rows(space, TODAY)[0]
+        assert row["age"] == 77
+        assert row["in_window"] is True
+
+    def test_merged_row_collects_all_harvest_dots(self, space):
+        p1 = mk_placed(space, "tomate", days_ago=77)
+        p2 = mk_placed(space, "tomate", days_ago=77)
+        HarvestEntry.objects.create(placement=p1, date=TODAY - timedelta(days=2))
+        HarvestEntry.objects.create(placement=p2, date=TODAY - timedelta(days=4))
+        row = timeline.timeline_rows(space, TODAY)[0]
+        assert len(row["entries"]) == 2
+        assert row["harvest_count"] == 2
+
+
 class TestTimelineRows:
     def test_before_window_not_ready(self, space):
         mk_placed(space, "tomate", days_ago=69)

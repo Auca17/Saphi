@@ -81,7 +81,7 @@
           {% elif r.past_window %}
             <span class="pill plain">{% translate "Pasó la ventana" %}</span>
           {% elif not r.ask_date and not r.no_estimate %}
-            <span class="mono faint">{% blocktranslate with n=r.days_left %}en {{ n }} días{% endblocktranslate %}</span>
+            <span class="mono faint">{% blocktranslate with n=r.days_left %}Lista en {{ n }} días{% endblocktranslate %}</span>
           {% endif %}
         </div>
         {% if r.ask_date %}
@@ -105,15 +105,14 @@
             <i class="tl-today" style="left:{{ r.today_pct|stringformat:".1f" }}%"></i>
           </div>
           <p class="mono faint">
-            {% blocktranslate with age=r.age dmin=r.days_min dmax=r.days_max %}Día {{ age }} de {{ dmin }}–{{ dmax }}{% endblocktranslate %}
-            · {% blocktranslate with d=r.planted|date:"j/n" %}plantada {{ d }}{% endblocktranslate %}
+            {% blocktranslate with d=r.planted|date:"j/n" %}plantada {{ d }}{% endblocktranslate %}
             {% if r.harvest_count %}· {% blocktranslate count n=r.harvest_count %}{{ n }} cosecha{% plural %}{{ n }} cosechas{% endblocktranslate %}{% endif %}
           </p>
         {% endif %}
       </div>
     </div>
     {% empty %}
-      <p class="muted">{% translate "Todavía no hay cultivos en este espacio. Agregalos en la arena." %}</p>
+      <p class="muted">{% translate "Todavía no hay cultivos en este espacio. Agregalos desde Jardín → +." %}</p>
     {% endfor %}
     {% if t.summary %}
     <div class="tl-sum">
@@ -129,8 +128,8 @@
 </section>
 {% endif %}
 
-<section class="section">
-  <h2>{% translate "Nuevo espacio" %}</h2>
+<details class="section disclose">
+  <summary class="disclose-sum"><svg class="ic sm" aria-hidden="true"><use href="#i-plus"/></svg>{% translate "Otro espacio" %}</summary>
   <form class="panel glass sheet-panel" method="post" action="{% url "space-create" %}">
     {% csrf_token %}
     <input type="hidden" name="kind" value="{{ kind }}">
@@ -147,26 +146,29 @@
         <label for="f-l">{% translate "Largo (m)" %}</label>
         <input id="f-l" name="l_m" inputmode="decimal" placeholder="6" required>
       </div>
-      <div class="field full">
-        <label for="f-d">{% translate "Profundidad de tierra (cm, opcional)" %}</label>
-        <input id="f-d" name="depth_cm" inputmode="numeric" placeholder="40">
-        <span class="hint">{% translate "Sirve para canteros elevados y macetas." %}</span>
-      </div>
-      <div class="field full">
-        <label for="f-o">{% translate "Orientación (opcional)" %}</label>
-        <select class="input" id="f-o" name="orientation">
-          <option value="">{% translate "No sé / no importa" %}</option>
-          <option value="0">{% translate "El borde de arriba mira al norte" %}</option>
-          <option value="90">{% translate "El borde de arriba mira al este" %}</option>
-          <option value="180">{% translate "El borde de arriba mira al sur" %}</option>
-          <option value="270">{% translate "El borde de arriba mira al oeste" %}</option>
-        </select>
-        <span class="hint">{% translate "Con la orientación Saphi calcula mejor las sombras." %}</span>
-      </div>
+      <details class="field full disclose">
+        <summary class="disclose-sum">{% translate "Más datos" %}</summary>
+        <div class="field">
+          <label for="f-d">{% translate "Profundidad de tierra (cm, opcional)" %}</label>
+          <input id="f-d" name="depth_cm" inputmode="numeric" placeholder="40">
+          <span class="hint">{% translate "Sirve para canteros elevados y macetas." %}</span>
+        </div>
+        <div class="field">
+          <label for="f-o">{% translate "Orientación (opcional)" %}</label>
+          <select class="input" id="f-o" name="orientation">
+            <option value="">{% translate "No sé / no importa" %}</option>
+            <option value="0">{% translate "El borde de arriba mira al norte" %}</option>
+            <option value="90">{% translate "El borde de arriba mira al este" %}</option>
+            <option value="180">{% translate "El borde de arriba mira al sur" %}</option>
+            <option value="270">{% translate "El borde de arriba mira al oeste" %}</option>
+          </select>
+          <span class="hint">{% translate "Con la orientación Saphi calcula mejor las sombras." %}</span>
+        </div>
+      </details>
     </div>
     <button class="btn primary" type="submit"><svg class="ic sm" aria-hidden="true"><use href="#i-plus"/></svg>{% translate "Crear espacio" %}</button>
   </form>
-</section>
+</details>
 {% endblock %}
 
 {% block nav %}{% include "partials/nav.html" %}{% endblock %}
