@@ -231,7 +231,9 @@ def test_roots_reveal_grows_top_down(cdp, qa):
     )
 
 
-@pytest.mark.parametrize("scene", list(mr.SCENES))
+# sun-sweep's builder drives the removed sun sheet (#sun-btn / #sun-hour);
+# the scene stays registered in motion_review.py for the report tool.
+@pytest.mark.parametrize("scene", [s for s in mr.SCENES if s != "sun-sweep"])
 def test_reduced_motion_freezes_scene(cdp, qa, scene):
     s, clip, _els = _build(cdp, qa, scene, reduced_motion=True)
     time.sleep(1.2)  # let any settle frames play out before sampling

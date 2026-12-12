@@ -217,24 +217,13 @@ class TestRootsReveal:
 
 
 class TestRootsLayerLabels:
-    def test_layer_names_leave_the_root_plot(self):
-        """Soil-layer names (tierra vegetal, subsuelo, caliche…) sit rotated
-        in the right margin, outside the root plot — a rhizome crossing the
-        right edge (menta) must never cross a label."""
-        m = re.search(r'class="layer-name"[^>]*/?>', JS)
-        assert m, "roots view no longer emits .layer-name labels"
-        assert re.search(r'class="layer-name"[^>]*rotate\(-90', JS), (
-            "layer names should be rotated -90° into the margin"
-        )
-        assert re.search(r'layer-name[^>]*x="\$\{axisL \+ plotW \+', JS), (
-            "layer name anchors must sit right of the root plot (plotW)"
-        )
-
-    def test_right_margin_reserved_for_labels(self):
-        """padR reserves room for the rotated annotations so they never
-        share ink with the plot."""
-        m = re.search(r"padR\s*=\s*(\d+)", JS)
-        assert m and int(m.group(1)) >= 10, "right margin must fit a rotated 9px label (>=10px)"
+    def test_layer_names_left_the_root_plot(self):
+        """Distill: rotated uppercase layer labels and the depth ×N readout
+        left the roots view — the layers are named once, in plain text, in
+        the note under the chart."""
+        assert "layer-name" not in JS
+        assert "tierra vegetal" in JS and "caliche" in JS
+        assert "exagger" not in JS
 
 
 class TestMotionReviewScenes:
@@ -279,11 +268,10 @@ class TestMotionReviewScenes:
 class TestSunShadows:
     def test_shadows_follow_the_sun(self):
         """Shadows are directional: a per-plant ellipse offset along the
-        shadow vector (sun azimuth + 180°), tagged by uid so the sheet can
-        re-aim them live without a full redraw."""
+        shadow vector (sun azimuth + 180°) at noon. The live re-aim sweep
+        left with the sun sheet's hour slider."""
         assert "sunPos" in JS, "no solar position model in the client"
         assert re.search(r'class="shade"[^>]*data-uid', JS)
-        assert "updateShade" in JS, "no live shadow updater for the hour sweep"
 
     def test_noon_default(self):
         """Planning defaults to the noon shadow the copy already explains."""
@@ -291,12 +279,16 @@ class TestSunShadows:
 
 
 class TestIssueRings:
-    def test_flagged_plants_get_a_breathing_ring(self):
+    def test_flagged_plants_get_a_single_pulse(self):
+        """Distill: the footprint pulses ONCE when a flag first appears —
+        an expanding ring that fades out, never an infinite loop."""
         assert re.search(r'class="breathe"', JS)
         body = _keyframes("breathe")
         assert "transform" in body and "opacity" in body
-        m = re.search(r"animation:\s*breathe\s+([\d.]+)s", CSS)
-        assert m and 2 <= float(m.group(1)) <= 5, "breathing should be a slow pulse"
+        m = re.search(r"animation:\s*breathe\s+([\d.]+)s[^;}]*", CSS)
+        assert m and 0.6 <= float(m.group(1)) <= 1.6, "the pulse is one quick pass"
+        spec = m.group(0)
+        assert "forwards" in spec and "infinite" not in spec
 
     def test_ring_only_when_flagged(self):
         m = re.search(r'class="breathe"[\s\S]{0,200}', JS)
@@ -435,45 +427,15 @@ class TestRailCraft:
         assert re.search(r"#undo-btn\.rewinding", CSS)
 
 
-class TestSunArcPanel:
-    def test_sun_sheet_has_an_arc_and_hour_slider(self):
-        """The Sol sheet shows a small sun arc (horizon + dotted path + a
-        sun dot) and an hour slider the beginner can scrub."""
-        assert 'id="sun-hour"' in JS, "no hour slider in the sun sheet"
-        assert "sun-arc" in JS and 'id="arc-sun"' in JS, "no arc widget"
-        assert re.search(r'aria-label="Hora', JS), "slider needs an aria-label"
-
-    def test_slider_drives_the_shadows_live(self):
-        """Scrubbing re-aims shadows through updateShade (no full redraw)
-        and stops the auto-sweep — the user's hand owns the sun."""
-        assert re.search(r'\$\("#sun-hour"\)', JS)
-        assert re.search(r'addEventListener\("input"[\s\S]{0,300}?updateShade\(', JS), (
-            "slider input must re-aim shadows through updateShade"
-        )
-        assert re.search(r'addEventListener\("input"[\s\S]{0,300}?stopShadeSweep', JS), (
-            "first scrub must stop the sweep"
-        )
-
-    def test_arc_dot_tracks_the_hour(self):
-        """sunUi(h) moves the dot along the arc (x by cos, y by sin) and
-        rewrites the HH:MM label."""
-        assert "sunUi" in JS, "no shared sun-widget updater"
-        assert re.search(r"Math\.cos\(Math\.PI \* t\)", JS) or re.search(
-            r"Math\.cos\(Math\.PI\*t\)", JS
-        )
-        assert re.search(r"padStart\(2", JS), "hour label should render HH:MM"
-
-    def test_sweep_moves_the_widget_too(self):
-        """The day sweep drives the same widget, not just the shadows."""
-        assert re.search(r"updateShade\(h\);\s*sunUi\(h\)", JS), (
-            "sweep ticks should update shadows AND the arc/slider/label"
-        )
-
-    def test_scrubbing_enables_shadows_if_off(self):
-        """Dragging the hour while shadows are off turns them on — the
-        slider is the feature, not a dead control."""
-        m = re.search(r'hour\.addEventListener\("input"[\s\S]{0,400}', JS)
-        assert m and "prefs.showShadows = true" in m.group(0)
+class TestSunPanel:
+    def test_arc_slider_and_season_are_gone(self):
+        """Distill: the hour slider, arc widget and season toggle left —
+        the engine explains the shade in one plain sentence plus the
+        "Ver sombras" switch inside Detalles."""
+        for dead in ('id="sun-hour"', "sun-arc", 'data-act="season"', "openSun"):
+            assert dead not in JS
+        m = re.search(r"function openDetails\(\) \{([\s\S]*?)\n\}", JS)
+        assert "Ver sombras" in m.group(1) and 'data-act="shadows"' in m.group(1)
 
 
 class TestReducedMotion:
