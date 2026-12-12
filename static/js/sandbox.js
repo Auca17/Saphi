@@ -37,7 +37,7 @@ let viewMode = "top"; // "top" | "roots"
 
 const PREFS_KEY = `saphi-sandbox-${space.id}`;
 const prefs = Object.assign(
-  { showIssues: true, showShadows: false, seenLegend: false },
+  { showShadows: false },
   JSON.parse(localStorage.getItem(PREFS_KEY) || "{}"),
 );
 const savePrefs = () => { try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch (e) { /* private mode */ } };
@@ -59,11 +59,10 @@ const cat = (p) => CATALOG[p.pid];
 const ART = { f: "la", m: "el" };
 const the = (pid) => `${ART[CATALOG[pid].g] || "la"} ${CATALOG[pid].name}`;
 const The = (pid) => the(pid).replace(/^l/, "L");
-const shadowLen = (h) => Math.round(h / (state.sun.tan_elevation || 1));
 
 /* ---------- sun ---------- */
 const D2R = Math.PI / 180;
-let sunHour = 12; // the plan rests on the noon shadow; the sun sheet sweeps the day
+const sunHour = 12; // the plan rests on the noon shadow
 function sunPos(hour) {
   // coarse solar position — same declination estimate as saphi_rules/sun.py
   const phi = (state.sun.latitude ?? -34.6) * D2R;
@@ -93,64 +92,17 @@ function shadeFor(p, hour) {
   return `<ellipse class="shade" data-uid="${p.uid}" cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" rx="${rx.toFixed(1)}" ry="${ry.toFixed(1)}" transform="rotate(${(a / D2R).toFixed(1)} ${mx.toFixed(1)} ${my.toFixed(1)})" fill="var(--ink)" fill-opacity="${op}"/>`;
 }
 
-/* Re-aim every shadow in place — the sun sheet sweeps the hour without
-   rebuilding the svg (a handful of attribute writes per frame). */
-function updateShade(hour) {
-  sunHour = hour;
-  const { elev, az } = sunPos(hour);
-  const a = (az + 90 - (space.orientation_deg || 0)) * D2R;
-  const cx = Math.cos(a), sy = Math.sin(a);
-  const t = elev > 2 ? Math.tan(elev * D2R) : null;
-  for (const el of document.querySelectorAll("#stage .shade")) {
-    const p = plantByUid(+el.dataset.uid);
-    if (!p) continue;
-    if (!t) { el.setAttribute("display", "none"); continue; }
-    el.removeAttribute("display");
-    const len = Math.min(p.h / t, 400);
-    const mx = p.x + (cx * len) / 2, my = p.y + (sy * len) / 2;
-    el.setAttribute("cx", mx.toFixed(1)); el.setAttribute("cy", my.toFixed(1));
-    el.setAttribute("rx", (Math.hypot((p.sx / 2) * cx, (p.sy / 2) * sy) + len / 2).toFixed(1));
-    el.setAttribute("ry", Math.hypot((p.sx / 2) * sy, (p.sy / 2) * cx).toFixed(1));
-    el.setAttribute("transform", `rotate(${(a / D2R).toFixed(1)} ${mx.toFixed(1)} ${my.toFixed(1)})`);
-    el.setAttribute("fill-opacity", (clamp(elev / 18, 0.15, 1) * 0.09).toFixed(2));
+/* One plain sentence for the "Ver sombras" row in Detalles — the engine
+   already knows who shades whom; a beginner needs words, not degrees. */
+function sunSentence() {
+  const shade = issues.find((i) => i.kind === "shade");
+  const when = state.sun.season_label === "hoy" ? "de hoy" : state.sun.season_label;
+  if (shade) {
+    const a = plantByUid(shade.a), b = plantByUid(shade.b);
+    if (a && b) return `Al mediodía ${when}, ${the(a.pid)} le da sombra a ${the(b.pid)}.`;
   }
-}
-
-/* The arc widget + hour label inside the sun sheet follow whichever hour
-   the shadows currently show — the sweep and the slider both drive here. */
-function sunUi(hour) {
-  const t = clamp((hour - 6) / 13, 0, 1);
-  const dot = $("#arc-sun");
-  if (dot) {
-    dot.setAttribute("cx", (110 - 90 * Math.cos(Math.PI * t)).toFixed(1));
-    dot.setAttribute("cy", (86 - 78 * Math.sin(Math.PI * t)).toFixed(1));
-  }
-  const lbl = $("#sun-hour-label");
-  if (lbl) {
-    const hh = Math.floor(hour), mm = Math.round((hour - hh) * 60);
-    lbl.textContent = `${hh}:${String(mm).padStart(2, "0")}`;
-  }
-  const s = $("#sun-hour");
-  if (s && document.activeElement !== s) s.value = hour;
-}
-
-/* The sweep runs on a 90 ms timer, not rAF: for a 9 s ambient drift
-   that's plenty smooth, and timers keep firing when the browser isn't
-   producing frames (background tab, headless capture). */
-let sweepTimer = null;
-function startShadeSweep() {
-  stopShadeSweep();
-  if (reduceMotion()) { updateShade(12); sunUi(12); return; }
-  const T = 9000, t0 = performance.now();
-  sweepTimer = setInterval(() => {
-    const h = 6 + (((performance.now() - t0) % T) / T) * 13; // 6:00 → 19:00 on a loop
-    updateShade(h); sunUi(h);
-  }, 90);
-}
-function stopShadeSweep() {
-  if (sweepTimer) clearInterval(sweepTimer);
-  sweepTimer = null;
-  updateShade(12); sunUi(12);
+  const side = state.sun.hemisphere === "south" ? "sur" : "norte";
+  return `Al mediodía ${when}, el sol pega del ${side === "sur" ? "norte" : "sur"}: las plantas altas dan sombra hacia el ${side}.`;
 }
 let seenPairs = new Set(); // "a:b:sev" keys — pair lines draw once per session
 
@@ -292,31 +244,29 @@ function sandboxSVG(scale) {
     s += `</g>`;
   }
   const flags = flagMap(issues);
-  if (prefs.showIssues) {
-    s += `<g class="issue-layer">`;
-    let pairIdx = 0;
-    for (const it of issues) {
-      const A = plantByUid(it.a), B = plantByUid(it.b);
-      if (!A || !B || it.a === it.b) continue;
-      const col = it.sev === "good" ? "var(--good)" : it.sev === "crit" ? "var(--crit)" : "var(--warn)";
-      const dash = it.sev === "good" ? `${1 * px} ${4 * px}` : `${6 * px} ${4 * px}`;
-      const line = `<line x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}" stroke="${col}" stroke-width="${2 * px}" stroke-dasharray="${dash}" stroke-linecap="round"`;
-      const pkey = `${it.a}:${it.b}:${it.sev}`;
-      if (seenPairs.has(pkey) || reduceMotion()) {
-        s += `${line}/>`;
-      } else {
-        seenPairs.add(pkey);
-        // reveal the line once from A to B: a clip rect grows along the
-        // segment so the ink draws itself like a pencil stroke
-        const dx = B.x - A.x, dy = B.y - A.y;
-        const L = Math.hypot(dx, dy), ang = (Math.atan2(dy, dx) / D2R).toFixed(2);
-        const id = `pc${pairIdx++}`;
-        s += `<clipPath id="${id}"><g transform="rotate(${ang} ${A.x} ${A.y})"><rect class="pair-clip" x="${A.x}" y="${A.y - 5 * px}" width="${L + 4 * px}" height="${10 * px}" style="animation-delay:${(pairIdx * 70).toFixed(0)}ms"/></g></clipPath>`;
-        s += `${line} clip-path="url(#${id})"/>`;
-      }
+  s += `<g class="issue-layer">`;
+  let pairIdx = 0;
+  for (const it of issues) {
+    const A = plantByUid(it.a), B = plantByUid(it.b);
+    if (!A || !B || it.a === it.b) continue;
+    const col = it.sev === "good" ? "var(--good)" : it.sev === "crit" ? "var(--crit)" : "var(--warn)";
+    const dash = it.sev === "good" ? `${1 * px} ${4 * px}` : `${6 * px} ${4 * px}`;
+    const line = `<line x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}" stroke="${col}" stroke-width="${2 * px}" stroke-dasharray="${dash}" stroke-linecap="round"`;
+    const pkey = `${it.a}:${it.b}:${it.sev}`;
+    if (seenPairs.has(pkey) || reduceMotion()) {
+      s += `${line}/>`;
+    } else {
+      seenPairs.add(pkey);
+      // reveal the line once from A to B: a clip rect grows along the
+      // segment so the ink draws itself like a pencil stroke
+      const dx = B.x - A.x, dy = B.y - A.y;
+      const L = Math.hypot(dx, dy), ang = (Math.atan2(dy, dx) / D2R).toFixed(2);
+      const id = `pc${pairIdx++}`;
+      s += `<clipPath id="${id}"><g transform="rotate(${ang} ${A.x} ${A.y})"><rect class="pair-clip" x="${A.x}" y="${A.y - 5 * px}" width="${L + 4 * px}" height="${10 * px}" style="animation-delay:${(pairIdx * 70).toFixed(0)}ms"/></g></clipPath>`;
+      s += `${line} clip-path="url(#${id})"/>`;
     }
-    s += `</g>`;
   }
+  s += `</g>`;
   // larger first so small ones stay on top
   const order = [...space.plants].sort((a, b) => b.sx * b.sy - a.sx * a.sy);
   const labels = [];
@@ -327,7 +277,7 @@ function sandboxSVG(scale) {
   const settling = settleUid != null && settleAge < SETTLE_MS;
   for (const p of order) {
     const c = cat(p);
-    const flag = prefs.showIssues ? flags[p.uid] : null;
+    const flag = flags[p.uid];
     s += `<g class="pl${settling && settleUid === p.uid ? " settle" : ""}" data-uid="${p.uid}" transform="translate(${p.x} ${p.y})" tabindex="0" role="button" aria-label="${esc(c.name)}, ${p.sx} por ${p.sy} cm${p.pot ? `, en maceta de ${p.pot} cm` : ""}${flag ? ", necesita atención" : ""}"><g class="pl-b"${settling && settleUid === p.uid ? ` style="animation-delay:${(-settleAge).toFixed(0)}ms"` : ""}>`;
     if (p.pot) {
       const R = p.pot / 2, rim = Math.max(3 * px, Math.min(p.pot * 0.09, 6 * px));
@@ -337,11 +287,12 @@ function sandboxSVG(scale) {
     }
     s += `<ellipse class="body" rx="${p.sx / 2}" ry="${p.sy / 2}" fill="${c.color}" stroke="${c.color}" stroke-width="${1.5 * px}"/>`;
     if (selected === p.uid) s += `<ellipse class="sel-ring" rx="${p.sx / 2 + 5 * px}" ry="${p.sy / 2 + 5 * px}" stroke-width="${2 * px}"/>`;
-    // footprint ring that breathes softly while the plant has an open issue —
-    // capped like staggered entrances: a fully-flagged bed (the 200-plant
-    // stress case) must not keep 100+ pulse animations repainting forever
-    if (flag && breatheN < 8) s += `<ellipse class="breathe" rx="${p.sx / 2 + 4 * px}" ry="${p.sy / 2 + 4 * px}" stroke="var(--${flag})" stroke-width="${2 * px}" style="animation-delay:${breatheN * 400}ms"/>`;
-    if (flag) breatheN++;
+    // the footprint pulses ONCE when a flag first appears — an expanding
+    // ring, not a loop (emitted only for flags this session hasn't seen)
+    if (flag && !seenBadges.has(`${p.uid}:${flag}`) && breatheN < 8) {
+      s += `<ellipse class="breathe" stroke="var(--${flag})" rx="${p.sx / 2 + 4 * px}" ry="${p.sy / 2 + 4 * px}" stroke-width="${2 * px}" style="animation-delay:${breatheN * 400}ms"/>`;
+      breatheN++;
+    }
     // top-down species drawing inscribed at ~70% of the footprint —
     // never a letter: a beginner must read the plant, not an initial
     const mw = Math.min(p.sx, p.sy) * 0.7;
@@ -366,7 +317,7 @@ function sandboxSVG(scale) {
       badges.push({ x: p.x + bx, y: p.y + by, r: BADGE_R * px });
       s += `<g class="flag-badge${popCls}" transform="translate(${bx} ${by})"><circle r="${7 * px}" fill="var(--${flag})" stroke="var(--bed)" stroke-width="${1.5 * px}"/><path d="M0 ${-3.6 * px}V${0.8 * px}M0 ${3.2 * px}v${0.1 * px}" stroke="var(--paper)" stroke-width="${1.8 * px}" stroke-linecap="round"/></g>`;
     }
-    if (resolvedUids.has(p.uid) && prefs.showIssues) {
+    if (resolvedUids.has(p.uid)) {
       // a mutation cleared this plant's flag: the old badge shrinks away
       // and a green check sparkle confirms the fix
       const bx = (p.sx / 2) * 0.72 + BADGE_R * 0.75 * px, by = -(p.sy / 2) * 0.72 - BADGE_R * 0.75 * px;
@@ -401,7 +352,8 @@ function sandboxSVG(scale) {
       continue;
     }
     const lw = (label.length * 5.9 + 10 + (p.count > 1 ? 14 : 0)) * px;
-    const cx0 = clamp(p.x, -pad.l + lw / 2 + px, W + pad.r - lw / 2 - px);
+    // keep the text inside the bed: the metre rulers sit in the pad gutters
+    const cx0 = clamp(p.x, lw / 2 + 2 * px, W - lw / 2 - 2 * px);
     let row = flag ? 1 : 0;
     for (; row < rowEnd.length; row++) {
       if ((rowEnd[row] == null || cx0 - lw / 2 - 3 * px > rowEnd[row]) && !hitBadge(cx0, rowY(p, row), lw)) break;
@@ -411,7 +363,8 @@ function sandboxSVG(scale) {
       for (let r = 1; r < rowEnd.length; r++) if ((rowEnd[r] ?? -1e9) < (rowEnd[row] ?? -1e9)) row = r;
     }
     rowEnd[row] = cx0 + lw / 2;
-    const ly = rowY(p, row);
+    // rows near the top edge must not rise into the top ruler's band
+    const ly = Math.max(rowY(p, row), 5 * px);
     s += `<text class="pl-lbl" x="${cx0}" y="${ly}" stroke-width="${3 * px}" text-anchor="middle">${esc(label)}${p.count > 1 ? ` ×${p.count}` : ""}</text>`;
     if (row > 0 || Math.abs(cx0 - p.x) > 2 * px) {
       s += `<line class="lbl-leader" x1="${cx0}" y1="${ly + 3 * px}" x2="${p.x}" y2="${p.y - p.sy / 2 - px}" stroke-width="${0.7 * px}"/>`;
@@ -424,8 +377,8 @@ function sandboxSVG(scale) {
 /* ---------- roots cross-section (Ver raíces, S5) ---------- */
 /* Layout is computed in pixels (the viewBox is 1 unit = 1 px): the x axis
    keeps the space's real width while the depth axis is stretched to fill
-   the space between the header and the stats card. The exaggeration is
-   labeled ("profundidad ×N") and the cm axis stays truthful. */
+   the space between the header and the stats card; the cm axis stays
+   truthful and the note below names the soil layers in plain words. */
 async function drawRoots() {
   if (!rootsData) {
     try { rootsData = await api(`/raices/`); }
@@ -441,7 +394,7 @@ async function drawRoots() {
   const targetH = clamp(window.innerHeight - top - 108 - navH - 26, 360, 700);
 
   const axisL = 34;                      // left gutter: depth labels
-  const padR = 14;                       // right gutter: rotated layer names
+  const padR = 10;                       // right margin
   const plotW = svgW - axisL - padR;
   const sx = plotW / space.w;            // px per cm along the real width
   const maxDepth = Math.max(60, ...items.map((i) => (i.pot ? 0 : i.root_depth_cm))) * 1.2;
@@ -486,12 +439,11 @@ async function drawRoots() {
   }
   const gy = labelZone + overH;
   const soilH = targetH - gy - 20;       // 20px bottom ruler strip
-  const sy = soilH / maxDepth;           // px per cm, vertical (exaggerated)
-  const exagger = Math.round((sy / sx) * 10) / 10;
+  const sy = soilH / maxDepth;           // px per cm, vertical (stretched)
   const svgH = Math.round(gy + soilH + 20);
   const yOf = (d) => gy + d * sy;
 
-  let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${svgW} ${svgH}" width="${svgW}" height="${svgH}" role="group" aria-label="Corte del suelo de ${esc(space.name)}: profundidad ${exagger > 1 ? `exagerada por ${dec(exagger)}` : "a escala"}, ${items.length} plantas">`;
+  let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${svgW} ${svgH}" width="${svgW}" height="${svgH}" role="group" aria-label="Corte del suelo de ${esc(space.name)}, ${items.length} plantas">`;
   s += `<defs>
     <pattern id="r-dots" width="9" height="9" patternUnits="userSpaceOnUse"><circle cx="2" cy="2.5" r=".9" fill="var(--ink)" opacity=".09"/><circle cx="6.5" cy="7" r=".8" fill="var(--ink)" opacity=".07"/></pattern>
     <pattern id="r-dash" width="13" height="11" patternUnits="userSpaceOnUse"><line x1="1" y1="3" x2="5" y2="3" stroke="var(--ink)" stroke-width=".8" opacity=".07"/><line x1="8" y1="8" x2="12" y2="8" stroke="var(--ink)" stroke-width=".8" opacity=".06"/></pattern>
@@ -499,23 +451,21 @@ async function drawRoots() {
     <pattern id="r-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="var(--warn-bg)"/><line x1="0" y1="0" x2="0" y2="7" stroke="var(--warn)" stroke-width="1.4" opacity=".55"/></pattern>
   </defs>`;
 
-  // soil bands at real depths: topsoil / subsoil / caliche / deep base
+  // soil bands at real depths: topsoil / subsoil / caliche / deep base —
+  // colors only; the note below the chart names them in plain words
   const bands = [
-    [0, 30, "var(--bed)", "r-dots", "tierra vegetal"],
-    [30, 60, "color-mix(in srgb, var(--bed) 80%, var(--ink) 6%)", "r-dash", "subsuelo"],
-    [60, 80, "color-mix(in srgb, var(--bed) 52%, var(--paper))", "r-caliche", "caliche"],
-    [80, maxDepth, "color-mix(in srgb, var(--bed) 62%, var(--ink) 10%)", "r-dash", "suelo profundo"],
+    [0, 30, "var(--bed)", "r-dots"],
+    [30, 60, "color-mix(in srgb, var(--bed) 80%, var(--ink) 6%)", "r-dash"],
+    [60, 80, "color-mix(in srgb, var(--bed) 52%, var(--paper))", "r-caliche"],
+    [80, maxDepth, "color-mix(in srgb, var(--bed) 62%, var(--ink) 10%)", "r-dash"],
   ];
-  const layerNames = [];
-  for (const [a, b, fill, tex, name] of bands) {
+  for (const [a, b, fill, tex] of bands) {
     if (a >= maxDepth) break;
     const y0 = yOf(a), y1 = yOf(Math.min(b, maxDepth));
     s += `<g class="soil-band" style="animation-delay:${a * 3}ms"><rect x="${axisL}" y="${y0}" width="${plotW}" height="${y1 - y0}" fill="${fill}"/><rect x="${axisL}" y="${y0}" width="${plotW}" height="${y1 - y0}" fill="url(#${tex})"/><line x1="${axisL}" y1="${y0}" x2="${axisL + plotW}" y2="${y0}" stroke="var(--bed-edge)" stroke-width="1" opacity=".6"/></g>`;
-    if (y1 - y0 >= 15) layerNames.push([name, (y0 + y1) / 2]);
   }
   if (space.depth && space.depth < maxDepth) {
     s += `<rect x="${axisL}" y="${yOf(space.depth)}" width="${plotW}" height="3" fill="var(--ink)" opacity=".22"/>`;
-    layerNames.push(["fondo del cantero", yOf(space.depth)]);
   }
   // depth axis: cm gridlines + ticks every 20 cm
   for (let d = 0; d <= maxDepth; d += 20) {
@@ -582,18 +532,6 @@ async function drawRoots() {
     s += `<svg class="rt-art" x="${c.x - artW / 2}" y="${baseY - artH}" width="${artW}" height="${artH}" viewBox="0 0 ${aw} ${ah}">${mk}</svg>`;
     s += `</g>`;
   });
-  // band names run up the right margin, rotated — root ink never crosses them
-  const lane = layerNames.map(([name, y]) => ({ name, y, h: name.length * 5.4 + 10 }))
-    .sort((a, b) => a.y - b.y);
-  for (let i = 1; i < lane.length; i++) {
-    const need = (lane[i - 1].h + lane[i].h) / 2;
-    if (lane[i].y - lane[i - 1].y < need) lane[i].y = lane[i - 1].y + need;
-  }
-  const overflow = lane.length ? lane[lane.length - 1].y + lane[lane.length - 1].h / 2 - (svgH - 16) : 0;
-  if (overflow > 0) for (const l of lane) l.y -= overflow;
-  for (const l of lane) {
-    s += `<text class="layer-name" transform="rotate(-90 ${axisL + plotW + 8} ${l.y})" x="${axisL + plotW + 8}" y="${l.y}" text-anchor="middle">${l.name}</text>`;
-  }
   // labels on top, leader lines down to each column
   for (const l of lbls) {
     const { it, x, row } = l;
@@ -607,16 +545,15 @@ async function drawRoots() {
 
   const rows = sorted.map((it) => `<button class="rt-row" data-act="rt-pick" data-uid="${it.uid}" aria-pressed="${selected === it.uid}">
       <span class="swatch" style="--c:${it.color}"></span>
-      <span class="grow"><b>${esc(it.name)}</b><span>${esc(it.root_type)} · ↓${it.root_depth_cm} cm · ↔${it.root_spread_cm} cm${it.pot ? " · en maceta" : ""}</span></span>
+      <span class="grow"><b>${esc(it.name)}</b><span>↓${it.root_depth_cm} cm · ↔${it.root_spread_cm} cm${it.pot ? " · en maceta" : ""}</span></span>
     </button>`).join("")
     || `<p class="roots-note">Todavía no hay plantas en este espacio.</p>`;
   stage.innerHTML = `<div class="roots reveal">${s}
     <div class="roots-legend">
       <span><i class="lg-hatch"></i>Raíces que compiten por agua</span>
       <span>${potGlyph()}En maceta, sobre la tierra</span>
-      <span class="mono">Profundidad en cm${exagger > 1.05 ? ` ×${dec(exagger)}` : ""} · ancho a escala de ${fmtM(space.w)} m</span>
     </div>
-    <p class="roots-note">Corte del suelo a escala aproximada, según el catálogo. El eje vertical se estira para ver las raíces; el caliche es la capa dura típica de Mendoza.</p>
+    <p class="roots-note">Corte a escala aproximada, según el catálogo. De arriba a abajo: tierra vegetal, subsuelo, caliche (la capa dura típica de Mendoza) y suelo profundo.${space.depth ? " La línea oscura marca el fondo del cantero." : ""}</p>
     <section class="roots-list"><h2>Raíces en este corte</h2>${rows}</section></div>`;
   if (reduceMotion()) $(".roots", stage).classList.remove("reveal");
   stage.querySelectorAll(".rt").forEach((g) => {
@@ -677,14 +614,12 @@ function drawSpace(o = {}) {
   }
   if (focusUid) stage.querySelector(`.pl[data-uid="${focusUid}"], .rt[data-uid="${focusUid}"]`)?.focus();
   drawInfo();
-  const ib = $("#issues-btn");
-  if (ib) {
-    const n = stats.problem_count;
-    ib.setAttribute("aria-pressed", prefs.showIssues);
-    ib.innerHTML = icon("eye") + (n && !prefs.showIssues ? `<span class="badge">${n}</span>` : "");
+  const rb = $("#roots-btn");
+  if (rb) {
+    rb.setAttribute("aria-pressed", viewMode === "roots");
+    const lbl = rb.querySelector("span");
+    if (lbl) lbl.textContent = viewMode === "roots" ? "Ver plano" : "Ver raíces";
   }
-  const sb = $("#sun-btn"); if (sb) sb.setAttribute("aria-pressed", prefs.showShadows);
-  const rb = $("#roots-btn"); if (rb) rb.setAttribute("aria-pressed", viewMode === "roots");
   updateUndoBtn();
   return render || Promise.resolve();
 }
@@ -728,7 +663,7 @@ function drawInfo() {
   const n = stats.problem_count;
   info.innerHTML = `<div class="stats glass">
     <div class="stat"><span class="label">Suelo libre</span><span class="value">${stats.free_soil_pct}%</span><span class="sub num">${fmt1(stats.free_soil_m2)} m²</span></div>
-    <button class="stat" data-act="issues"><span class="label">${icon("alert", "sm")} Problemas</span><span class="value" style="color:${n ? "var(--warn)" : "var(--good)"}">${n}</span><span class="sub">${n ? "Tocá para revisar" : "Vecinos perfectos"}</span></button>
+    <button class="stat" data-act="issues"><span class="label">${icon("alert", "sm")} Para revisar</span><span class="value" style="color:${n ? "var(--warn)" : "var(--good)"}">${n}</span><span class="sub">${n ? "Tocá para verlas" : "Todo en orden"}</span></button>
   </div>`;
 }
 
