@@ -152,3 +152,77 @@
   });
   window.addEventListener("scroll", hide, { passive: true });
 })();
+
+/* Landing story (templates/waitlist/landing.html). Never scroll-jacks:
+   it only reads the scroll position.
+   1. Roots: where CSS scroll timelines are missing, draw each stroke as
+      the reading line (78% down the viewport) crosses its --y0..--y1
+      window. rAF-throttled, and only while the soil is on screen.
+   2. The hero patio's wind pauses off screen.
+   3. Mocks below the fold wait (.lv-wait) and tell their before/after
+      once when they scroll in. Reduced motion: none of the motion. */
+(function () {
+  var box = document.querySelector("[data-lv-roots]");
+  if (!box || !("IntersectionObserver" in window)) return;
+  var still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  document.querySelectorAll("[data-lv-wind]").forEach(function (el) {
+    new IntersectionObserver(function (es) {
+      el.classList.toggle("is-off", !es[0].isIntersecting);
+    }).observe(el);
+  });
+  if (still) return;
+
+  var reveal = new IntersectionObserver(
+    function (es, obs) {
+      es.forEach(function (e) {
+        if (!e.isIntersecting) return;
+        e.target.classList.remove("lv-wait");
+        obs.unobserve(e.target);
+      });
+    },
+    { threshold: 0.45 },
+  );
+  document.querySelectorAll("[data-lv-reveal]").forEach(function (el) {
+    if (el.getBoundingClientRect().top < window.innerHeight) return;
+    el.classList.add("lv-wait");
+    reveal.observe(el);
+  });
+
+  if (window.CSS && CSS.supports("animation-timeline: view()")) return;
+  var svg = box.querySelector("svg");
+  var vw = svg ? svg.viewBox.baseVal.width : 400;
+  var parts = [].map.call(box.querySelectorAll("[style*='--y0']"), function (el) {
+    return {
+      el: el,
+      path: el.tagName.toLowerCase() === "path",
+      y0: parseFloat(el.style.getPropertyValue("--y0")),
+      y1: parseFloat(el.style.getPropertyValue("--y1")),
+    };
+  });
+  var visible = false;
+  var queued = false;
+  function draw() {
+    queued = false;
+    var r = box.getBoundingClientRect();
+    var line = ((window.innerHeight * 0.78 - r.top) * vw) / r.width;
+    parts.forEach(function (p) {
+      var k = Math.min(1, Math.max(0, (line - p.y0) / (p.y1 - p.y0)));
+      if (p.path) p.el.style.strokeDashoffset = String(1 - k);
+      else p.el.style.opacity = String(k);
+    });
+  }
+  function schedule() {
+    if (visible && !queued) {
+      queued = true;
+      window.requestAnimationFrame(draw);
+    }
+  }
+  draw();
+  new IntersectionObserver(function (es) {
+    visible = es[0].isIntersecting;
+    schedule();
+  }).observe(box);
+  window.addEventListener("scroll", schedule, { passive: true });
+  window.addEventListener("resize", schedule, { passive: true });
+})();

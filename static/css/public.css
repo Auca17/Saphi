@@ -223,3 +223,224 @@
 }
 .empty-state > span { opacity: .8; }
 .empty-state .muted { margin: 0; }
+
+/* ======================================================================
+   Landing v2 — a short scroll story (templates/waitlist/landing.html).
+   1 hero patio -> 2 the soil opens and the roots grow with the scroll ->
+   3 the product pieces -> 4 Mendoza -> 5 download / iOS waitlist.
+   Mobile first: the roots run behind the captions; from 880 px the page
+   uses two real columns and the roots run down the right side, straight
+   out of the hero patio's soil.
+   ====================================================================== */
+.app.pub-landing { max-width: none; }
+body:has(.pub-landing) { margin: 0; }
+.pub-landing .view { gap: 0; }
+.lv-sec { width: 100%; max-width: 1120px; margin-inline: auto; }
+.pub-landing .brand { padding-bottom: 18px; }
+@media (prefers-reduced-motion: no-preference) {
+  html:has(.pub-landing) { scroll-behavior: smooth; }
+}
+
+/* --- 1 hero --- */
+.lv-hero { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; align-items: end; }
+.lv-hero-copy { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
+.lv-hero h1 { font-size: clamp(32px, 3.4vw + 18px, 58px); line-height: 1.02; letter-spacing: -.028em; max-width: 14ch; }
+.lv-lede { font-size: 16.5px; line-height: 1.5; color: var(--ink-2); max-width: 36ch; }
+.lv-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 4px; }
+.lv-cta { height: 52px; padding: 0 22px; gap: 8px; font-size: 16px; text-decoration: none; }
+.lv-note { font-size: 13px; font-weight: 600; color: var(--ink-3); }
+.lv-hero .patio { margin-inline: -16px; border-radius: 0; background: linear-gradient(transparent 30%, var(--bed)); }
+/* the wind sways only while the patio is on screen (public.js) */
+.is-off svg, .is-off svg * { animation-play-state: paused !important; }
+
+/* --- 2 the story: soil cross-section + captions --- */
+.lv-ground { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); margin-inline: -16px; container-type: inline-size; }
+.lv-roots, .lv-beats { grid-area: 1 / 1; }
+.lv-roots {
+  container-type: inline-size;
+  view-timeline: --lv-roots block;
+  view-timeline-inset: 0% 22%; /* the roots reach the reading line at 78% */
+}
+.lv-roots-art {
+  display: block; width: 100%; height: auto;
+  -webkit-mask-image: linear-gradient(#000 82%, transparent);
+  mask-image: linear-gradient(#000 82%, transparent);
+}
+.lv-root { stroke: var(--soil); stroke-dasharray: 1 2; stroke-dashoffset: 0; }
+.lv-hair { opacity: .75; }
+.lv-root-rival { stroke: var(--pot); }
+.lv-tip { fill: var(--soil); }
+.lv-tip, .lv-knot { transform-box: fill-box; transform-origin: center; }
+.lv-kicker {
+  position: absolute; z-index: 1; top: 22px; left: 16px;
+  font-family: var(--f-body); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--ink-2);
+  /* sits on the soil: a soil-colored backing keeps the taproot from
+     striking through the words on mobile */
+  padding: 4px 8px; margin-left: -8px; border-radius: 8px; background: var(--bed);
+}
+.lv-beats { position: relative; margin: 0; padding: 0; list-style: none; }
+.lv-beat {
+  position: absolute; left: 16px; top: var(--at);
+  display: flex; align-items: center; gap: 10px;
+  max-width: min(70%, 290px); margin-top: -28px; padding: 8px 14px 8px 8px;
+  border-radius: 18px; border: 1px solid var(--glass-edge);
+  background: var(--glass-strong); box-shadow: var(--shadow);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+}
+.lv-beat:nth-child(even) { left: auto; right: 16px; }
+.lv-fig { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: var(--paper-2); }
+.lv-fig svg { display: block; }
+.lv-fig .ic { width: 24px; height: 24px; }
+.lv-wx { color: var(--warn); }
+.lv-beat-knot { margin-top: 56px; } /* below the knot: never hide the fight */
+.lv-beat-knot .lv-fig { color: var(--crit); background: var(--crit-bg); }
+.lv-cap { font-size: 15px; font-weight: 600; line-height: 1.3; color: var(--ink); text-wrap: balance; }
+
+/* scroll-driven drawing: each stroke draws while the reading line crosses
+   its own window (--y0..--y1 in viewBox units, 400 wide). Elsewhere the
+   roots stay drawn, or public.js draws them (.lv-js). */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .lv-root, .lv-tip, .lv-knot {
+      animation: root-draw linear both;
+      animation-timeline: --lv-roots;
+      animation-range: cover calc(var(--y0) * 100cqw / 400) cover calc(var(--y1) * 100cqw / 400);
+    }
+    .lv-tip, .lv-knot { animation-name: root-pop; }
+    .lv-beat { animation: beat-in linear both; animation-timeline: view(); animation-range: entry 0% entry 80%; }
+  }
+}
+@keyframes root-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes root-pop { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: none; } }
+@keyframes beat-in { from { transform: translateY(18px); } to { transform: none; } }
+
+/* --- 3 the turn: framed product pieces --- */
+.lv-turn { display: grid; gap: 22px; padding-top: 48px; }
+.lv-turn-head { display: grid; gap: 6px; }
+.lv-turn-head h2 { font-size: clamp(26px, 2.2vw + 16px, 40px); line-height: 1.08; max-width: 17ch; }
+.lv-mocks { display: grid; gap: 18px; }
+.lv-mock { margin: 0; display: flex; flex-direction: column; gap: 10px; padding: 10px 10px 14px; border-radius: var(--r-lg); }
+.lv-mock:nth-child(odd) { margin-right: 20px; }
+.lv-mock:nth-child(even) { margin-left: 20px; }
+.lv-mock figcaption { display: flex; align-items: center; gap: 10px; padding: 0 6px; font-family: var(--f-display); font-size: 17px; font-weight: 650; letter-spacing: -.01em; }
+.lv-mock .bfig { flex: none; display: grid; place-items: center; width: 40px; }
+.lv-mock .bfig svg { display: block; }
+.lv-screen { display: grid; gap: 10px; padding: 12px; border-radius: 16px; border: 1px solid var(--line); background: var(--paper); }
+.lv-plan { display: block; width: 100%; height: auto; }
+.lv-plan-bar { display: grid; gap: 8px; justify-items: start; }
+.lv-tool {
+  display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px;
+  border-radius: 999px; background: var(--forest); color: var(--forest-ink); font-size: 13px; font-weight: 600;
+}
+.lv-tip-msg, .lv-alert-msg {
+  display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-radius: 12px;
+  font-size: 14px; font-weight: 600; line-height: 1.3;
+}
+.lv-tip-msg { background: var(--good-bg); color: color-mix(in srgb, var(--good) 60%, var(--ink)); }
+.lv-alert-msg { background: var(--warn-bg); color: var(--warn-ink); }
+.lv-days { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.lv-days .fday:hover { background: none; }
+.lv-days .fday.alert:hover { background: var(--warn-bg); }
+.lv-sheet-head { display: flex; align-items: center; gap: 12px; }
+.lv-sheet-art { flex: none; width: 56px; padding: 4px; border-radius: 14px; background: linear-gradient(var(--paper-2) 55%, var(--bed)); }
+.lv-sheet-name { font-family: var(--f-display); font-size: 18px; font-weight: 650; }
+.lv-sheet-head .muted { font-size: 14px; }
+.lv-stages { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 0; padding: 0; list-style: none; }
+.lv-stages li { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0 4px; border-radius: 12px; font-size: 12px; font-weight: 600; color: var(--ink-2); }
+.lv-stages svg { display: block; }
+.lv-stages .is-now { background: var(--good-bg); color: color-mix(in srgb, var(--good) 60%, var(--ink)); }
+
+/* the plan mock tells cause and effect once, when it scrolls in:
+   overlap (red) -> the zapallito slides 50 cm -> both fit (green).
+   Default markup is the end state; public.js parks unseen mocks on
+   .lv-wait (no JS / reduced motion: the end state, no motion). */
+.lv-fp-move { transform: translateX(56px); transition: transform .45s var(--ease) .25s; }
+.lv-fp-bad { opacity: 0; transition: opacity .3s var(--ease) .5s; }
+.lv-fp-ok, .lv-measure, .lv-tip-msg { transition: opacity .3s var(--ease) .6s; }
+.lv-wait .lv-fp-move { transform: none; }
+.lv-wait .lv-fp-bad { opacity: 1; }
+.lv-wait .lv-fp-ok, .lv-wait .lv-measure, .lv-wait .lv-tip-msg { opacity: 0; }
+.lv-mock-alert .fday.alert { transform-origin: center bottom; }
+.lv-mock-alert:not(.lv-wait) .fday.alert { animation: chip-pop .35s var(--ease) .2s backwards; }
+
+/* --- 4 Mendoza --- */
+.lv-local { display: flex; align-items: center; gap: 14px; padding-top: 44px; }
+.lv-local h2 { font-size: 19px; }
+.lv-local .muted { max-width: 46ch; }
+.lv-natives { flex: none; display: flex; margin-left: -6px; }
+.lv-natives svg + svg { margin-left: -14px; }
+
+/* --- 5 download + iOS waitlist --- */
+.lv-final { display: grid; gap: 22px; padding-block: 40px 12px; scroll-margin-top: 12px; }
+.lv-get { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 24px 20px; border-radius: 28px; }
+.lv-appicon { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 16px; background: #1f4a34; color: #f4f8f3; box-shadow: 0 10px 20px -12px #1f4a34; }
+.lv-appicon svg { width: 30px; height: 30px; }
+.lv-get h2 { font-size: clamp(24px, 1.6vw + 16px, 34px); line-height: 1.1; }
+.lv-cta-big { width: 100%; height: 58px; margin-top: 6px; border-radius: 18px; font-size: 17px; }
+.lv-installed { font-weight: 600; color: var(--good); }
+.lv-ios { display: grid; gap: 4px; padding: 0 4px; }
+.lv-ios h3 { font-family: var(--f-display); font-size: 17px; font-weight: 650; }
+.lv-ios > .muted { font-size: 14px; }
+.lv-ios #signup-box { margin-top: 10px; padding: 14px 12px; border-radius: var(--r-lg); border: 1px solid var(--line); }
+
+/* install fallback: a small bottom sheet with the two steps */
+.lv-help {
+  position: fixed; z-index: 40; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  width: min(420px, calc(100% - 24px)); transform: translateX(-50%);
+  display: grid; gap: 10px; padding: 18px 18px 14px; border-radius: var(--r-lg);
+  border: 1px solid var(--glass-edge); background: var(--glass-strong); box-shadow: var(--shadow);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  animation: help-in .3s var(--ease) both;
+}
+.lv-help[hidden] { display: none; }
+.lv-help h3 { font-family: var(--f-display); font-size: 18px; font-weight: 650; }
+.lv-help ol { margin: 0; padding-left: 22px; display: grid; gap: 6px; font-size: 15px; }
+.lv-help-close { justify-self: end; }
+@keyframes help-in { from { opacity: 0; transform: translate(-50%, 12px); } to { opacity: 1; transform: translate(-50%, 0); } }
+
+/* --- desktop: real columns, offset compositions --- */
+@media (min-width: 880px) {
+  .pub-landing .screens { padding-inline: 40px; }
+  .lv-hero .patio { margin-inline: 0; border-radius: var(--r-lg) var(--r-lg) 0 0; }
+  .lv-hero { grid-template-columns: minmax(0, 1fr) minmax(0, .82fr); column-gap: 56px; }
+  .lv-hero-copy { align-self: center; padding-bottom: 40px; }
+  .lv-ground { grid-template-columns: minmax(0, 1fr) minmax(0, .82fr); column-gap: 56px; margin-inline: 0; }
+  .lv-roots { grid-column: 2; }
+  .lv-beats { grid-column: 1; }
+  .lv-kicker { top: 8px; left: 0; }
+  .lv-beat {
+    left: auto; right: 0; max-width: 420px; padding: 0; gap: 16px;
+    flex-direction: row-reverse; text-align: right;
+    border: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
+  }
+  /* a dashed hairline reaches across the gutter to the rootlet tip */
+  .lv-beat {
+    /* gutter + the rootlet tip's inset into the rail (~14% of it) */
+    --reach: calc(56px + (100cqw - 56px) * .45 * .14 - 6px);
+  }
+  .lv-beat:nth-child(even) { right: 0; }
+  .lv-beat-knot { margin-top: -28px; }
+  .lv-beat::after {
+    content: ""; position: absolute; top: 50%; right: calc(-1 * var(--reach)); width: calc(var(--reach) - 10px);
+    border-top: 1.5px dashed var(--soil); opacity: .45;
+  }
+  .lv-fig { width: 52px; height: 52px; border-radius: 16px; }
+  .lv-fig .ic { width: 26px; height: 26px; }
+  .lv-cap { font-family: var(--f-display); font-size: 22px; font-weight: 650; letter-spacing: -.01em; }
+  .lv-turn { gap: 28px; padding-top: 72px; }
+  .lv-mocks { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; align-items: start; }
+  .lv-mock:nth-child(odd), .lv-mock:nth-child(even) { margin: 0; }
+  /* a staggered row: the eye walks down with the story */
+  .lv-mock:nth-child(2) { margin-top: 56px; }
+  .lv-mock:nth-child(3) { margin-top: 112px; }
+  .lv-local { padding-left: calc(55% + 28px); padding-top: 64px; }
+  .lv-final { grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); column-gap: 56px; align-items: start; padding-top: 64px; }
+  .lv-get { padding: 36px 36px 32px; }
+  .lv-cta-big { width: auto; padding: 0 30px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lv-root, .lv-tip, .lv-knot, .lv-beat { animation: none; stroke-dashoffset: 0; opacity: 1; transform: none; }
+  .lv-fp-move { transition: none; }
+}
