@@ -555,13 +555,53 @@ def perennial(sp, stage, sc, cls, tip=""):
     return "".join(out)
 
 
+def _bean(sp, stage, sc, cls):
+    """Chaucha: a vine twining up a tall pole, trifoliate leaves, green pods."""
+    h = 104 * sp.height_ratio * sc
+    lc, dk = sp.leaf_color, shade(sp.leaf_color, 0.78)
+    turns = max(4, round(h / 13))
+    step = h / turns
+    vine = f"M{CX} {SY}" + "".join(
+        f"Q{CX + (9 if k % 2 else -9)} {N(SY - step * (k + 0.5))} {CX} {N(SY - step * (k + 1))}"
+        for k in range(turns)
+    )
+    out = [
+        f'<path d="M{CX} {SY + 1}V{N(SY - 112 * sp.height_ratio)}" stroke="{STAKE}"'
+        f' fill="none" stroke-width="2.4"/>',
+        f'<path d="{vine}" stroke="{STEM}" fill="none" stroke-width="1.6"/>',
+    ]
+    nodes = []
+    for k in range(turns):
+        side = -1 if k % 2 == 0 else 1
+        nodes.append((CX + side * 5, SY - step * (k + 0.5), side))
+    for x, y, side in nodes:
+        out.append(leaf("trifoliate", lc if side < 0 else dk, x, y, side * 62, 1.4))
+    if stage == "flor":
+        out.append(
+            f'<g class="{cls}">'
+            + "".join(flower("pea", sp.flower_color, x + side * 9, y + 4, 0.8) for x, y, side in nodes[1::2])
+            + "</g>"
+        )
+    elif stage == "fruto":
+        out.append(
+            "".join(fruit("pod", sp.fruit_color, x + side * 7, y + 9, 1.3, 180 - side * 12) for x, y, side in nodes[1:])
+        )
+    return "".join(out)
+
+
 def climber(sp, stage, sc, cls, tip=""):
+    if sp.fruit_shape == "pod":
+        return _bean(sp, stage, sc, cls)
     h = 92 * sp.height_ratio * sc
     top = SY - h
-    out = [
+    out = [  # passionflower: a lattice trellis behind the vine
+        f'<path d="M40 {SY}V{SY - 112}M80 {SY}V{SY - 112}M40 {SY - 12}L80 {SY - 52}'
+        f"M80 {SY - 12}L40 {SY - 52}M40 {SY - 52}L80 {SY - 92}M80 {SY - 52}L40 {SY - 92}"
+        f'M40 {SY - 92}L60 {SY - 112}M80 {SY - 92}L60 {SY - 112}" stroke="{STAKE}" fill="none"'
+        f' stroke-width="1.4"/>',
         f'<path d="M{CX} {SY}C{CX - 24} {N(SY - h * 0.3)} {CX + 20} {N(SY - h * 0.55)} '
         f'{CX - 6} {N(SY - h * 0.8)}Q{CX - 16} {N(top + 6)} {CX - 4} {N(top)}" '
-        f'stroke="{STEM}" fill="none" stroke-width="2.4"/>'
+        f'stroke="{STEM}" fill="none" stroke-width="2.4"/>',
     ]
     nodes = [
         (CX - 14, SY - h * 0.3, -60),
@@ -573,9 +613,9 @@ def climber(sp, stage, sc, cls, tip=""):
         (CX + 14, SY - h * 0.35, 65),
         (CX - 7, SY - h * 0.55, -50),
     ]
-    ls = 1.0 if sp.leaf_shape == "lobed" else 0.9
+    dk = shade(sp.leaf_color, 0.78)
     for x, y, a in nodes:
-        out.append(leaf(sp.leaf_shape, sp.leaf_color, x, y, a, ls))
+        out.append(leaf(sp.leaf_shape, sp.leaf_color if x <= CX else dk, x, y, a, 1.15))
     if sp.habit == "twinning":  # tendrils / coiling tip
         out.append(
             f'<path d="M{CX - 4} {N(top)}q7 -4 3 -9q-3 -4 -8 -1M{CX + 10} '
@@ -614,23 +654,64 @@ def grass(sp, stage, sc, cls, tip=""):
     return "".join(out)
 
 
+def _agapanthus(sp, stage, sc, cls, tip, rng):
+    """Agapanto: arching strap fountain, a tall bare scape, a ball umbel."""
+    lc, dk = sp.leaf_color, shade(sp.leaf_color, 0.8)
+    out = []
+    n = 7 if stage == "crecimiento" else 10
+    for i in range(n):
+        u = (i - (n - 1) / 2) / ((n - 1) / 2) + rng(-0.06, 0.06)  # -1 .. 1
+        ln = (56 - 14 * abs(u)) * (0.55 + 0.45 * sc)
+        x0, y0 = CX + u * 4, SY - 4
+        tx, ty = x0 + u * ln * 0.85, y0 - ln * (0.95 - 0.5 * abs(u))
+        qx, qy = x0 + u * ln * 0.3, y0 - ln * (1.05 - 0.25 * abs(u))
+        w = 2.6
+        s = 1 if u >= 0 else -1
+        d = (
+            f"M{N(x0 - s * w)} {y0}Q{N(qx - s * w)} {N(qy - w)} {N(tx)} {N(ty)}"
+            f"Q{N(qx + s * w * 1.6)} {N(qy + w * 3)} {N(x0 + s * w)} {y0}Z"
+        )
+        out.append(_t(tip, i, f'<path d="{d}" fill="{lc if u <= 0 else dk}"/>'))
+    if stage == "crecimiento":
+        return "".join(out)
+    ux, uy, r = CX + 3, SY - 112 * sp.height_ratio, 13
+    out.append(
+        f'<path d="M{CX} {SY - 6}Q{CX - 2} {N((SY + uy) / 2)} {ux} {N(uy)}" stroke="{STEM}"'
+        f' fill="none" stroke-width="2"/>'
+    )
+    spokes, lit, shd = "", "", ""
+    for i in range(16):
+        a = math.tau * i / 16 + 0.2
+        cx_, cy_ = math.cos(a), math.sin(a) * 0.9
+        spokes += f"M{ux} {N(uy)}l{N(cx_ * r * 0.8)} {N(cy_ * r * 0.8)}"
+        x, y = ux + cx_ * r * 0.8, uy + cy_ * r * 0.8
+        seg = f"M{N(x)} {N(y)}l{N(cx_ * 4)} {N(cy_ * 4)}" if stage == "flor" else f"M{N(x)} {N(y)}h0"
+        if cx_ - cy_ < 0.3:
+            lit += seg
+        else:
+            shd += seg
+    color = sp.flower_color if stage == "flor" else sp.fruit_color
+    width = 2.8 if stage == "flor" else 3.6
+    out.append(
+        f'<g class="{cls}" fill="none" stroke-linecap="round"><path d="{spokes}" stroke="{STEM}"'
+        f' stroke-width=".7"/><path d="{lit}" stroke="{color}" stroke-width="{width}"/>'
+        f'<path d="{shd}" stroke="{shade(color, 0.8)}" stroke-width="{width}"/></g>'
+    )
+    return "".join(out)
+
+
 def bulb_strap(sp, stage, sc, cls, tip=""):
     h = 84 * sp.height_ratio * sc
     rng = _rng(sp, stage)
     out = []
-    if sp.root_type == "bulb":  # onion: tight fan of upright hollow quills
-        for i in range(6):
-            a = (i - 2.5) * 12 + rng(-3, 3)
-            out.append(
-                _t(tip, i, leaf("strap", sp.leaf_color, CX, SY - 2.5, a, (h / 21) * rng(0.75, 1)))
-            )
-    else:  # agapanthus: wide fan of arching flat straps over a dense clump
-        out.append(f'<ellipse cx="{CX}" cy="{SY - 5}" rx="11" ry="5" fill="{sp.leaf_color}"/>')
-        for i in range(9):
-            a = (i - 4) * 14 + rng(-5, 5)
-            out.append(
-                _t(tip, i, leaf("strap", sp.leaf_color, CX, SY - 7, a, (h / 22) * rng(0.7, 1)))
-            )
+    lc, dk = sp.leaf_color, shade(sp.leaf_color, 0.8)
+    if sp.root_type != "bulb":
+        return _agapanthus(sp, stage, sc, cls, tip, rng)
+    for i in range(6):  # onion: tight fan of upright hollow quills
+        a = (i - 2.5) * 12 + rng(-3, 3)
+        out.append(
+            _t(tip, i, leaf("strap", lc if a <= 0 else dk, CX, SY - 2.5, a, (h / 21) * rng(0.75, 1)))
+        )
     if stage in ("flor", "fruto"):
         out.append(_stem(CX, SY, CX, SY - h * 1.2, 1.8))
         out.append(_blooms(sp, stage, [(CX, SY - h * 1.2)], s=1.3, cls=cls))
@@ -742,43 +823,72 @@ def veg_bush(sp, stage, sc, cls, tip=""):
     return "".join(out)
 
 
-def veg_vine(sp, stage, sc, cls, tip=""):
-    """Tomato: bushy vine tied to a stake, serrated leaves, fruit trusses."""
-    h = 92 * sp.height_ratio * sc
-    top = SY - h
-    out = [
-        _stem(CX + 16, SY, CX + 16, top - 6, 2.2, WOOD),  # the stake
-        _stem(CX, SY, CX + 2, top, 2.6),
-        _stem(CX, SY - h * 0.25, CX - 18, SY - h * 0.55, 2),
-        _stem(CX + 1, SY - h * 0.45, CX + 17, SY - h * 0.72, 2),
-        _stem(CX + 1, SY - h * 0.62, CX - 12, SY - h * 0.85, 2),
-    ]
-    for x, y, a in [
-        (CX - 18, SY - h * 0.55, -60),
-        (CX - 9, SY - h * 0.38, -75),
-        (CX + 17, SY - h * 0.72, 60),
-        (CX + 8, SY - h * 0.58, 75),
-        (CX + 2, SY - h * 0.88, -25),
-        (CX + 6, SY - h * 0.12, 70),
-        (CX - 12, SY - h * 0.85, -70),
-        (CX - 2, SY - h * 0.7, 30),
-    ]:
-        out.append(leaf(sp.leaf_shape, sp.leaf_color, x, y, a, 0.85))
-    if stage == "flor":
-        anchors = [(CX - 15, SY - h * 0.6), (CX + 14, SY - h * 0.78), (CX + 4, SY - h * 0.45)]
-        out.append(
-            f'<g class="{cls}">'
-            + "".join(flower(sp.flower_shape, sp.flower_color, x, y, 0.9) for x, y in anchors)
-            + "</g>"
+CAGE = "#8E989C"
+
+
+def _truss(kind, sp, x, y):
+    """One tomato truss hanging off the stem: buds, open stars or fruit
+    ripening from green through orange to the species red."""
+    if kind == "buds":
+        dots = "".join(f'<circle cx="{N(x + dx)}" cy="{N(y + dy)}" r="1.5"/>' for dx, dy in ((-3, 2), (0, 4), (3, 2)))
+        return f'<g fill="{shade(sp.leaf_color, 0.7)}">{dots}</g>'
+    if kind == "flowers":
+        return "".join(
+            flower("star", sp.flower_color, x + dx, y + dy, 0.5) for dx, dy in ((-4, 2), (1, 5), (5, 1))
         )
-    elif stage == "fruto":  # trusses of round red tomatoes
-        for x, y, s in [
-            (CX - 14, SY - h * 0.58, 0.95),
-            (CX - 10, SY - h * 0.5, 0.8),
-            (CX + 13, SY - h * 0.76, 0.95),
-            (CX + 5, SY - h * 0.42, 0.85),
-        ]:
-            out.append(fruit("round", sp.fruit_color, x, y, s))
+    color = {"red": sp.fruit_color, "orange": "#E8913A", "green": "#9BC266"}[kind]
+    pts = ((-5, 3), (2, 7), (5, 0), (-2, 10)) if kind == "red" else ((-4, 3), (3, 5), (4, -1))
+    balls = "".join(f'<circle cx="{N(x + dx)}" cy="{N(y + dy)}" r="4.4"/>' for dx, dy in pts)
+    shine = "".join(
+        f'<circle cx="{N(x + dx - 1.5)}" cy="{N(y + dy - 1.5)}" r="1"/>' for dx, dy in pts
+    )
+    return f'<g fill="{color}">{balls}</g><g fill="#FFF6EE">{shine}</g>'
+
+
+def veg_vine(sp, stage, sc, cls, tip=""):
+    """Tomato: zigzag vine climbing a wire cage, compound leaves and trusses
+    that arrive one by one (buds, yellow stars, then ripening fruit)."""
+    h = 92 * sp.height_ratio * sc
+    lc, dk = sp.leaf_color, shade(sp.leaf_color, 0.78)
+
+    def y(t):
+        return SY - h * t
+
+    out = [
+        f'<g stroke="{CAGE}" fill="none" stroke-width="1.2"><path d="M44 {SY}L36 {SY - 96}'
+        f'M76 {SY}L84 {SY - 96}"/><ellipse cx="60" cy="{SY - 30}" rx="18.5" ry="3"/>'
+        f'<ellipse cx="60" cy="{SY - 62}" rx="21" ry="3.5"/>'
+        f'<ellipse cx="60" cy="{SY - 94}" rx="24" ry="4"/></g>',
+        f'<path d="M{CX} {SY}L{CX - 2} {N(y(0.3))} {CX + 2} {N(y(0.55))} {CX - 1} {N(y(0.8))} '
+        f"{CX + 1} {N(y(1))}M{CX - 1} {N(y(0.25))} {CX - 14} {N(y(0.42))}M{CX + 1} {N(y(0.45))} "
+        f"{CX + 15} {N(y(0.6))}M{CX} {N(y(0.62))} {CX - 13} {N(y(0.78))}M{CX} {N(y(0.8))} "
+        f'{CX + 12} {N(y(0.92))}" stroke="{STEM}" fill="none" stroke-width="2.2"/>',
+    ]
+    for x, t, a in [
+        (CX - 14, 0.42, -70),
+        (CX + 15, 0.6, 70),
+        (CX - 13, 0.78, -60),
+        (CX + 12, 0.92, 55),
+        (CX, 1.0, -8),
+        (CX - 3, 0.2, -95),
+        (CX + 3, 0.3, 95),
+        (CX + 5, 0.74, 85),
+        (CX - 5, 0.56, -85),
+        (CX + 4, 0.45, 40),
+        (CX - 3, 0.88, -30),
+    ]:
+        out.append(leaf("compound", lc if x <= CX else dk, x, y(t), a, 1.15))
+    trusses = {
+        "crecimiento": [("buds", CX - 9, y(0.4))],
+        "flor": [("flowers", CX - 9, y(0.4)), ("flowers", CX + 9, y(0.56)), ("buds", CX - 8, y(0.72))],
+        "fruto": [
+            ("red", CX - 9, y(0.38)),
+            ("orange", CX + 9, y(0.54)),
+            ("green", CX - 8, y(0.7)),
+            ("flowers", CX + 7, y(0.86)),
+        ],
+    }[stage]
+    out.append(f'<g class="{cls}">' + "".join(_truss(k, sp, x, yy) for k, x, yy in trusses) + "</g>")
     return "".join(out)
 
 
@@ -800,32 +910,38 @@ def veg_root(sp, stage, sc, cls, tip=""):
 
 def aromatic(sp, stage, sc, cls, tip=""):
     rng = _rng(sp, stage)
-    if sp.habit == "cushion":  # lavender: needle mound + many bare purple spikes
-        out = [f'<ellipse cx="{CX}" cy="{SY - 7}" rx="15" ry="6.5" fill="{sp.leaf_color}"/>']
-        for i in range(13):
-            a = (i - 6) * 11 + rng(-4, 4)
+    if sp.habit == "cushion":  # lavender: grey needle dome + a fan of beaded spikes
+        lc, dk = sp.leaf_color, shade(sp.leaf_color, 0.8)
+        rx, ry = 11 + 7 * sc, 5 + 4 * sc
+        out = [mass(lc, [(CX, SY - ry, rx, ry)])]
+        lit, shd = "", ""
+        for i in range(15):  # needles bristling off the dome
+            a = math.radians((i - 7) * 12 + rng(-3, 3))
+            x0, y0 = CX + math.sin(a) * rx * 0.75, SY - ry - math.cos(a) * ry * 0.7
+            seg = f"M{N(x0)} {N(y0)}l{N(math.sin(a) * 8)} {N(-math.cos(a) * 9)}"
+            if x0 <= CX:
+                lit += seg
+            else:
+                shd += seg
+        out.append(
+            f'<path d="{lit}" stroke="{lc}" fill="none" stroke-width="1.5"/>'
+            f'<path d="{shd}" stroke="{dk}" fill="none" stroke-width="1.5"/>'
+        )
+        stems, heads = "", ""
+        n = 5 if stage == "crecimiento" else 9
+        for i in range(n):
+            u = (i - (n - 1) / 2) / ((n - 1) / 2)  # -1 .. 1 across the fan
+            tx = CX + u * 30
+            ty = SY - (104 - 26 * u * u) * sc * sp.height_ratio
+            stems += f"M{N(CX + u * 6)} {N(SY - ry)}Q{N(CX + u * 12)} {N((SY + ty) / 2)} {N(tx)} {N(ty)}"
+            heads += f"M{N(tx)} {N(ty)}l{N(-u * 2)} 15"
+        out.append(f'<path d="{stems}" stroke="{dk}" fill="none" stroke-width="1.1"/>')
+        if stage in ("flor", "fruto"):
+            color = sp.flower_color if stage == "flor" else sp.fruit_color
             out.append(
-                leaf(
-                    sp.leaf_shape,
-                    sp.leaf_color,
-                    CX + math.sin(math.radians(a)) * 11,
-                    SY - 6 - 4.5 * math.cos(math.radians(a)),
-                    a,
-                    1.7,
-                )
+                f'<path class="{cls}" d="{heads}" stroke="{color}" fill="none" stroke-width="3.6"'
+                f' stroke-linecap="round" stroke-dasharray="2.4 1.1"/>'
             )
-        tops = []
-        for dx, h in ((-22, 80), (-11, 92), (0, 104), (11, 92), (22, 80)):
-            tip_y = SY - h * sc * sp.height_ratio
-            out.append(_stem(CX, SY - 8, CX + dx, tip_y + 8, 1.4))
-            tops.append((CX + dx, tip_y + 8))
-        heads = ""
-        if stage == "flor":
-            heads = "".join(flower("spike", sp.flower_color, x, y, 1.1) for x, y in tops)
-        elif stage == "fruto":
-            heads = "".join(fruit("dry-spike", sp.fruit_color, x, y, 1.0) for x, y in tops)
-        if heads:
-            out.append(f'<g class="{cls}">{heads}</g>')
         return "".join(out)
     if sp.habit == "creeping":  # mint: runners along the soil, lilac tips
         h = 62 * sp.height_ratio * sc + 16
@@ -887,21 +1003,35 @@ def aromatic(sp, stage, sc, cls, tip=""):
                 f' stroke-width="1.8"/>'
             )
         return "".join(out)
-    # basil: upright bushy stems with big glossy opposite leaves
+    # basil: a rounded bush of big glossy cupped leaves in opposite pairs,
+    # pinched tops; white whorled spikes with green bracts at flor
     h = 88 * sp.height_ratio * sc + 16
+    lc, dk = sp.leaf_color, shade(sp.leaf_color, 0.78)
     out = []
-    for dx in (-8, 2, 9):
-        bend = dx * 0.5
-        out.append(_stem(CX, SY, CX + dx + bend, SY - h + abs(dx), 2.2))
+    stems = ""
+    tops = []
+    for dx in (-14, -5, 5, 14):
+        tx, ty = CX + dx * 1.3, SY - h + abs(dx) * 0.9
+        stems += f"M{CX + dx * 0.15:.1f} {SY}Q{CX + dx * 0.4:.1f} {N(SY - h * 0.5)} {N(tx)} {N(ty)}"
+        tops.append((tx, ty))
         for k in range(3):
-            t = 0.3 + k * 0.2
-            x = CX + (dx + bend) * t
-            y = SY - h * t + abs(dx) * t * 0.3
-            s = 1.0 - 0.12 * k
-            out.append(leaf(sp.leaf_shape, sp.leaf_color, x, y, -58, s))
-            out.append(leaf(sp.leaf_shape, sp.leaf_color, x, y, 58, s))
-    anchors = [(CX + dx + dx * 0.5, SY - h + abs(dx)) for dx in (-8, 2, 9)]
-    out.append(_blooms(sp, stage, anchors, s=0.9, cls=cls))
+            t = 0.38 + k * 0.22
+            x = CX + dx * 0.15 + (tx - CX - dx * 0.15) * t * t
+            yy = SY + (ty - SY) * t
+            s = 1.25 - 0.18 * k
+            out.append(leaf(sp.leaf_shape, lc, x, yy, -62 - k * 8, s))
+            out.append(leaf(sp.leaf_shape, dk, x, yy, 62 + k * 8, s))
+        out.append(leaf(sp.leaf_shape, lc if dx < 0 else dk, tx, ty, dx * 2, 0.8))
+    out.append(leaf(sp.leaf_shape, lc, CX, SY - h * 0.55, 0, 1.2))
+    out.insert(0, f'<path d="{stems}" stroke="{STEM}" fill="none" stroke-width="2"/>')
+    if stage in ("flor", "fruto"):
+        color = sp.flower_color if stage == "flor" else sp.fruit_color
+        spikes = "".join(f"M{N(x)} {N(y - 2)}v-14" for x, y in tops)
+        out.append(
+            f'<g class="{cls}" fill="none" stroke-linecap="round"><path d="{spikes}" stroke="{dk}"'
+            f' stroke-width="4"/><path d="{spikes}" stroke="{color}" stroke-width="2.8"'
+            f' stroke-dasharray="1.4 2.2"/></g>'
+        )
     return "".join(out)
 
 
