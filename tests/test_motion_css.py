@@ -18,9 +18,32 @@ CSS_FILES = (
     "static/css/tokens.css",
     "static/css/app.css",
     "static/css/sandbox.css",
+    "static/css/onboarding.css",
+    "static/css/profile.css",
+    "static/css/share.css",
 )
 # transform/opacity are compositor-cheap; stroke-dashoffset is paint-only.
 ALLOWED = {"transform", "opacity", "stroke-dashoffset"}
+# Documented exceptions (docs/motion: the prototype's blur-text and
+# scroll-driven reveal): a short filter blur on a title or a section
+# entering the viewport, and a clip-path wipe. Only these named
+# keyframes may use them, and only on top of transform/opacity.
+DOCUMENTED = {
+    "blur-in": {"filter"},
+    "word-in": {"filter"},
+    "mask-in": {"clip-path"},
+}
+# Prototype UX ported in feat/ux-parity; each name must keep shipping.
+REQUIRED = {
+    "squash": "static/css/app.css",  # checkbox squash on tap
+    "draw": "static/css/app.css",  # checkmark stroke draw
+    "pop": "static/css/app.css",  # done-moment ring pop
+    "spark": "static/css/app.css",  # decorative click spark
+    "item-in": "static/css/app.css",  # list stagger on view entry
+    "blur-in": "static/css/app.css",  # scroll-driven section reveal
+    "word-in": "static/css/onboarding.css",  # tour title blur text
+    "settle": "static/css/sandbox.css",  # drag squash-settle
+}
 LAYOUT_PROPS = {
     "width",
     "height",
@@ -71,7 +94,7 @@ def test_keyframes_animate_only_cheap_props():
     bad = {}
     for src, css in css_sources().items():
         for name, body in keyframes(css):
-            extra = animated_props(body) - ALLOWED
+            extra = animated_props(body) - ALLOWED - DOCUMENTED.get(name, set())
             if extra:
                 bad[f"{src} :: {name}"] = sorted(extra)
     assert not bad, f"keyframes animate non-compositor properties (jank on low-end phones): {bad}"
@@ -97,3 +120,32 @@ def test_zonda_gusts_never_fully_vanish():
     assert opacities and min(opacities) >= 0.3, opacities
     base = re.search(r"\.wx-gust\s*\{[^}]*opacity:\s*([0-9.]+)", css)
     assert base and float(base.group(1)) >= 0.3
+
+
+def test_ported_prototype_keyframes_ship():
+    missing = {
+        name: path
+        for name, path in REQUIRED.items()
+        if name not in dict(keyframes((ROOT / path).read_text(encoding="utf-8")))
+    }
+    assert not missing, f"prototype keyframes missing: {missing}"
+
+
+def test_filter_exceptions_stay_scroll_or_entry_only():
+    """blur-in must only run on a scroll timeline under no-preference,
+    so reduced-motion users and old engines get static, visible text."""
+    css = (ROOT / "static/css/app.css").read_text(encoding="utf-8")
+    i = css.index("animation: blur-in")
+    head = css[max(0, i - 600) : i]
+    assert "@supports (animation-timeline: view())" in head
+    assert "prefers-reduced-motion: no-preference" in head
+
+
+def test_new_motion_is_off_under_reduced_motion():
+    """The checkbox squash, done pill, spark and stagger are covered by
+    a reduced-motion block that kills them outright."""
+    css = (ROOT / "static/css/app.css").read_text(encoding="utf-8")
+    blocks = re.findall(r"@media \(prefers-reduced-motion: reduce\) \{([\s\S]*?)\n\}", css)
+    joined = "\n".join(blocks)
+    for sel in (".check.just", ".done-moment", ".spark", ".toast", ".view.enter .stg"):
+        assert sel in joined, sel

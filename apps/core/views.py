@@ -12,6 +12,7 @@ from django.views.decorators.http import require_GET
 
 from apps.catalog.models import Plant
 from apps.spaces import care
+from apps.spaces.miniplan import mini_plan_svg
 from apps.waitlist.models import Zone
 from apps.weather import services as wx
 from apps.weather import views as wx_views
@@ -73,7 +74,13 @@ def inicio(request):
     # Dated weather precautions stay on top — a hail warning can't wait
     # for a sowing suggestion; care tasks fill in behind them.
     items = wx_views.todo_items(user, days)
-    items += care.care_tasks(user, today)
+    # One spaces query feeds both the care tasks and the space cards.
+    spaces = care.user_spaces(user)
+    items += care.care_tasks(user, today, spaces=spaces)
+    # The space cards: a live top-down thumbnail of each plan plus a
+    # labeled way into its roots view (the founder could not find it).
+    for s in spaces[:4]:
+        s.preview = mini_plan_svg(s, s.placements.all())
     expanded = "tareas" in request.GET
 
     day_entries = []
@@ -143,6 +150,7 @@ def inicio(request):
             "done_count": sum(1 for i in items if i["done"]),
             "sow": sow[:5],
             "month": date_format(today, "F"),
+            "home_spaces": spaces[:4],
         },
     )
 

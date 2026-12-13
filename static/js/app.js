@@ -3,12 +3,67 @@
    - Day sheet: bottom sheet with scrim, Esc and grab-handle drag-to-close
    - Login: per-digit code cells + success transition into the app
    - Logros: one-time leaf confetti on a fresh unlock
+   - Shared UX (prototype parity): toast with undo, click spark,
+     peak-end done moment, entrance stagger, compact appbar, tour words
    Everything degrades to plain POST + full reload without JS. */
 (function () {
   "use strict";
 
   var reduced = window.matchMedia &&
     window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  /* --- Shared: toast, spark, done moment ------------------------------ */
+
+  // One toast per page (base.html): slides from the top; an optional
+  // action ("Deshacer") keeps it up longer.
+  var toastT;
+  function toast(msg, action, actionLabel) {
+    var el = document.getElementById("toast");
+    if (!el) return;
+    var btn = document.getElementById("toast-act");
+    document.getElementById("toast-msg").textContent = msg;
+    btn.hidden = !action;
+    if (action && actionLabel) btn.textContent = actionLabel;
+    btn.onclick = action ? function () { action(); el.classList.remove("show"); } : null;
+    el.classList.remove("show");
+    void el.offsetWidth;
+    el.classList.add("show");
+    clearTimeout(toastT);
+    toastT = setTimeout(function () { el.classList.remove("show"); }, action ? 4500 : 2400);
+  }
+  window.SaphiToast = toast;
+
+  // Click spark: 8 short dashes burst around a point. Decorative only.
+  function spark(el) {
+    if (!el || reduced) return;
+    var r = el.getBoundingClientRect();
+    var s = document.createElement("span");
+    s.className = "spark";
+    s.setAttribute("aria-hidden", "true");
+    s.style.left = (r.left + r.width / 2) + "px";
+    s.style.top = (r.top + r.height / 2) + "px";
+    for (var i = 0; i < 8; i++) {
+      var d = document.createElement("i");
+      d.style.setProperty("--a", (i * 45) + "deg");
+      s.appendChild(d);
+    }
+    document.body.appendChild(s);
+    setTimeout(function () { s.remove(); }, 400);
+  }
+  window.SaphiSpark = spark;
+
+  // Peak-end: a short check-drawing moment when the day's last task is done.
+  var doneT;
+  function doneMoment() {
+    var el = document.getElementById("done-moment");
+    if (!el) return;
+    el.classList.remove("show");
+    void el.offsetWidth;
+    document.getElementById("done-msg").textContent = "Todo listo por hoy";
+    el.classList.add("show");
+    clearTimeout(doneT);
+    doneT = setTimeout(function () { el.classList.remove("show"); }, 2200);
+  }
 
   /* --- Hoy list ------------------------------------------------------ */
 
@@ -38,6 +93,15 @@
     el.textContent = n;
     if (box) box.hidden = n === 0;
     pulse(el);
+  }
+
+  // Pending (not yet done) tasks today, server-seeded on the panel.
+  function tickPending(delta) {
+    var panel = hoyPanel();
+    if (!panel || !panel.hasAttribute("data-pending")) return -1;
+    var n = Math.max(0, (parseInt(panel.getAttribute("data-pending"), 10) || 0) + delta);
+    panel.setAttribute("data-pending", n);
+    return n;
   }
 
   function doneList(create) {
@@ -92,13 +156,27 @@
     var willBe = !(row && row.classList.contains("task-done"));
     var prev = check.getAttribute("aria-checked");
     check.setAttribute("aria-checked", willBe ? "true" : "false");
-    flying.set(form, { check: check, prev: prev });
+    // squash on tap + the checkmark draws; the strike-through fades in
+    check.classList.remove("just");
+    void check.offsetWidth;
+    check.classList.add("just");
+    setTimeout(function () { check.classList.remove("just"); }, 400);
+    if (row) {
+      row.classList.toggle("striking", willBe);
+      row.classList.toggle("unstriking", !willBe);
+    }
+    if (willBe) spark(check);
+    flying.set(form, { check: check, prev: prev, row: row });
   });
   function revertCheck(e) {
     var el = e.detail && e.detail.elt;
     if (!(el instanceof HTMLFormElement)) return;
     var st = flying.get(el);
-    if (st) { st.check.setAttribute("aria-checked", st.prev || "false"); flying.delete(el); }
+    if (st) {
+      st.check.setAttribute("aria-checked", st.prev || "false");
+      if (st.row) st.row.classList.remove("striking", "unstriking");
+      flying.delete(el);
+    }
   }
   document.body.addEventListener("htmx:sendError", revertCheck);
   document.body.addEventListener("htmx:responseError", revertCheck);
@@ -116,12 +194,19 @@
     var frag = e.detail.fragment;
     var newRow = frag && frag.querySelector && frag.querySelector(".row");
     e.detail.shouldSwap = false;
+    var title = (row.querySelector("h3") || row).textContent.trim();
     if (newRow && newRow.classList.contains("task-done")) {
       collapseRow(row, function () {
         var list = doneList(true);
         if (list) list.prepend(newRow); else panel.appendChild(newRow);
         tickDone(1);
         tickHoy(1);
+        var left = tickPending(-1);
+        toast("Hecha: " + title, function () {
+          var f = newRow.querySelector("form");
+          if (f && document.contains(f)) f.requestSubmit();
+        });
+        if (left === 0) doneMoment();
       });
     } else if (newRow) {
       collapseRow(row, function () {
@@ -129,6 +214,7 @@
         (stg || panel).appendChild(newRow);
         tickDone(-1);
         tickHoy(-1);
+        tickPending(1);
       });
     } else {
       collapseRow(row, function () { row.remove(); });
@@ -332,5 +418,83 @@
   window.SaphiConfetti = confetti;
   document.addEventListener("DOMContentLoaded", function () {
     if (document.querySelector(".unlock-note")) confetti();
+  });
+
+  /* --- Entrance stagger: rows rise in once, then later rows don't --- */
+
+  document.addEventListener("DOMContentLoaded", function () {
+    var view = document.querySelector(".view.enter");
+    if (view) setTimeout(function () { view.classList.remove("enter"); }, 700);
+  });
+
+  /* --- Compact appbar ------------------------------------------------- */
+  // The page title stays in flow; past 24 px of scroll a glass mini bar
+  // with the small title slides down. Passive, rAF-throttled listener.
+
+  document.addEventListener("DOMContentLoaded", function () {
+    var bar = document.querySelector(".appbar");
+    var h1 = bar && bar.querySelector("h1");
+    if (!h1) return;
+    var mini = document.createElement("div");
+    mini.className = "mini-bar";
+    mini.setAttribute("aria-hidden", "true");
+    var b = document.createElement("b");
+    b.textContent = h1.textContent.trim();
+    mini.appendChild(b);
+    var sub = bar.querySelector(".chip-btn span");
+    if (sub) {
+      var sp = document.createElement("span");
+      sp.textContent = "· " + sub.textContent.trim();
+      mini.appendChild(sp);
+    }
+    mini.addEventListener("click", function () {
+      window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" });
+    });
+    document.body.appendChild(mini);
+    var ticking = false;
+    function onScroll() {
+      var on = window.scrollY > 24 + bar.offsetHeight;
+      mini.classList.toggle("show", on);
+      bar.classList.toggle("stuck", on);
+      ticking = false;
+    }
+    window.addEventListener("scroll", function () {
+      if (!ticking) { ticking = true; requestAnimationFrame(onScroll); }
+    }, { passive: true });
+    onScroll();
+  });
+
+  /* --- Tour: word-by-word blur-in, slide direction -------------------- */
+
+  document.addEventListener("DOMContentLoaded", function () {
+    document.querySelectorAll(".guide h1, .coach-card h2").forEach(function (h) {
+      if (h.querySelector(".w")) return;
+      var text = h.textContent.trim();
+      h.setAttribute("aria-label", text);
+      var wrap = document.createElement("span");
+      wrap.setAttribute("aria-hidden", "true");
+      text.split(/\s+/).forEach(function (w, i) {
+        var span = document.createElement("span");
+        span.className = "w";
+        span.style.setProperty("--i", i);
+        span.textContent = w;
+        if (i) wrap.appendChild(document.createTextNode(" "));
+        wrap.appendChild(span);
+      });
+      h.textContent = "";
+      h.appendChild(wrap);
+    });
+    // "Atrás" deals the previous card from the left; everything else
+    // arrives from the right.
+    var form = document.getElementById("step-form");
+    var dir = null;
+    try { dir = sessionStorage.getItem("saphi-guide-dir"); sessionStorage.removeItem("saphi-guide-dir"); } catch (e) { /* storage unavailable */ }
+    if (form && dir === "back") form.style.setProperty("--dx", "-24px");
+    var back = document.querySelector(".guide-nav a.btn");
+    if (back) {
+      back.addEventListener("click", function () {
+        try { sessionStorage.setItem("saphi-guide-dir", "back"); } catch (e) { /* storage unavailable */ }
+      });
+    }
   });
 })();

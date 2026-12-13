@@ -1065,16 +1065,14 @@ function openDetails() {
         </div>
       </div></div>
     </div>
-    <div class="disc" id="ref-disc">
-      <button class="disc-btn" data-act="disc-toggle" aria-expanded="false" aria-controls="ref-body">Referencias${icon("chev", "sm")}</button>
-      <div class="disc-body" id="ref-body"><div>
-        <div class="legend" style="flex-direction:column;align-items:flex-start;gap:10px;font-size:14px;padding-top:6px">
-          <span>${potGlyph()}En maceta: raíces y tierra aparte</span>
-          <span><i class="lg-issue">!</i>Necesita atención, tocala</span>
-          <span><i class="lg-good"></i>Buena pareja</span>
-          <span><i class="lg-sel"></i>Seleccionada</span>
-        </div>
-      </div></div>
+    <div class="ref-wrap">
+      <button class="disc-btn" data-act="ref-pop" aria-expanded="false" aria-controls="ref-pop">Referencias${icon("info", "sm")}</button>
+      <div class="legend ref-pop glass" id="ref-pop" role="note" aria-label="Referencias del plano">
+        <span>${potGlyph()}En maceta: raíces y tierra aparte</span>
+        <span><i class="lg-issue">!</i>Necesita atención, tocala</span>
+        <span><i class="lg-good"></i>Buena pareja</span>
+        <span><i class="lg-sel"></i>Seleccionada</span>
+      </div>
     </div>
     <div class="section">
       <h2>Riego</h2>
@@ -1085,15 +1083,29 @@ function openDetails() {
 }
 
 /* ---------- toast ---------- */
-let toastT;
+// The page-wide toast lives in base.html / app.js (window.SaphiToast).
 function toast(msg, action, actionLabel = "Deshacer") {
-  const el = $("#toast"), btn = $("#toast-act");
-  $("#toast-msg").textContent = msg;
-  btn.hidden = !action;
-  if (action) btn.textContent = actionLabel;
-  btn.onclick = action ? () => { action(); el.classList.remove("show"); } : null;
-  el.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("show"), action ? 4500 : 2400);
+  if (window.SaphiToast) window.SaphiToast(msg, action, actionLabel);
 }
+
+/* ---------- map key popover ---------- */
+// "Referencias" grows its popover from the button that opened it: the
+// transform-origin is the button's center, measured on open.
+function setRefPop(on) {
+  const pop = $("#ref-pop"), btn = $('[data-act="ref-pop"]');
+  if (!pop || !btn) return;
+  if (on) {
+    const wrap = pop.parentElement.getBoundingClientRect(), br = btn.getBoundingClientRect();
+    pop.style.transformOrigin = `${br.right - wrap.left - 22}px ${br.bottom - wrap.top - br.height / 2}px`;
+  }
+  pop.classList.toggle("open", on);
+  btn.setAttribute("aria-expanded", on);
+}
+document.addEventListener("pointerdown", (e) => {
+  const pop = $("#ref-pop");
+  if (pop && pop.classList.contains("open") && !e.target.closest("#ref-pop, [data-act=\"ref-pop\"]")) setRefPop(false);
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") setRefPop(false); });
 
 /* ---------- actions ---------- */
 function defaultPot(p) { const c = cat(p); return clamp(Math.round(Math.max(p.sx, p.sy) * 0.6), 15, 60); }
@@ -1127,6 +1139,7 @@ document.addEventListener("click", (e) => {
         toast(`${The(c.slug)} quedó en el plano`);
         openPlant(res.placement.uid);
         plantIn(res.placement.uid);
+        window.SaphiSpark?.(document.querySelector(`.pl[data-uid="${res.placement.uid}"]`));
       });
       break;
     }
@@ -1183,6 +1196,7 @@ document.addEventListener("click", (e) => {
       });
       break;
     }
+    case "ref-pop": setRefPop(!$("#ref-pop")?.classList.contains("open")); break;
     case "disc-toggle": {
       const d = b.closest(".disc"); d.classList.toggle("open");
       b.setAttribute("aria-expanded", d.classList.contains("open")); break;
@@ -1250,7 +1264,44 @@ document.addEventListener("click", (e) => {
 });
 
 /* ---------- init ---------- */
+// /espacios/<id>/?vista=raices (the home card's "Ver raíces" door)
+// opens straight into the roots view.
+if (new URLSearchParams(location.search).get("vista") === "raices") viewMode = "roots";
 drawSpace();
+
+/* One-time hint pointing at "Ver raíces" on a first visit, so the
+   flagship view is found. It waits for the onboarding coach mark (its
+   own once-only flag) to be dismissed, shows once per device, and goes
+   away on its own, on tap, or when the roots view opens. */
+const HINT_KEY = "saphi-roots-hint";
+function rootsHint() {
+  let seen = true;
+  try { seen = !!localStorage.getItem(HINT_KEY); } catch (e) { /* private mode: skip the hint */ }
+  const rb = $("#roots-btn");
+  if (seen || !rb || viewMode === "roots") return;
+  try { localStorage.setItem(HINT_KEY, "1"); } catch (e) { /* private mode */ }
+  const tip = document.createElement("div");
+  tip.className = "roots-hint";
+  tip.setAttribute("role", "status");
+  tip.innerHTML = `${icon("sprout", "sm")}<span>Tocá <b>Ver raíces</b> para ver qué pasa bajo tierra</span>`;
+  rb.parentElement.appendChild(tip);
+  const bye = () => {
+    tip.classList.add("bye");
+    setTimeout(() => tip.remove(), reduceMotion() ? 0 : 200);
+    rb.removeEventListener("click", bye);
+  };
+  tip.addEventListener("click", bye);
+  rb.addEventListener("click", bye);
+  setTimeout(bye, 7000);
+}
+const coach = $("#coach");
+if (coach) {
+  new MutationObserver((_, obs) => {
+    if (!document.contains(coach)) { obs.disconnect(); rootsHint(); }
+  }).observe(coach.parentElement, { childList: true });
+} else {
+  rootsHint();
+}
 let resizeT;
 window.addEventListener("resize", () => {
   clearTimeout(resizeT);

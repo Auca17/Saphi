@@ -470,11 +470,11 @@ details.field.disclose[open] > summary.disclose-sum { grid-column: 1 / -1; }
 .done-list { padding: 2px 0 6px; }
 /* rows arriving past the first screen (Ver todas, tray) settle in with a
    short rise — capped stagger, transform+opacity only */
-.stg .row:nth-child(n+4), .done-list .row { animation: row-in .3s var(--ease) both; }
-.stg .row:nth-child(5) { animation-delay: 40ms; }
-.stg .row:nth-child(6) { animation-delay: 80ms; }
-.stg .row:nth-child(7) { animation-delay: 120ms; }
-.stg .row:nth-child(n+8) { animation-delay: 160ms; }
+.stg.more .row:nth-child(n+4), .done-list .row { animation: row-in .3s var(--ease) both; }
+.stg.more .row:nth-child(5) { animation-delay: 40ms; }
+.stg.more .row:nth-child(6) { animation-delay: 80ms; }
+.stg.more .row:nth-child(7) { animation-delay: 120ms; }
+.stg.more .row:nth-child(n+8) { animation-delay: 160ms; }
 @keyframes row-in { from { opacity: 0; transform: translateY(-8px); } }
 /* counter tick when a check lands */
 #done-count.tick { display: inline-block; animation: tick .3s var(--ease); color: var(--leaf); }
@@ -498,7 +498,7 @@ details.field.disclose[open] > summary.disclose-sum { grid-column: 1 / -1; }
 .scrim.show { opacity: 1; transition: opacity .28s var(--ease); }
 .sheet {
   position: fixed; z-index: 31;
-  left: max(0px, calc(50% - 230px)); right: max(0px, calc(50% - 230px)); bottom: 0; max-height: 84%;
+  left: max(0px, calc(50% - var(--col-half, 230px))); right: max(0px, calc(50% - var(--col-half, 230px))); bottom: 0; max-height: 84%;
   display: flex; flex-direction: column;
   border-radius: 26px 26px 0 0; background: var(--glass-strong);
   -webkit-backdrop-filter: blur(28px) saturate(1.4); backdrop-filter: blur(28px) saturate(1.4);
@@ -529,13 +529,18 @@ details.field.disclose[open] > summary.disclose-sum { grid-column: 1 / -1; }
 .note { font-size: 12px; color: var(--ink-3); padding: 6px 10px; }
 .check {
   width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid var(--ink-3); display: grid; place-items: center; flex: none;
-  color: var(--paper); position: relative; transition: background-color .2s var(--ease), border-color .2s;
+  color: var(--paper); position: relative; transition: background-color .2s var(--ease), border-color .2s, transform .1s var(--ease);
 }
 .check::after { content: ""; position: absolute; inset: -9px; } /* 44px hit area */
 .check .ic { width: 14px; height: 14px; }
 .check path { stroke-dasharray: 1 2; stroke-dashoffset: 1; stroke-width: 2.2; }
 .check[aria-checked="true"] { background: var(--leaf); border-color: var(--leaf); }
 .check[aria-checked="true"] path { stroke-dashoffset: 0; }
+/* tap: the box squashes and the check draws itself in (app.js adds .just) */
+.check.just { animation: squash .12s ease-out; }
+.check.just path { animation: draw .2s .06s var(--ease) both; }
+@keyframes squash { 50% { transform: scale(1.14, .86); } }
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 .wx { display: flex; align-items: center; gap: 6px; }
 .wx .ic { color: var(--warn); }
 .todo-form { display: contents; } /* keep the .row flex layout around the check */
@@ -543,7 +548,11 @@ details.field.disclose[open] > summary.disclose-sum { grid-column: 1 / -1; }
 .small { font-size: 12px; }
 .more-btn { min-height: 44px; width: 100%; display: flex; align-items: center; justify-content: center; gap: 6px; color: var(--leaf); font-weight: 600; font-size: 14px; border-top: 1px solid var(--line); border-radius: 0 0 16px 16px; text-decoration: none; }
 .more-btn .up { transform: rotate(180deg); }
-.task-done h3 { text-decoration: line-through; text-decoration-color: var(--ink-3); color: var(--ink-3); }
+/* the strike-through fades in (line color + ink) while the row is
+   checked optimistically, before it folds into the tray */
+.row h3 { text-decoration: line-through; text-decoration-color: transparent; transition: color .3s var(--ease), text-decoration-color .3s var(--ease); }
+.task-done h3, .row.striking h3 { text-decoration-color: var(--ink-3); color: var(--ink-3); }
+.row.unstriking h3 { text-decoration-color: transparent; color: var(--ink); }
 .sow { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 8px; margin: 0 -2px; scroll-snap-type: x mandatory; }
 .sow a { scroll-snap-align: start; flex: none; display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px 0 10px; border-radius: 999px; white-space: nowrap; font-weight: 600; font-size: 14px; text-decoration: none; color: inherit; }
 .sow-art { width: 28px; height: 28px; display: grid; place-items: center; flex: none; }
@@ -624,8 +633,15 @@ details.field.disclose[open] > summary.disclose-sum { grid-column: 1 / -1; }
 .wx-bolt { animation: wx-bolt 3.2s ease-in-out 1 both; }
 @keyframes wx-bolt { 0%, 100% { opacity: .55; } 6% { opacity: 1; } 12% { opacity: .55; } }
 
-/* press feedback for every tappable control */
-:where(button, a.link, .btn):active:not(:disabled) { transform: scale(.96); }
+/* press feedback for every tappable control: a 100 ms squeeze, plus a
+   quiet background on rows that are links (hover devices only) */
+:where(button, a.link, .btn, a.icon-btn, a.chip, .nav a, a.fday, .sow a, a.space-row, .more-btn, .home-space a, summary, label.consent, .seg a) {
+  transition: transform .1s var(--ease), background-color .15s, color .15s;
+}
+:where(button, a.link, .btn, a.icon-btn, a.chip, .nav a, a.fday, .sow a, a.space-row, .more-btn, .home-space a, summary, label.consent, .seg a):active:not(:disabled) { transform: scale(.96); }
+@media (hover: hover) {
+  .stg > .row:hover, .done-list > .row:hover, .more-btn:hover, .sow a:hover { background: color-mix(in srgb, var(--line) 70%, transparent); }
+}
 :where(button, a, label) { -webkit-tap-highlight-color: transparent; }
 
 @media (prefers-reduced-motion: reduce) {
@@ -667,3 +683,150 @@ details.field.disclose[open] > summary.disclose-sum { grid-column: 1 / -1; }
 /* Local demo only (DEBUG): the login code shown on screen */
 .demo-code { padding: 10px 14px; border-radius: 12px; background: var(--warn-bg, rgba(154,96,14,.1)); font-size: 14px; }
 .demo-code b { font-size: 18px; letter-spacing: .12em; }
+
+/* ---------------------------------------------------------------------
+   UX parity with the prototype (feat/ux-parity): toast, peak-end done
+   moment, click spark, list stagger, scroll-driven reveal, compact
+   appbar, animated disclosures, home space cards, desktop column.
+   Motion is transform/opacity (+ the documented filter blur-in), and
+   every piece is switched off in the reduced-motion block at the end.
+   --------------------------------------------------------------------- */
+
+/* the whole ground eases between day and night */
+.panel, .nav { transition: background-color .6s var(--ease), border-color .6s var(--ease); }
+
+/* toast: one per page, slides from the top; optional "Deshacer" */
+.toast {
+  position: fixed; z-index: 40; left: 50%; top: max(14px, env(safe-area-inset-top, 0px)); transform: translate(-50%, -160%);
+  display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 16px; min-height: 52px; border-radius: 999px;
+  background: var(--ink); color: var(--paper); font-size: 15px; font-weight: 500; max-width: calc(100% - 32px);
+  transition: transform .4s var(--ease); box-shadow: var(--shadow); pointer-events: none;
+}
+.toast:not(.show) { visibility: hidden; transition: transform .25s var(--ease-in), visibility 0s .25s; }
+.toast.show { transform: translate(-50%, 0); visibility: visible; pointer-events: auto; }
+.toast button { min-height: 36px; padding: 0 14px; border-radius: 999px; background: color-mix(in srgb, var(--paper) 16%, transparent); font-weight: 600; position: relative; }
+.toast button::after { content: ""; position: absolute; inset: -4px -2px; } /* 44 px target */
+.toast button[hidden] { display: none; }
+
+/* peak-end: the day's last task — a glass pill, the ring pops and the
+   check draws itself */
+.done-moment {
+  position: fixed; z-index: 45; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 76px);
+  display: flex; align-items: center; gap: 12px; padding: 10px 20px 10px 10px; border-radius: 999px; background: var(--glass-strong);
+  opacity: 0; visibility: hidden; transform: translate(-50%, -8px) scale(.96); pointer-events: none;
+  transition: opacity .15s var(--ease-in), transform .15s var(--ease-in), visibility 0s .15s;
+}
+.done-moment.show { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition: opacity .2s var(--ease), transform .3s var(--ease), visibility 0s; }
+.done-moment .ring { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--leaf); color: var(--paper); flex: none; }
+.done-moment .ring svg { width: 26px; height: 26px; }
+.done-moment path { stroke-dasharray: 1 2; stroke-dashoffset: 0; stroke-width: 2.4; }
+.done-moment.show .ring { animation: pop .4s var(--ease) both; }
+.done-moment.show path { animation: draw .6s .12s var(--ease) both; }
+@keyframes pop { from { transform: scale(.6); } 60% { transform: scale(1.12); } to { transform: none; } }
+.done-moment b { font-family: var(--f-display); font-weight: 650; font-size: 17px; text-wrap: balance; }
+
+/* click spark (decorative, aria-hidden): 8 short dashes burst out */
+.spark { position: fixed; z-index: 60; width: 0; height: 0; pointer-events: none; }
+.spark i { position: absolute; left: -1px; top: -3.5px; width: 2px; height: 7px; border-radius: 1px; background: var(--leaf); transform: rotate(var(--a)) translateY(-15px); animation: spark .35s var(--ease) forwards; }
+@keyframes spark { to { opacity: 0; transform: rotate(var(--a)) translateY(-25px) scaleY(.3); } }
+
+/* list stagger on view entry: 40 ms apart, capped at the 6th item
+   (app.js drops .enter after the entrance so later rows don't replay) */
+@keyframes item-in { from { opacity: 0; transform: translateY(6px); } }
+.view.enter .stg > * { animation: item-in .22s var(--ease) both; }
+.view.enter .stg > :nth-child(2) { animation-delay: 40ms; }
+.view.enter .stg > :nth-child(3) { animation-delay: 80ms; }
+.view.enter .stg > :nth-child(4) { animation-delay: 120ms; }
+.view.enter .stg > :nth-child(5) { animation-delay: 160ms; }
+.view.enter .stg > :nth-child(n+6) { animation-delay: 200ms; }
+
+/* scroll-driven blur-in of sections, only where supported; elsewhere
+   (and under reduced motion) everything is simply visible */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .view > .section ~ .section { animation: blur-in linear both; animation-timeline: view(); animation-range: entry 0% entry 60%; }
+  }
+}
+@keyframes blur-in { from { filter: blur(5px); opacity: .55; } to { filter: none; opacity: 1; } }
+
+/* compact appbar: the page title stays in flow; once the screen
+   scrolls, a glass bar with the small title slides down from the top
+   (transform/opacity only, so the content never shifts) */
+.mini-bar {
+  position: fixed; z-index: 15; top: 0; left: 50%; width: min(var(--col, 460px), 100%);
+  display: flex; align-items: center; gap: 8px; min-height: 52px;
+  padding: max(8px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 8px max(16px, env(safe-area-inset-left, 0px));
+  background: var(--glass-strong); border-bottom: 1px solid var(--line); border-radius: 0 0 18px 18px;
+  -webkit-backdrop-filter: blur(18px) saturate(1.3); backdrop-filter: blur(18px) saturate(1.3);
+  box-shadow: 0 10px 24px -20px rgba(0,0,0,.4);
+  transform: translate(-50%, -110%); opacity: 0; visibility: hidden; cursor: pointer;
+  transition: transform .2s var(--ease-in), opacity .15s var(--ease-in), visibility 0s .2s;
+}
+.mini-bar.show { transform: translate(-50%, 0); opacity: 1; visibility: visible; transition: transform .28s var(--ease), opacity .2s var(--ease), visibility 0s; }
+.mini-bar b, .mini-bar span { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; min-width: 0; }
+.mini-bar b { font-family: var(--f-display); font-weight: 650; font-size: 18px; letter-spacing: -0.01em; flex: none; max-width: 60%; }
+.mini-bar span { color: var(--ink-2); font-size: 15px; }
+.appbar h1 { transform-origin: left center; transition: opacity .2s var(--ease), transform .2s var(--ease); }
+.appbar.stuck h1 { opacity: .25; transform: scale(.96); }
+
+/* disclosures: grid-template-rows 0fr -> 1fr (interruptible), the
+   chevron/plus turns; engines without ::details-content just snap */
+@supports selector(::details-content) {
+  .done-box::details-content, details.section.disclose::details-content, .coll-more::details-content {
+    display: grid; grid-template-rows: 0fr;
+    transition: grid-template-rows .15s var(--ease-in), content-visibility .15s allow-discrete;
+  }
+  .done-box[open]::details-content, details.section.disclose[open]::details-content, .coll-more[open]::details-content {
+    grid-template-rows: 1fr; transition: grid-template-rows .24s var(--ease), content-visibility .24s allow-discrete;
+  }
+  .done-box > .done-list, details.section.disclose > form, .coll-more > .herb { min-height: 0; overflow: hidden; }
+}
+.disclose > summary.disclose-sum .ic { transition: transform .2s var(--ease); }
+.disclose[open] > summary.disclose-sum .ic { transform: rotate(45deg); }
+
+/* weather strip: alert days read as a tinted chip with a small tag */
+.fday .tag { display: inline-block; padding: 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--warn) 16%, transparent); line-height: 1.4; }
+a.fday { transition: background-color .15s, transform .1s var(--ease); }
+
+/* home: the spaces as cards — a live top-down plan, the name, and a
+   labeled door into "Ver raíces" */
+.home-spaces { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(168px, 46%); gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 2px 2px 14px; margin: 0 -2px; }
+.home-spaces:has(> :only-child) { grid-auto-columns: 100%; }
+.home-space { scroll-snap-align: start; border-radius: var(--r-lg); padding: 10px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.hs-open { display: flex; flex-direction: column; gap: 8px; text-decoration: none; color: inherit; border-radius: 16px; }
+.hs-thumb { height: 120px; border-radius: 14px; background: var(--paper-2); border: 1px solid var(--line); padding: 6px; display: block; overflow: hidden; }
+.hs-thumb svg { width: 100%; height: 100%; display: block; }
+.hs-open h3 { font-size: 15px; padding: 0 4px; overflow-wrap: anywhere; }
+.hs-roots {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 14px;
+  border-radius: 999px; background: var(--good-bg); color: var(--forest); font-weight: 600; font-size: 14px; text-decoration: none;
+}
+@media (hover: hover) {
+  .hs-open:hover .hs-thumb { border-color: color-mix(in srgb, var(--leaf) 40%, var(--line)); }
+  .hs-roots:hover { background: color-mix(in srgb, var(--good) 18%, transparent); }
+}
+
+/* desktop: not a phone strip in a void — a comfortable centered column,
+   a slightly larger type scale, sheets and nav that follow the column */
+:root { --col: 460px; --col-half: 230px; }
+@media (width >= 900px) {
+  :root { --col: 560px; --col-half: 280px; }
+  .app { max-width: 560px; }
+  body { font-size: 16px; }
+  .screens { padding-block: 36px 40px; }
+  .has-nav .screens { padding-bottom: 120px; }
+  .nav { width: min(536px, calc(100% - 24px)); }
+  h1 { font-size: 34px; }
+  h2 { font-size: 21px; }
+  .row .grow p, .muted, .fday span, .trio span, .note, .week-note, .field label, .field .hint { font-size: 15px; }
+  .fday b { font-size: 15px; }
+  .home-spaces { grid-auto-columns: minmax(200px, 48%); }
+  .hs-thumb { height: 150px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .check.just, .check.just path, .done-moment, .done-moment.show .ring, .done-moment.show path,
+  .spark, .toast, .mini-bar, .view.enter .stg > *, .appbar h1 { animation: none !important; transition: none !important; }
+  .spark { display: none; }
+  :where(button, a.link, .btn, a.icon-btn, a.chip, .nav a, a.fday, .sow a, a.space-row, .more-btn, .home-space a, summary, label.consent, .seg a):active:not(:disabled) { transform: none; }
+}
