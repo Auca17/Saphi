@@ -5,6 +5,7 @@ Two screens, /entrar/ and /entrar/codigo/. The pending email and a validated
 flow reveals whether an email already has an account.
 """
 
+from django.conf import settings
 from django.contrib.auth import get_user_model, login, logout
 from django.http import HttpResponse
 from django.shortcuts import redirect, render
@@ -20,6 +21,7 @@ from .rate_limit import client_ip, code_request_limited, verify_attempt_limited
 User = get_user_model()
 
 PENDING_EMAIL_KEY = "accounts_pending_email"
+DEMO_CODE_KEY = "accounts_demo_code"
 NEXT_KEY = "accounts_next"
 
 TOO_MANY_REQUESTS = _("Demasiados intentos. Esperá unos minutos y probá de nuevo.")
@@ -67,6 +69,10 @@ def entrar(request):
             if not User.objects.filter(email=email, is_active=False).exists():
                 code = EmailLoginCode.issue(email)
                 send_login_code(email, code)
+                if settings.DEBUG:
+                    # Local demo only: there is no mail provider, so the
+                    # code page shows it. Never set when DEBUG is off.
+                    request.session[DEMO_CODE_KEY] = code
             request.session[PENDING_EMAIL_KEY] = email
             return _redirect(request, "/entrar/codigo/")
 
@@ -100,6 +106,7 @@ def codigo(request):
                 if created:
                     send_welcome(user)
                 request.session.pop(PENDING_EMAIL_KEY, None)
+                request.session.pop(DEMO_CODE_KEY, None)
                 next_url = request.session.pop(NEXT_KEY, "")
                 return _redirect(request, next_url or "/inicio/")
             # deactivated after the code was issued — never log in
@@ -107,7 +114,12 @@ def codigo(request):
         error = TOO_MANY_REQUESTS if result == EmailLoginCode.Result.LOCKED else INVALID_CODE
 
     template = "accounts/_code_form.html" if _is_htmx(request) else "accounts/codigo.html"
-    return render(request, template, {"email": email, "form": form, "error": error})
+    demo_code = request.session.get(DEMO_CODE_KEY) if settings.DEBUG else None
+    return render(
+        request,
+        template,
+        {"email": email, "form": form, "error": error, "demo_code": demo_code},
+    )
 
 
 @require_POST

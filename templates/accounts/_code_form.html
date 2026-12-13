@@ -2,6 +2,9 @@
 <form method="post" action="{% url "login-code" %}" id="code-form" class="form"
       hx-post="{% url "login-code" %}" hx-target="#code-box" hx-swap="innerHTML">
   {% csrf_token %}
+  {% if demo_code %}
+  <p class="demo-code" data-demo-code>{% translate "Modo demo, sin mail:" %} <b class="mono">{{ demo_code }}</b></p>
+  {% endif %}
   <div class="field full">
     <label for="id_code">{% translate "El código" %}</label>
     <input type="text" name="code" id="id_code" class="code-input" required

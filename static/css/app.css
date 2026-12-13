@@ -663,3 +663,7 @@ details.field.disclose[open] > summary.disclose-sum { grid-column: 1 / -1; }
 .tl-sum { border-top: 1px solid var(--line); padding-top: 10px; }
 .tl-sum h3 { font-size: 13px; color: var(--ink-2); }
 .tl-sum p { font-size: 14px; margin-top: 4px; }
+
+/* Local demo only (DEBUG): the login code shown on screen */
+.demo-code { padding: 10px 14px; border-radius: 12px; background: var(--warn-bg, rgba(154,96,14,.1)); font-size: 14px; }
+.demo-code b { font-size: 18px; letter-spacing: .12em; }
