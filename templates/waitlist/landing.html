@@ -1,44 +1,169 @@
 {% extends "base.html" %}
-{% load i18n art_tags static %}
+{% load i18n art_tags waitlist_tags static %}
 
 {% block app_class %}pub pub-landing{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'css/public.css' %}">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/public.css' %}">
+<script src="{% static 'js/public.js' %}" defer></script>{% endblock %}
 
 {% block content %}
-<header class="brand">
+{% comment %}Landing v2: a short scroll story. 1 hero (living patio) ->
+2 the soil opens and roots grow with the scroll; five one-line captions
+hint at what goes wrong the first year -> 3 the turn: the real product
+pieces -> 4 Mendoza -> 5 download for Android, iOS waitlist.
+The BUILD.md M1 copy (title, subtitle, benefit titles, form) is pinned in
+apps/waitlist/tests/test_landing_art.py.{% endcomment %}
+<header class="brand lv-sec">
   <span class="mark" aria-hidden="true"><svg class="ic"><use href="#i-leaf"/></svg></span>
   <b>Saphi</b>
 </header>
 
-{% if nursery %}
-<p><span class="reco"><svg class="ic sm" aria-hidden="true"><use href="#i-check"/></svg>
-  {% blocktranslate with name=nursery.name %}Te lo recomienda {{ name }}{% endblocktranslate %}
-</span></p>
-{% endif %}
-
-<section class="section">
-  <h1>{% translate "Planificá tu patio y enterate qué hacer cuando viene granizo" %}</h1>
-  <p class="muted">{% translate "Saphi te ayuda a elegir qué plantar, dónde, y cómo cuidarlo con el clima de Mendoza. Es gratis." %}</p>
+<section class="lv-hero lv-sec" aria-labelledby="lv-title">
+  <div class="lv-hero-copy">
+    {% if nursery %}
+    <p><span class="reco"><svg class="ic sm" aria-hidden="true"><use href="#i-check"/></svg>
+      {% blocktranslate with name=nursery.name %}Te lo recomienda {{ name }}{% endblocktranslate %}
+    </span></p>
+    {% endif %}
+    <h1 id="lv-title">{% translate "Planificá tu patio y enterate qué hacer cuando viene granizo" %}</h1>
+    <p class="lv-lede">{% translate "Saphi te ayuda a elegir qué plantar, dónde, y cómo cuidarlo con el clima de Mendoza. Es gratis." %}</p>
+    <p class="lv-actions">
+      <a class="btn primary lv-cta" href="#descargar"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>{% translate "Descargar para Android" %}</a>
+      <span class="lv-note">{% translate "iPhone: muy pronto" %}</span>
+    </p>
+  </div>
+  <div class="patio" data-lv-wind>{% patio_scene 520 %}</div>
 </section>
 
-<div class="patio">{% patio_scene %}</div>
-
-<section class="panel glass">
-  {% include "waitlist/_signup_box.html" %}
+<section class="lv-story lv-sec" aria-labelledby="lv-story-h">
+  <div class="lv-ground">
+    <h2 class="lv-kicker" id="lv-story-h">{% translate "El primer año, en casi todos los patios" %}</h2>
+    <div class="lv-roots" data-lv-roots>{% landing_roots %}</div>
+    {% landing_beat_tops as tops %}
+    <ol class="lv-beats">
+      <li class="lv-beat" style="--at:{{ tops.0 }}">
+        <span class="lv-fig" aria-hidden="true">{% plant_art "lavandula-angustifolia" "flor" size=40 %}</span>
+        <p class="lv-cap">{% translate "La lavanda pedía sol. Le tocó la sombra." %}</p>
+      </li>
+      <li class="lv-beat" style="--at:{{ tops.1 }}">
+        <span class="lv-fig lv-wx" aria-hidden="true">{% include "weather/_wx_icon.html" with icon="wx-zonda" only %}</span>
+        <p class="lv-cap">{% translate "Un día de Zonda y el tomate amaneció seco." %}</p>
+      </li>
+      <li class="lv-beat" style="--at:{{ tops.2 }}">
+        <span class="lv-fig lv-wx" aria-hidden="true">{% include "weather/_wx_icon.html" with icon="wx-hail" only %}</span>
+        <p class="lv-cap">{% translate "Diez minutos de granizo y chau lechugas." %}</p>
+      </li>
+      <li class="lv-beat" style="--at:{{ tops.3 }}">
+        <span class="lv-fig lv-wx" aria-hidden="true">{% include "weather/_wx_icon.html" with icon="wx-frost" only %}</span>
+        <p class="lv-cap">{% translate "La helada llegó una semana antes." %}</p>
+      </li>
+      <li class="lv-beat lv-beat-knot" style="--at:{{ tops.4 }}">
+        <span class="lv-fig lv-wx" aria-hidden="true"><svg class="ic"><use href="#i-sprout"/></svg></span>
+        <p class="lv-cap">{% translate "Y abajo, sin que se vea, dos raíces se pelean." %}</p>
+      </li>
+    </ol>
+  </div>
 </section>
 
-<section class="panel glass" aria-label="{% translate "Qué hace Saphi" %}">
-  <div class="benefit">
-    <span class="bfig" aria-hidden="true">{% scale_grid %}</span>
-    <p>{% translate "Tu espacio a escala" %}</p>
+<section class="lv-turn lv-sec" aria-labelledby="lv-turn-h">
+  <div class="lv-turn-head">
+    <h2 id="lv-turn-h">{% translate "Saphi te lo muestra antes de que pase." %}</h2>
+    <p class="muted">{% translate "Lo mismo que vas a ver en la app." %}</p>
   </div>
-  <div class="benefit">
-    <span class="bfig wx-trio" aria-hidden="true">{% include "weather/_wx_icon.html" with icon="wx-hail" size="sm" only %}{% include "weather/_wx_icon.html" with icon="wx-zonda" size="sm" only %}{% include "weather/_wx_icon.html" with icon="wx-frost" size="sm" only %}</span>
-    <p>{% translate "Avisos de granizo, Zonda y helada" %}</p>
+
+  <div class="lv-mocks">
+    <figure class="lv-mock lv-mock-plan glass" data-lv-reveal>
+      <div class="lv-screen">
+        <svg class="lv-plan" viewBox="0 0 260 160" role="img"
+             aria-label="{% translate "Un cantero visto desde arriba: el zapallito se corre 50 cm y deja de pisar al tomate" %}">
+          <rect x="4" y="4" width="252" height="152" rx="14" fill="var(--bed)" stroke="var(--bed-edge)" stroke-width="1.4"/>
+          <path d="M44 4v152M84 4v152M124 4v152M164 4v152M204 4v152M4 44h252M4 84h252M4 124h252" stroke="var(--bed-line)" stroke-width="1"/>
+          <g class="lv-fp">
+            <circle cx="78" cy="80" r="42" fill="var(--good-bg)" stroke="var(--leaf)" stroke-width="1.4" stroke-dasharray="4 3"/>
+            {% top_marker "solanum-lycopersicum" 78 80 46 %}
+          </g>
+          <g class="lv-fp lv-fp-move">
+            <circle class="lv-fp-bad" cx="128" cy="84" r="40" fill="var(--crit-bg)" stroke="var(--crit)" stroke-width="1.4" stroke-dasharray="4 3"/>
+            <circle class="lv-fp-ok" cx="128" cy="84" r="40" fill="var(--good-bg)" stroke="var(--leaf)" stroke-width="1.4" stroke-dasharray="4 3"/>
+            {% top_marker "cucurbita-pepo" 128 84 44 %}
+          </g>
+          <g class="lv-measure" stroke="var(--ink-3)" stroke-width="1.2" stroke-linecap="round" fill="none">
+            <path d="M132 142h52M132 138v8M184 138v8"/>
+          </g>
+          <text class="lv-measure" x="158" y="134" text-anchor="middle" font-size="11" font-weight="600" fill="var(--ink-2)">50 cm</text>
+        </svg>
+        <div class="lv-plan-bar">
+          <span class="lv-tool"><svg class="ic sm" aria-hidden="true"><use href="#i-sprout"/></svg>{% translate "Ver raíces" %}</span>
+          <p class="lv-tip-msg"><svg class="ic sm" aria-hidden="true"><use href="#i-check"/></svg>{% translate "Corré el zapallito 50 cm y entran los dos." %}</p>
+        </div>
+      </div>
+      <figcaption><span class="bfig" aria-hidden="true">{% scale_grid 36 %}</span>{% translate "Tu espacio a escala" %}</figcaption>
+    </figure>
+
+    <figure class="lv-mock lv-mock-alert glass" data-lv-reveal>
+      <div class="lv-screen">
+        <div class="forecast lv-days" aria-hidden="true">
+          <span class="fday"><b>{% translate "Mié" %}</b>{% include "weather/_wx_icon.html" with icon="wx-sun" only %}<span class="num">31° / 16°</span></span>
+          <span class="fday alert"><b>{% translate "Jue" %}</b>{% include "weather/_wx_icon.html" with icon="wx-hail" only %}<span class="tag">{% translate "Granizo" %}</span></span>
+          <span class="fday"><b>{% translate "Vie" %}</b>{% include "weather/_wx_icon.html" with icon="wx-cloud" only %}<span class="num">24° / 12°</span></span>
+        </div>
+        <p class="lv-alert-msg"><svg class="ic sm" aria-hidden="true"><use href="#i-alert"/></svg>{% translate "Jueves a la tarde: tapá las lechugas." %}</p>
+      </div>
+      <figcaption><span class="bfig lv-wx" aria-hidden="true">{% include "weather/_wx_icon.html" with icon="wx-zonda" only %}</span>{% translate "Avisos de granizo, Zonda y helada" %}</figcaption>
+    </figure>
+
+    <figure class="lv-mock lv-mock-sheet glass" data-lv-reveal>
+      <div class="lv-screen">
+        <div class="lv-sheet-head">
+          <span class="lv-sheet-art" aria-hidden="true">{% plant_art "solanum-lycopersicum" "fruto" size=56 %}</span>
+          <div>
+            <p class="lv-sheet-name">{% translate "Tomate" %}</p>
+            <p class="muted">{% translate "Sembralo en septiembre" %}</p>
+          </div>
+        </div>
+        <ol class="lv-stages" aria-label="{% translate "Cómo crece" %}">
+          <li>{% plant_art "solanum-lycopersicum" "brote" size=56 %}<span>{% translate "Brote" %}</span></li>
+          <li>{% plant_art "solanum-lycopersicum" "crecimiento" size=56 %}<span>{% translate "Crece" %}</span></li>
+          <li>{% plant_art "solanum-lycopersicum" "flor" size=56 %}<span>{% translate "Flor" %}</span></li>
+          <li class="is-now">{% plant_art "solanum-lycopersicum" "fruto" size=56 %}<span>{% translate "Cosecha" %}</span></li>
+        </ol>
+      </div>
+      <figcaption><span class="bfig" aria-hidden="true">{% sow_strip 48 %}</span>{% translate "Qué sembrar cada mes" %}</figcaption>
+    </figure>
   </div>
-  <div class="benefit">
-    <span class="bfig" aria-hidden="true">{% sow_strip %}</span>
-    <p>{% translate "Qué sembrar cada mes" %}</p>
+</section>
+
+<section class="lv-local lv-sec" aria-labelledby="lv-local-h">
+  <span class="lv-natives" aria-hidden="true">{% plant_art "nassella-tenuissima" "flor" size=48 %}{% plant_art "passiflora-caerulea" "flor" size=48 %}{% plant_art "erythrina-crista-galli" "flor" size=48 %}</span>
+  <div>
+    <h2 id="lv-local-h">{% translate "Hecho en Mendoza" %}</h2>
+    <p class="muted">{% translate "Con el clima de tu zona, de Capital a San Rafael, y plantas nativas como la flechilla y el mburucuyá." %}</p>
+  </div>
+</section>
+
+<section class="lv-final lv-sec" id="descargar" aria-labelledby="lv-final-h">
+  <div class="lv-get glass">
+    <span class="lv-appicon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 19.5C5 11 10 5 19.5 4.5 19.5 14 14 19 5 19.5z" fill="currentColor"/><path d="M5 19.5 13.5 11" fill="none" stroke="#F4F8F3" stroke-width="1.6" stroke-linecap="round"/></svg></span>
+    <h2 id="lv-final-h">{% translate "Llevá tu patio en el celular" %}</h2>
+    <p class="muted">{% translate "Gratis. Se instala desde Chrome, sin ocupar lugar." %}</p>
+    <button type="button" class="btn primary lv-cta lv-cta-big" data-install-app>
+      <svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>{% translate "Descargar para Android" %}
+    </button>
+    <p class="lv-installed" data-install-done hidden>{% translate "¡Listo! Ya está en tu pantalla de inicio." %}</p>
+  </div>
+
+  <div class="lv-ios">
+    <h3>{% translate "iPhone: muy pronto" %}</h3>
+    <p class="muted">{% translate "Dejanos tu contacto y te avisamos cuando esté." %}</p>
+    {% include "waitlist/_signup_box.html" %}
+  </div>
+
+  <div class="lv-help" id="install-help" role="dialog" aria-modal="false" aria-labelledby="lv-help-h" hidden>
+    <h3 id="lv-help-h">{% translate "Instalala en dos pasos" %}</h3>
+    <ol>
+      <li>{% translate "En Chrome, tocá el menú ⋮ de arriba a la derecha." %}</li>
+      <li>{% translate "Elegí «Agregar a pantalla de inicio»." %}</li>
+    </ol>
+    <button type="button" class="btn lv-help-close" data-install-close>{% translate "Entendido" %}</button>
   </div>
 </section>
 
