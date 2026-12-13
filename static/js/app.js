@@ -51,6 +51,12 @@
     setTimeout(function () { s.remove(); }, 400);
   }
   window.SaphiSpark = spark;
+  // Primary actions spark where they are tapped (task checks spark from
+  // the submit handler below, only when the task becomes done).
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest(".btn.primary, .tool.primary, .hs-roots, .tool.tag");
+    if (b && !b.disabled) spark(b);
+  });
 
   // Peak-end: a short check-drawing moment when the day's last task is done.
   var doneT;

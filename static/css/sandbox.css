@@ -54,6 +54,9 @@
 .lbl-leader { stroke: var(--ink-3); stroke-dasharray: 2 2; opacity: .7; }
 .ruler { font-family: var(--f-mono); fill: var(--ink-3); }
 .dragging .issue-layer { opacity: 0; }
+/* problem zones fade in once per draw so the eye finds them */
+.issue-zone { animation: zone-in .4s var(--ease) both; }
+@keyframes zone-in { from { opacity: 0; } }
 .issue-layer { transition: opacity .2s; pointer-events: none; }
 .shade-layer { pointer-events: none; }
 .sel-ring { stroke: var(--ink); fill: none; }
@@ -259,8 +262,27 @@ select.input { height: 44px; border-radius: 12px; border: 1px solid var(--line);
   .pl.planted .pl-b, .pair-clip, .roots.reveal .soil-band,
   .roots.reveal .rt-clip, #undo-btn.rewinding .ic, .disc-btn .ic,
   .disc-body, .disc-body > div, .disc.open .disc-body, .disc.open .disc-body > div,
-  .switch, .switch::after, .toast, .ref-pop, .ref-pop.open, .roots-hint, .roots-hint.bye {
+  .switch, .switch::after, .toast, .issue-zone, .ref-pop, .ref-pop.open, .roots-hint, .roots-hint.bye {
     animation: none !important;
     transition: none !important;
   }
+}
+
+/* desktop: comfortable reading sizes for the plan's small print, and a
+   two-pane sandbox — the sheet docks beside the plan instead of
+   covering it (the scrim stays, transparent, so a click outside closes) */
+@media (width >= 900px) {
+  .roots-note, .roots-legend, .rt-row .grow span, .stat .label, .stat .sub, .legend { font-size: 14px; }
+  .roots-legend .mono { font-size: 13px; }
+}
+@media (width >= 1400px) {
+  .scrim, .scrim.show { background: transparent; }
+  .sheet {
+    left: calc(50% + var(--col-half) + 16px); right: auto; top: 24px; bottom: 24px; max-height: none;
+    width: min(400px, calc(50% - var(--col-half) - 32px));
+    border-radius: 26px; border-bottom: 1px solid var(--glass-edge); box-shadow: var(--shadow);
+    transform: translateX(calc(100% + 40px));
+  }
+  .sheet.full { height: auto; }
+  .sheet .grab { visibility: hidden; height: 12px; }
 }

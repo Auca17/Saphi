@@ -211,6 +211,50 @@ async function undo() {
 }
 function updateUndoBtn() { const b = $("#undo-btn"); if (b) b.disabled = !history.length; }
 
+/* ---------- problem zones ---------- */
+/* WHERE the problem is, drawn on the bed: for a two-plant issue (too
+   close, competing roots, allelopathy...) the overlap of their footprints
+   — each grown by a margin so a near miss still shows — is hatched; a
+   one-plant issue (sun, soil, invasive) hatches that plant's footprint
+   ring. Lives in .issue-layer, so it fades out while dragging. */
+const ZONE_GROW = 1.18;
+const zoneIssues = () => issues.filter((it) => it.sev !== "good" && plantByUid(it.a) && plantByUid(it.b));
+const zEll = (p, k = ZONE_GROW) => `cx="${p.x}" cy="${p.y}" rx="${(p.sx / 2) * k}" ry="${(p.sy / 2) * k}"`;
+function issueZoneClips() {
+  let s = "";
+  zoneIssues().forEach((it, i) => {
+    if (it.a !== it.b) s += `<clipPath id="izc${i}"><ellipse ${zEll(plantByUid(it.a))}/></clipPath>`;
+  });
+  return s;
+}
+function issueZones(px) {
+  let s = "";
+  zoneIssues().forEach((it, i) => {
+    const k = it.sev === "crit" ? "c" : "w";
+    const col = it.sev === "crit" ? "var(--crit)" : "var(--warn)";
+    const A = plantByUid(it.a), B = plantByUid(it.b);
+    let zone;
+    if (it.a === it.b) {
+      zone = `<ellipse ${zEll(A, 1.1)} fill="url(#iz-${k})" stroke="${col}" stroke-width="${1.2 * px}" stroke-dasharray="${4 * px} ${3 * px}"/>`;
+    } else {
+      const ra = Math.max(A.sx, A.sy) / 2, rb = Math.max(B.sx, B.sy) / 2;
+      const d = Math.hypot(B.x - A.x, B.y - A.y);
+      if (d < (ra + rb) * ZONE_GROW) {
+        // footprints (nearly) touch: hatch their shared lens
+        zone = `<ellipse ${zEll(B)} clip-path="url(#izc${i})" fill="url(#iz-${k})" stroke="${col}" stroke-width="${1.5 * px}"/>`;
+      } else {
+        // apart (e.g. a spreader's roots reaching over): hatch the band
+        // of soil between the two footprints
+        const ang = (Math.atan2(B.y - A.y, B.x - A.x) * 180 / Math.PI).toFixed(2);
+        const w = Math.min(ra, rb) * 1.1, len = d - ra - rb + w;
+        zone = `<rect x="${A.x + ra - w / 2}" y="${A.y - w / 2}" width="${Math.max(len, w)}" height="${w}" rx="${w / 2}" transform="rotate(${ang} ${A.x} ${A.y})" fill="url(#iz-${k})" stroke="${col}" stroke-width="${1.2 * px}" stroke-dasharray="${4 * px} ${3 * px}"/>`;
+      }
+    }
+    s += `<g class="issue-zone">${zone}</g>`;
+  });
+  return s;
+}
+
 /* ---------- top view ---------- */
 function sandboxSVG(scale) {
   const pad = { l: 26 / scale, t: 22 / scale, r: 4 / scale, b: 4 / scale };
@@ -222,6 +266,11 @@ function sandboxSVG(scale) {
   s += `<defs>`;
   if (showMinor) s += `<pattern id="gn" width="${space.cell}" height="${space.cell}" patternUnits="userSpaceOnUse"><path d="M${space.cell} 0H0V${space.cell}" fill="none" stroke="var(--bed-line)" stroke-width="${px}"/></pattern>`;
   s += `<pattern id="gM" width="100" height="100" patternUnits="userSpaceOnUse"><path d="M100 0H0V100" fill="none" stroke="var(--bed-major)" stroke-width="${px}"/></pattern>`;
+  // problem-zone hatch (warn / crit): diagonal ink on a tinted ground
+  for (const [k, col] of [["w", "var(--warn)"], ["c", "var(--crit)"]]) {
+    s += `<pattern id="iz-${k}" width="${8 * px}" height="${8 * px}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="${8 * px}" height="${8 * px}" fill="${col}" fill-opacity=".10"/><path d="M0 0V${8 * px}" stroke="${col}" stroke-opacity=".55" stroke-width="${2.2 * px}"/></pattern>`;
+  }
+  s += issueZoneClips();
   s += `</defs>`;
   const rr = 8 * px;
   s += `<rect x="0" y="0" width="${W}" height="${L}" rx="${rr}" fill="var(--bed)"/>`;
@@ -245,6 +294,7 @@ function sandboxSVG(scale) {
   }
   const flags = flagMap(issues);
   s += `<g class="issue-layer">`;
+  s += issueZones(px);
   let pairIdx = 0;
   for (const it of issues) {
     const A = plantByUid(it.a), B = plantByUid(it.b);

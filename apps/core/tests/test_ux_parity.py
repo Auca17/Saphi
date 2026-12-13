@@ -138,3 +138,18 @@ class TestTour:
         assert ".guide h1" in APP_JS
         onb = (ROOT / "static/css/onboarding.css").read_text(encoding="utf-8")
         assert "word-in" in onb
+
+
+class TestFounderMustHaves:
+    def test_primary_actions_and_checks_spark(self):
+        assert ".btn.primary, .tool.primary" in APP_JS
+        assert "if (willBe) spark(check)" in APP_JS
+
+    def test_sandbox_draws_where_the_problem_is(self):
+        """Pair issues hatch the footprints' overlap, single-plant issues
+        hatch the plant's ring — inside .issue-layer, hidden on drag."""
+        i = SANDBOX_JS.index('s += `<g class="issue-layer">`;')
+        assert "issueZones(px)" in SANDBOX_JS[i : i + 200]
+        assert 'clip-path="url(#izc' in SANDBOX_JS
+        css = (ROOT / "static/css/sandbox.css").read_text(encoding="utf-8")
+        assert ".dragging .issue-layer { opacity: 0; }" in css
