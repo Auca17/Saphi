@@ -85,9 +85,11 @@ def _check_stage(stage: str) -> None:
 
 
 def _ground() -> str:
+    """Soft ground shadow: a pale rim fading out around a deeper core under
+    the stem. Footprint stays 26 wide so silhouettes keep their room."""
     return (
-        f'<ellipse cx="60" cy="{SY + 2}" rx="26" ry="4" fill="var(--bed-edge)"/>'
-        f'<ellipse cx="60" cy="{SY + 1}" rx="15" ry="2.4" fill="var(--bed-line)"/>'
+        f'<ellipse cx="60" cy="{SY + 2}" rx="26" ry="4" fill="var(--bed-line)"/>'
+        f'<ellipse cx="60" cy="{SY + 1}" rx="16" ry="2.6" fill="var(--bed-edge)"/>'
     )
 
 

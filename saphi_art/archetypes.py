@@ -12,7 +12,7 @@ form for ornamentals).
 import math
 import zlib
 
-from saphi_art.parts import N, flower, fruit, leaf
+from saphi_art.parts import N, flower, fruit, leaf, limbs, mass, shade
 
 CX = 60
 SY = 136
@@ -215,127 +215,239 @@ def sprout(sp):
 
 
 # --- Trees --------------------------------------------------------------------
+#
+# A tree never jumps from twig to adult: ``crecimiento`` is its own staked
+# plantín (thin whip, a few twigs, a small crown) and ``flor``/``fruto`` are
+# the full adult. Wood is filled (``limbs``) so it stays under the crown;
+# the crown is a two-tone ``mass`` inside the lagging wind group.
+
+STAKE = "#B08B5E"
+BARK = "#4F3524"
+_CREST = (  # ceibo: a fat keel standing up between two flaring wing petals
+    "M0 0C-4-3-4-10 0-13 1-9 2-4 0 0ZM1-2C5-3 8-7 8-11 5-9 3-6 1-2Z"
+    "M-1-4C-5-5-8-9-7-13-4-10-2-8-1-4Z"
+)
+_LONG_POD = "M0 0c-4 6 2 12-2 20l2 1c4-8-2-14 2-21z"  # gleditsia: long twisted pod
 
 
-def _tree_spread(sp, stage, sc, cls, rng):
-    """Ceibo: irregular spreading crown, twisted trunk, red pea clusters."""
-    h = 96 * sp.height_ratio * sc
-    top = SY - h
-    out = [
-        f'<path d="M{CX} {SY}C{CX - 7} {N(SY - h * 0.35)} {CX + 6} {N(SY - h * 0.6)} '
-        f'{CX - 3} {N(SY - h * 0.75)}" stroke="{WOOD}" fill="none" stroke-width="5"/>',
-        _stem(CX - 2, SY - h * 0.55, CX - 22, SY - h * 0.85, 2.6, WOOD),
-        _stem(CX, SY - h * 0.62, CX + 24, SY - h * 0.88, 2.4, WOOD),
-    ]
-    crown_y = top + 14
-    for dx, dy, rx, ry in ((-31, 13, 19, 8), (0, -2, 26, 11), (31, 11, 19, 8)):
-        out.append(
-            f'<ellipse cx="{N(CX + dx)}" cy="{N(crown_y + dy)}" rx="{N(rx * min(1, sc + 0.2))}" '
-            f'ry="{N(ry * min(1, sc + 0.2))}" fill="{sp.leaf_color}" fill-opacity=".92" '
-            f'class="{cls}"/>'
+def _stake(top, x=CX + 6):
+    """Nursery stake with one tie back to the trunk: reads 'young tree'."""
+    return (
+        f'<path d="M{N(x)} {SY}V{N(top)}M{N(x)} {N(top + 7)}H{CX}" '
+        f'stroke="{STAKE}" fill="none" stroke-width="1.5"/>'
+    )
+
+
+def _at(path, color, pts, s, ang=0):
+    body = "".join(
+        f'<path d="{path}" transform="translate({N(x)} {N(y)})rotate({ang})scale({N(s)})"/>'
+        for x, y in pts
+    )
+    return f'<g fill="{color}">{body}</g>'
+
+
+def _ceibo(sp, stage, cls):
+    """Twisted leaning trunk, open spreading crown, crested red racemes."""
+    lc = sp.leaf_color
+    if stage == "crecimiento":
+        return (
+            _stake(SY - 44, CX + 7)
+            + limbs(
+                WOOD,
+                (CX, SY, CX - 6, SY - 50, 4, 1.8, -4),
+                (CX - 3, SY - 32, CX - 18, SY - 44, 2.2, 1, 1),
+                (CX - 5, SY - 42, CX + 6, SY - 54, 2, 1, -1),
+            )
+            + f'<g class="{cls}">'
+            + mass(lc, [(CX - 19, SY - 46, 9, 5), (CX - 6, SY - 55, 9, 6), (CX + 7, SY - 55, 7, 5)])
+            + leaf("trifoliate", lc, CX - 26, SY - 46, -60, 0.9)
+            + leaf("trifoliate", lc, CX + 13, SY - 56, 55, 0.9)
+            + "</g>"
         )
-    for _ in range(5):
-        x = CX + rng(-32, 32)
-        y = crown_y + rng(-10, 14)
-        out.append(leaf("trifoliate", sp.leaf_color, x, y, rng(-50, 50), 0.8))
-    anchors = [
-        (CX - 42, crown_y + 8),
-        (CX - 18, crown_y - 10),
-        (CX + 4, crown_y - 14),
-        (CX + 28, crown_y - 4),
-        (CX + 42, crown_y + 9),
-        (CX + 12, crown_y + 10),
+    out = [
+        limbs(
+            WOOD,
+            (CX + 2, SY, CX - 3, SY - 24, 11, 8, -5),
+            (CX - 3, SY - 23, CX, SY - 42, 8, 6, 5),
+            (CX - 1, SY - 38, CX - 30, SY - 64, 5.5, 2, 4),
+            (CX, SY - 41, CX + 3, SY - 80, 5.5, 2.4, -4),
+            (CX, SY - 39, CX + 31, SY - 63, 5, 2, -4),
+        ),
+        f'<path d="M{CX + 4} {SY - 2}q-7-10-3-22 5-8 0-17" stroke="{BARK}" fill="none"'
+        f' stroke-width="1.2"/>',
+    ]
+    crown = [
+        mass(
+            lc,
+            [
+                (CX - 31, SY - 66, 16, 9),
+                (CX - 15, SY - 77, 15, 10),
+                (CX + 2, SY - 84, 18, 11),
+                (CX + 18, SY - 76, 15, 10),
+                (CX + 33, SY - 65, 15, 9),
+            ],
+        ),
+        leaf("trifoliate", lc, CX - 46, SY - 66, -70, 1.0),
+        leaf("trifoliate", lc, CX + 47, SY - 64, 70, 1.0),
     ]
     if stage == "flor":
-        out.append(
-            f'<g class="{cls}">'
-            + "".join(flower("pea", sp.flower_color, x, y, 1.0) for x, y in anchors)
-            + "</g>"
-        )
+        pts = [
+            (CX - 36, SY - 70),
+            (CX - 18, SY - 83),
+            (CX + 2, SY - 91),
+            (CX + 20, SY - 82),
+            (CX + 37, SY - 69),
+            (CX + 9, SY - 72),
+            (CX - 9, SY - 71),
+        ]
+        crown.append(_at(_CREST, sp.flower_color, pts, 1.2))
     elif stage == "fruto":
-        out.append("".join(fruit("pod", sp.fruit_color, x, y, 0.9, 150) for x, y in anchors[:4]))
+        pts = [(CX - 32, SY - 58), (CX - 14, SY - 68), (CX + 4, SY - 74), (CX + 19, SY - 67), (CX + 34, SY - 57)]
+        crown.append("".join(fruit("pod", sp.fruit_color, x, y, 1.15, 165) for x, y in pts))
+    out.append(f'<g class="{cls}">{"".join(crown)}</g>')
     return "".join(out)
 
 
-def _tree_airy(sp, stage, sc, cls, rng):
-    """Gleditsia: tall trunk with thorns, lacy pinnate crown, hanging pods."""
-    h = 108 * sp.height_ratio * sc
-    top = SY - h
-    tw = 5 * min(1.0, sc + 0.2)
-    out = [_stem(CX, SY, CX, top + 30, tw, WOOD)]
-    out.append(_stem(CX, top + 52, CX - 18, top + 30, 2, WOOD))
-    out.append(_stem(CX, top + 58, CX + 20, top + 34, 2, WOOD))
-    cy = top + 26
-    cloud = []
-    for _ in range(11):  # sparse fine pinnate cloud, no solid crown
-        a = rng(0, math.tau)
-        r = rng(0.3, 1.0)
-        x = CX + 40 * r * math.cos(a)
-        y = cy + 24 * r * math.sin(a)
-        cloud.append(
-            leaf("pinnate", sp.leaf_color, x, y, rng(-60, 60), rng(0.5, 0.75) + 0.35 * (sc - 1))
-        )
-    out.append(f'<g class="{cls}">{"".join(cloud)}</g>')  # lacy canopy trails the trunk
-    if stage == "fruto":  # long dark pods hanging under the crown
-        for x, y in ((CX - 26, cy + 22), (CX - 4, cy + 30), (CX + 22, cy + 24)):
-            out.append(fruit("pod", sp.fruit_color, x, y, 1.7, 165))
-    out.append(  # signature trunk thorns
-        f'<path d="M{CX - 2} {N(SY - h * 0.28)}l-6 -3M{CX + 2} {N(SY - h * 0.42)}l6 -3'
-        f'M{CX - 2} {N(SY - h * 0.55)}l-5 -4" stroke="{WOOD}" fill="none" stroke-width="1.5"/>'
+def _thorns(y0, y1):
+    """Gleditsia's branched trunk thorns between heights y0 and y1."""
+    d = "".join(
+        f"M{CX + s * 3} {N(y)}l{s * 6}-3m{-s * 3} 1.5 {s}-4"
+        for s, y in zip((-1, 1, -1, 1), (y0, y0 + (y1 - y0) / 3, y0 + 2 * (y1 - y0) / 3, y1), strict=True)
     )
-    return "".join(out)
+    return f'<path d="{d}" stroke="{BARK}" fill="none" stroke-width="1.2"/>'
 
 
-def _tree_round(sp, stage, sc, cls, rng):
-    """Robinia: dense round crown, hanging white racemes, flat brown pods."""
-    h = 96 * sp.height_ratio * sc
-    top = SY - h
-    tw = 5.5 * min(1.0, sc + 0.2)
-    canopy_r = 27 * min(1.0, sc + 0.25)
-    cy = top + canopy_r + 2
-    out = [
-        _stem(CX, SY, CX, cy + canopy_r * 0.4, tw, WOOD),
-        _stem(CX, cy + canopy_r * 0.2, CX - canopy_r * 0.6, cy - canopy_r * 0.3, 2.2, WOOD),
-        _stem(CX, cy + canopy_r * 0.2, CX + canopy_r * 0.6, cy - canopy_r * 0.3, 2.2, WOOD),
-        f'<ellipse cx="{CX}" cy="{N(cy)}" rx="{N(canopy_r)}" ry="{N(canopy_r * 0.9)}" '
-        f'fill="{sp.leaf_color}" fill-opacity=".92" class="{cls}"/>',
-    ]
-    for _ in range(6):
-        a = rng(0, math.tau)
-        r = canopy_r * rng(0.3, 0.85)
-        out.append(
-            leaf(
-                "pinnate",
-                sp.leaf_color,
-                CX + r * math.cos(a),
-                cy + r * 0.8 * math.sin(a),
-                rng(-40, 40),
-                0.65,
+def _gleditsia(sp, stage, cls):
+    """Tall straight trunk with thorns, wide airy umbrella, long dark pods."""
+    lc = sp.leaf_color
+    if stage == "crecimiento":
+        return (
+            _stake(SY - 52)
+            + limbs(
+                WOOD,
+                (CX, SY, CX, SY - 70, 3.2, 1.3),
+                (CX, SY - 54, CX - 14, SY - 66, 1.8, 0.9),
+                (CX, SY - 58, CX + 13, SY - 70, 1.8, 0.9),
             )
-        )
-    anchors = [
-        (CX - canopy_r * 0.62, cy + canopy_r * 0.72),
-        (CX + 1, cy + canopy_r * 0.85),
-        (CX + canopy_r * 0.6, cy + canopy_r * 0.68),
-    ]
-    if stage == "flor":  # white racemes hang below the crown
-        out.append(
-            f'<g class="{cls}">'
-            + "".join(flower("raceme", sp.flower_color, x, y, 1.15) for x, y in anchors)
+            + _thorns(SY - 18, SY - 42)
+            + f'<g class="{cls}">'
+            + "".join(
+                leaf("pinnate", lc, x, y, a, 0.85)
+                for x, y, a in (
+                    (CX - 7, SY - 60, -60),
+                    (CX - 14, SY - 66, -100),
+                    (CX + 7, SY - 64, 60),
+                    (CX + 13, SY - 70, 100),
+                    (CX, SY - 70, -8),
+                )
+            )
             + "</g>"
         )
-    elif stage == "fruto":  # flat brown pods hang below the crown
-        out.append("".join(fruit("pod", sp.fruit_color, x, y - 2, 1.15, 168) for x, y in anchors))
+    out = [
+        limbs(
+            WOOD,
+            (CX, SY, CX, SY - 64, 8, 5),
+            (CX, SY - 58, CX - 30, SY - 92, 4.5, 1.6, 4),
+            (CX, SY - 61, CX + 31, SY - 94, 4.5, 1.6, -4),
+            (CX, SY - 63, CX + 2, SY - 102, 4, 1.8, 2),
+        ),
+        _thorns(SY - 16, SY - 50),
+    ]
+    crown = [
+        mass(
+            lc,
+            [
+                (CX - 35, SY - 93, 13, 6.5),
+                (CX - 17, SY - 103, 15, 8),
+                (CX + 4, SY - 108, 16, 8),
+                (CX + 24, SY - 102, 15, 8),
+                (CX + 39, SY - 92, 12, 6.5),
+            ],
+        ),
+        "".join(
+            leaf("pinnate", lc, x, y, a, 0.95)
+            for x, y, a in (
+                (CX - 40, SY - 90, -150),
+                (CX - 20, SY - 98, 170),
+                (CX + 8, SY - 103, -170),
+                (CX + 28, SY - 97, 160),
+                (CX + 44, SY - 90, 150),
+            )
+        ),
+    ]
+    if stage == "fruto":
+        pts = [(CX - 34, SY - 89), (CX - 16, SY - 97), (CX + 4, SY - 101), (CX + 24, SY - 96), (CX + 40, SY - 88)]
+        crown.append(_at(_LONG_POD, sp.fruit_color, pts, 1.35))
+    out.append(f'<g class="{cls}">{"".join(crown)}</g>')
     return "".join(out)
+
+
+def _robinia(sp, stage, cls):
+    """Furrowed trunk, dense rounded crown, hanging white racemes."""
+    lc = sp.leaf_color
+    if stage == "crecimiento":
+        return (
+            _stake(SY - 34)
+            + limbs(
+                WOOD,
+                (CX, SY, CX + 1, SY - 44, 3.4, 1.8),
+                (CX + 1, SY - 38, CX - 8, SY - 48, 1.8, 0.9),
+                (CX + 1, SY - 40, CX + 10, SY - 49, 1.8, 0.9),
+            )
+            + f'<g class="{cls}">'
+            + mass(lc, [(CX - 8, SY - 47, 7, 6), (CX + 10, SY - 48, 7, 6), (CX + 1, SY - 54, 10, 9)])
+            + leaf("pinnate", lc, CX - 13, SY - 50, -75, 0.6)
+            + leaf("pinnate", lc, CX + 15, SY - 51, 75, 0.6)
+            + "</g>"
+        )
+    out = [
+        limbs(
+            WOOD,
+            (CX, SY, CX, SY - 56, 9, 5.5),
+            (CX, SY - 50, CX - 18, SY - 76, 4.5, 2, 3),
+            (CX, SY - 52, CX + 18, SY - 78, 4.5, 2, -3),
+        ),
+        f'<path d="M{CX - 1.5} {SY - 3}v-40M{CX + 2} {SY - 9}v-36" stroke="{BARK}" fill="none"'
+        f' stroke-width="1"/>',
+    ]
+    crown = [
+        mass(
+            lc,
+            [
+                (CX, SY - 76, 26, 17),
+                (CX - 19, SY - 88, 15, 14),
+                (CX + 19, SY - 88, 15, 14),
+                (CX - 10, SY - 104, 16, 13),
+                (CX + 12, SY - 104, 15, 13),
+                (CX + 1, SY - 116, 12, 9),
+                (CX - 27, SY - 72, 10, 9),
+                (CX + 27, SY - 72, 10, 9),
+            ],
+        )
+    ]
+    if stage == "flor":
+        pts = [
+            (CX - 21, SY - 98),
+            (CX + 4, SY - 110),
+            (CX + 21, SY - 96),
+            (CX - 8, SY - 86),
+            (CX + 12, SY - 80),
+            (CX - 28, SY - 74),
+            (CX + 29, SY - 74),
+        ]
+        crown.append("".join(flower("raceme", sp.flower_color, x, y, 1.1) for x, y in pts))
+    elif stage == "fruto":
+        pts = [(CX - 24, SY - 66), (CX - 8, SY - 62), (CX + 9, SY - 62), (CX + 25, SY - 66), (CX + 2, SY - 84)]
+        crown.append("".join(fruit("pod", sp.fruit_color, x, y, 1.2, 172) for x, y in pts))
+    out.append(f'<g class="{cls}">{"".join(crown)}</g>')
+    return "".join(out)
+
+
+_TREES = {"spread": _ceibo, "airy": _gleditsia, "round": _robinia}
 
 
 def tree(sp, stage, sc, cls, tip=""):
-    rng = _rng(sp, stage)
-    if sp.crown == "spread":
-        return _tree_spread(sp, stage, sc, cls, rng)
-    if sp.crown == "airy":
-        return _tree_airy(sp, stage, sc, cls, rng)
-    return _tree_round(sp, stage, sc, cls, rng)
+    return _TREES[sp.crown](sp, stage, cls)
 
 
 # --- Shrubs and herbs ---------------------------------------------------------
