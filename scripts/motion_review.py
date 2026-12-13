@@ -20,7 +20,8 @@ amplitude per day icon), ``sheet`` (catalog plant sheet growth strip,
 amplitude per stage cell), ``sandbox-drop`` (squash-settle + soil puff
 after a real drag), ``sandbox-add`` (marker grows from a seed dot when a
 catalog plant is placed) and ``roots-reveal`` (roots grow downward on
-"Ver raíces"). The sandbox scenes dismiss the first-run coach mark.
+"Ver raíces"), plus the UX-parity scenes ``done-moment``, ``toast``,
+``spark``, ``ref-pop`` and ``roots-hint``. The sandbox scenes dismiss the first-run coach mark.
 
 Usage (dev server must be running, default port 8017):
 
@@ -568,7 +569,64 @@ def scene_install_card(cdp, base, cookie, args):
     return s, clip, element_clips(cdp, s, specs) or [("card", clip)], 1.0
 
 
+def scene_done_moment(cdp, base, cookie, args):
+    # peak-end pill: ring pop + check draw (the real trigger is the day's
+    # last task; the helper replays exactly that animation)
+    _, s = open_page(cdp, f"{base}/inicio/", cookie=cookie, dark=args.dark)
+    cdp.eval("setTimeout(() => window.SaphiDoneMoment(), 120)", s)
+    clip = {"x": 0, "y": 40, "width": 375, "height": 120}
+    return s, clip, [("pill", clip)], 1.0
+
+
+def scene_toast(cdp, base, cookie, args):
+    _, s = open_page(cdp, f"{base}/inicio/", cookie=cookie, dark=args.dark)
+    cdp.eval("setTimeout(() => window.SaphiToast('Hecha: Regá la albahaca', () => {}), 120)", s)
+    clip = {"x": 0, "y": 0, "width": 375, "height": 90}
+    return s, clip, [("toast", clip)], 1.0
+
+
+def scene_spark(cdp, base, cookie, args):
+    s = _sandbox_page(cdp, base, cookie, args)
+    cdp.eval("setTimeout(() => window.SaphiSpark(document.querySelector('.tool.primary')), 120)", s)
+    clip = rect(cdp, s, ".tools")
+    clip = {**clip, "y": clip["y"] - 20, "height": clip["height"] + 40}
+    return s, clip, [("spark", clip)], 1.0
+
+
+def scene_ref_pop(cdp, base, cookie, args):
+    s = _sandbox_page(cdp, base, cookie, args)
+    cdp.eval("document.querySelector('[data-act=details]').click()", s)
+    wait_for(cdp, s, '!!document.querySelector("#sheet.open [data-act=ref-pop]")', 8)
+    time.sleep(0.5)
+    cdp.eval("setTimeout(() => document.querySelector('[data-act=ref-pop]').click(), 150)", s)
+    clip = vrect(cdp, s, "#sheet")
+    return s, clip, [("sheet", clip)], 1.0
+
+
+def scene_roots_hint(cdp, base, cookie, args):
+    _, s = open_page(cdp, f"{base}/espacios/{args.garden}/", cookie=cookie, dark=args.dark)
+    dismiss_coach(cdp, s)
+    # the hint is once per device: forget it and reload to replay it
+    cdp.eval("localStorage.removeItem('saphi-roots-hint'); location.reload()", s)
+    time.sleep(0.3)
+    wait_for(cdp, s, '!!document.querySelector("#stage svg .pl")', 8)
+    clip = rect(cdp, s, ".sandbox-row")
+    return s, clip, [("hint", clip)], 1.0
+
+
 SCENES = {
+    "done-moment": (
+        "done-moment",
+        "peak-end ring pop + check draw",
+        scene_done_moment,
+        14,
+        0.06,
+        7,
+    ),
+    "toast": ("toast", "toast slides from the top", scene_toast, 12, 0.05, 6),
+    "spark": ("spark", "click spark burst", scene_spark, 10, 0.04, 5),
+    "ref-pop": ("ref-pop", "Referencias popover grows from its button", scene_ref_pop, 12, 0.04, 6),
+    "roots-hint": ("roots-hint", "one-time Ver raices hint", scene_roots_hint, 10, 0.06, 5),
     "install-card": ("install-card", "install card sway", scene_install_card, 17, 0.2, 6),
     "entrance": ("landing-entrance", "landing entrance", scene_landing_entrance, 12, 0.09, 6),
     "catalog-swap": ("catalog-swap", "catalog search swap", scene_catalog_swap, 16, 0.08, 8),

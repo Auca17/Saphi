@@ -70,6 +70,7 @@
     clearTimeout(doneT);
     doneT = setTimeout(function () { el.classList.remove("show"); }, 2200);
   }
+  window.SaphiDoneMoment = doneMoment;
 
   /* --- Hoy list ------------------------------------------------------ */
 

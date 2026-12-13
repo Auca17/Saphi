@@ -699,7 +699,7 @@ details.field.disclose[open] > summary.disclose-sum { grid-column: 1 / -1; }
 .toast {
   position: fixed; z-index: 40; left: 50%; top: max(14px, env(safe-area-inset-top, 0px)); transform: translate(-50%, -160%);
   display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 16px; min-height: 52px; border-radius: 999px;
-  background: var(--ink); color: var(--paper); font-size: 15px; font-weight: 500; max-width: calc(100% - 32px);
+  background: var(--ink); color: var(--paper); font-size: 15px; font-weight: 500; width: max-content; max-width: calc(100% - 32px);
   transition: transform .4s var(--ease); box-shadow: var(--shadow); pointer-events: none;
 }
 .toast:not(.show) { visibility: hidden; transition: transform .25s var(--ease-in), visibility 0s .25s; }
@@ -713,6 +713,7 @@ details.field.disclose[open] > summary.disclose-sum { grid-column: 1 / -1; }
 .done-moment {
   position: fixed; z-index: 45; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 76px);
   display: flex; align-items: center; gap: 12px; padding: 10px 20px 10px 10px; border-radius: 999px; background: var(--glass-strong);
+  width: max-content; max-width: calc(100% - 32px);
   opacity: 0; visibility: hidden; transform: translate(-50%, -8px) scale(.96); pointer-events: none;
   transition: opacity .15s var(--ease-in), transform .15s var(--ease-in), visibility 0s .15s;
 }

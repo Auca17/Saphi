@@ -1146,7 +1146,9 @@ function setRefPop(on) {
   if (!pop || !btn) return;
   if (on) {
     const wrap = pop.parentElement.getBoundingClientRect(), br = btn.getBoundingClientRect();
-    pop.style.transformOrigin = `${br.right - wrap.left - 22}px ${br.bottom - wrap.top - br.height / 2}px`;
+    // offsetLeft/Top ignore the closed scale(.9), so the origin lands on
+    // the button's icon whatever side the popover opens to
+    pop.style.transformOrigin = `${br.right - wrap.left - 22 - pop.offsetLeft}px ${br.top + br.height / 2 - wrap.top - pop.offsetTop}px`;
   }
   pop.classList.toggle("open", on);
   btn.setAttribute("aria-expanded", on);
@@ -1335,6 +1337,8 @@ function rootsHint() {
   tip.setAttribute("role", "status");
   tip.innerHTML = `${icon("sprout", "sm")}<span>Tocá <b>Ver raíces</b> para ver qué pasa bajo tierra</span>`;
   rb.parentElement.appendChild(tip);
+  // the bubble centers on the rail; its tail points at the button itself
+  tip.style.setProperty("--tail", `${rb.offsetLeft + rb.offsetWidth / 2 - (tip.offsetLeft - tip.offsetWidth / 2)}px`);
   const bye = () => {
     tip.classList.add("bye");
     setTimeout(() => tip.remove(), reduceMotion() ? 0 : 200);
