@@ -42,3 +42,12 @@ class TestPlantSheet:
         html = client.get("/catalogo/tomate/").content.decode()
         tag = re.search(r'<div class="sh-hero"[^>]*>\s*(<svg[^>]*>)', html).group(1)
         assert int(re.search(r'width="(\d+)"', tag).group(1)) >= 200
+
+
+class TestRecognizableStage:
+    def test_harvest_plants_show_their_harvest_and_garden_plants_their_bloom(self, client):
+        """A beginner knows a lettuce by its head, not its bolting stalk."""
+        html = client.get("/catalogo/").content.decode()
+        assert 'aria-label="Lechuga — Cosecha"' in html
+        assert 'aria-label="Tomate — Cosecha"' in html
+        assert 'aria-label="Lavanda — Flor"' in html

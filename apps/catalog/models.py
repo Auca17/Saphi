@@ -121,6 +121,12 @@ class Plant(models.Model):
         return slugify(self.scientific_name.replace("×", "x")).split("-subsp-")[0]
 
     @property
+    def art_stage(self):
+        """The stage a beginner recognizes the plant by: harvest species at
+        their harvest (a lettuce head, red tomatoes), garden species in bloom."""
+        return "fruto" if self.kind == self.Kind.HARVEST else "flor"
+
+    @property
     def flags(self):
         return {
             "invasive": self.invasive,
