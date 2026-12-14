@@ -10,6 +10,12 @@
 }
 .cat-row .cat-art svg { width: 80px; height: 80px; }
 
+/* size line: monospace numbers wrapped mid-measure ("90 cm de" / "ancho").
+   Each measure is an inline block, so a narrow row breaks at the "·"
+   between them; a block still wraps inside if it alone is wider than the
+   row (no nowrap, so it can never push the page wider). */
+.cat-size .nw { display: inline-block; }
+
 /* plant sheet: a big, crisp hero and a growth strip that breathes */
 .sh-hero { padding: 8px 12px 4px; }
 .sh-hero svg { width: min(220px, 62vw); height: auto; }

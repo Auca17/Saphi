@@ -72,6 +72,8 @@ ARCHETYPE_MOTION = {
     "veg-vine": "flexible-herb",
     "veg-root": "flexible-herb",
     "tall-crop": "flexible-herb",
+    # a cactus column or pad stack barely yields; flowers still nod a little
+    "cactus": "tree-crown",
 }
 
 

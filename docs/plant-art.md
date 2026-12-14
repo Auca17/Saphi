@@ -12,6 +12,7 @@ so identity is driven by data, and a test enforces it.
 | Ink toolkit | `saphi_art/ink.py` | Two-tone leaves, crowns, merged paths, half-unit grid output |
 | Parts | `saphi_art/parts.py` | Transform-based leaf/flower/fruit shapes (top view, carrot fronds, rosemary flowers) |
 | Bodies | `saphi_art/archetypes.py` | One drawer per archetype (and per star species) and growth stage |
+| Bodies (AR) | `saphi_art/species_ar.py` | Per-species drawers for the Cuyo/NOA extension (`DRAW_KEY`), new sprouts and tree crowns |
 | SVG API | `saphi_art/render.py` | `plant_svg(key, stage, size=96)`, `plant_thumb_svg(key, stage, size=80)` |
 | Sheets | `saphi_art/sheets.py` | `growth_strip_svg(key)`, `root_svg(key, stage)` |
 | Scenes | `saphi_art/scene.py` | `patio_scene_svg()`, `scale_grid_svg()`, `sow_strip_svg()` (landing art) |
@@ -105,7 +106,56 @@ stay under 4 KB per SVG, the detailed ones under 6 KB.
 **Catalog.** Lists use `plant_thumb_svg` at 80 px: a square viewBox
 cropped to the drawing's bounds, at `Plant.art_stage` (harvest species at
 harvest, garden species in bloom). Contact sheet of every plant and stage:
-`docs/screenshots/plant-art-v2/all-stages.png`.
+`docs/screenshots/plant-art-v3/all-stages.png` (v2 sheet kept for history).
+
+## Argentine extension (v3)
+
+Nineteen species common in Cuyo and NOA gardens (data and sources:
+`apps/catalog/seed_data_ar.py`, `docs/plants-sources.md`). Each has its own
+drawer in `saphi_art/species_ar.py`, chosen by key before the archetype
+dispatch, because a recolored archetype would break the "never confuse
+two plants" rule:
+
+| Species | Signature |
+|---|---|
+| Jarilla | vase of thin dark stems, tiny paired olive leaflets, yellow stars, woolly fruit |
+| Retamo | leafless broom of bright green upright rods |
+| Zampa | dense silver mound, cream fruiting bracts |
+| Algarrobo | short leaning trunk, flat parasol crown, catkins, straw pods |
+| Chañar | slim green peeling trunks, small open crown, orange drupes |
+| Aguaribay | gnarled trunk, weeping curtains, pink peppercorn bunches |
+| Palo borracho | prickly green bottle trunk, pink flowers, white floss |
+| Cardón | ribbed candelabra column, white flowers on top |
+| Tuna | stacked oval pads, yellow cups, red tunas on the rims |
+| Verbena | low creeping mat, flat lilac clusters |
+| Salvia nativa | rounded grey-green subshrub, small blue flowers |
+| Ají | tall narrow bush, slim orange chilies |
+| Berenjena | low wide big-leaved bush, purple stars, glossy eggplants |
+| Zapallo | runner trailing to one side, big ribbed pumpkin |
+| Acelga | upright glossy dark leaves on white ribs |
+| Perejil | dome of thin stalks tipped with flat toothed leaflets |
+| Orégano | low mound of small round leaves, pink corymbs |
+| Tomillo | tiny woody grey dome (young: a low mat), pale pink dusting |
+| Ciboulette | dense clump of thin quills, pink pompoms |
+
+New descriptor values: archetype `cactus`; leaf shapes `succulent`
+(column) and `pad`; crowns `parasol`, `clump`, `weeping`, `bottle`;
+sprouts `needle-tuft` (lavender, so it no longer copies rosemary's needle
+pair), `cactus-nub`, `pad`. The plan view (`topview._TOP_KIND`) gives the
+new look-alikes their own symbols: `column`, `pads`, `vase`, `broom`,
+`clumps`, `bigleaf`, `runner`, `dotmat`, `sprigs`, `spikes`.
+
+`CONFUSABLE_GROUPS` gained the new look-alikes (morrón/ají/berenjena,
+zapallito/zapallo, jarilla/retamo/zampa, acacia negra/algarrobo/chañar,
+menta/orégano, lavanda/tomillo, cebolla/ciboulette, the two salvias,
+cardón/tuna, perejil with zanahoria/hinojo), so the side-view and plan-view
+silhouette tests (IoU < 0.5) cover them. `tests/test_art_v3.py` checks that
+every catalog plant has art, no new drawing is a recolor of another
+(IoU < 0.9 from crecimiento on) and pins the review follow-ups below.
+
+Review follow-ups fixed in v3: romero and lavanda brotes now differ
+(woody stem vs low silvery tuft); acacia blanca racemes are slim pendant
+tassels on a green rachis instead of nine fat white clusters.
 
 ## Adding a species (target catalog: 150)
 
@@ -137,8 +187,8 @@ _sp(
 
 | Field | Values | Effect |
 |---|---|---|
-| `archetype` | `tree`, `shrub`, `perennial`, `climber`, `grass`, `bulb-strap`, `veg-leaf`, `veg-bush`, `veg-vine`, `veg-root`, `aromatic`, `tall-crop` | The skeleton (trunk, stems, rosette, vine…) |
-| `leaf_shape` | `needle`, `linear`, `lanceolate`, `ovate`, `ovate-serrate`, `round`, `lobed`, `pinnate`, `trifoliate`, `strap`, `feathery` | Leaf drawing |
+| `archetype` | `tree`, `shrub`, `perennial`, `climber`, `grass`, `bulb-strap`, `veg-leaf`, `veg-bush`, `veg-vine`, `veg-root`, `aromatic`, `tall-crop`, `cactus` | The skeleton (trunk, stems, rosette, vine…) |
+| `leaf_shape` | `needle`, `linear`, `lanceolate`, `ovate`, `ovate-serrate`, `round`, `lobed`, `pinnate`, `trifoliate`, `strap`, `feathery`, `succulent`, `pad` | Leaf drawing |
 | `leaf_color` | `#RRGGBB` | Leaf fill |
 | `flower_shape` | `none`, `spike`, `whorl`, `umbel`, `globe`, `mophead`, `cup`, `trumpet`, `star`, `complex`, `pea`, `curved-spike`, `raceme`, `plume`, `tassel` | Flor-stage inflorescence |
 | `flower_color` | `#RRGGBB` | Flower fill |
@@ -150,8 +200,8 @@ _sp(
 | `habit` | `upright`, `cushion`, `creeping`, `twinning`, `rosette`, `clump`, `canopy` | Growth posture within the archetype |
 | `height_ratio` | ~0.35–1.4 | Taller/shorter than the archetype norm |
 | `edible` | bool | Final stage is "Cosecha" vs "Madurez" |
-| `sprout` | `needle-pair`, `strap`, `strap-clump`, `blade`, `thread-tuft`, `kidney`, `oval`, `narrow-true`, `feathery`, `rosette`, `pair`, `square-pair`, `tendril`, `twig`, `trifoliate` | Seedling silhouette at `brote` |
-| `crown` | `round`, `spread`, `airy` | Crown silhouette for `tree` archetypes |
+| `sprout` | `needle-pair`, `strap`, `strap-clump`, `blade`, `thread-tuft`, `kidney`, `oval`, `narrow-true`, `feathery`, `rosette`, `pair`, `square-pair`, `tendril`, `twig`, `trifoliate`, `needle-tuft`, `cactus-nub`, `pad` | Seedling silhouette at `brote` |
+| `crown` | `round`, `spread`, `airy`, `parasol`, `clump`, `weeping`, `bottle` | Crown silhouette for `tree` archetypes |
 | `signature` | text | The detail that makes it unmistakable |
 
 ### Distinguishability rule (enforced by test)
@@ -191,7 +241,7 @@ species regresses to a sparse "dot".
   `crc32(key)` so plants never sway in sync. Disabled under
   `prefers-reduced-motion`.
 - Every SVG carries `role="img"` + `<title>` in Spanish.
-- Target payload: `< 4 KB` per plant (test-enforced), no external assets.
+- Target payload: `< 4 KB` per plant (test-enforced, every v3 species fits), no external assets.
   Species whose signature detail needs more ink are allow-listed up to
   `6 KB` in `test_small_payload` (currently: erythrina, fragaria,
   gleditsia, mentha, ocimum, phaseolus, robinia, both salvias, solanum).

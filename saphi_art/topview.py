@@ -209,7 +209,7 @@ def _mat(sp: Species) -> str:
 
 def _fan(sp: Species) -> str:
     """Blades or straps radiating from a basal point (grasses, alliums, corn)."""
-    if sp.leaf_shape == "linear":
+    if sp.leaf_shape == "linear" or sp.key == "allium-schoenoprasum":
         shape, n, want = "linear", 17, 30
     elif sp.archetype == "tall-crop":
         shape, n, want = "strap", 6, 30
@@ -329,7 +329,155 @@ def _canopy(sp: Species) -> str:
     )
 
 
+# --- demo-v3: plan symbols for the Argentine extension --------------------------
+
+
+def _disc(x: float, y: float, r: float, color: str) -> str:
+    return f'<circle cx="{N(x)}" cy="{N(y)}" r="{N(r)}" fill="{color}"/>'
+
+
+def _spokes(n: int, r0: float, r1: float, color: str, w: float, u, a0: float = 0.0) -> str:
+    d = ""
+    for i in range(n):
+        a = math.radians(a0 + i * 360 / n + u(-6, 6))
+        rr = r1 * u(0.85, 1.0)
+        d += (
+            f"M{N(_C + r0 * math.cos(a))} {N(_C + r0 * math.sin(a))}"
+            f"L{N(_C + rr * math.cos(a))} {N(_C + rr * math.sin(a))}"
+        )
+    return (
+        f'<path d="{d}" stroke="{color}" stroke-width="{N(w)}" fill="none" stroke-linecap="round"/>'
+    )
+
+
+def _column(sp: Species) -> str:
+    """Columnar cactus from above: a ribbed disc plus two arm discs."""
+    out = []
+    for x, y, r in ((_C, _C, 12), (_C - 19, _C + 7, 7.5), (_C + 19, _C - 6, 7.5)):
+        out.append(_disc(x, y, r, _shade(sp.leaf_color, 0.8)))
+        out.append(_disc(x - r * 0.12, y - r * 0.12, r * 0.82, sp.leaf_color))
+        d = "".join(
+            f"M{N(x)} {N(y)}L{N(x + r * 0.8 * math.cos(a))} {N(y + r * 0.8 * math.sin(a))}"
+            for a in (i * math.tau / 8 for i in range(8))
+        )
+        out.append(f'<path d="{d}" stroke="{_shade(sp.leaf_color, 1.3)}" stroke-width=".7"/>')
+    return "".join(out)
+
+
+def _pads(sp: Species) -> str:
+    """Opuntia from above: pads stand edge-on, so they read as long thin
+    ovals fanning out from the base."""
+    u = _rng(sp.key, "pads")
+    out = []
+    for i in range(7):
+        a = i * 360 / 7 + u(-12, 12)
+        r = u(13, 18)
+        x, y = _C + r * math.cos(math.radians(a)), _C + r * math.sin(math.radians(a))
+        out.append(
+            f'<ellipse cx="{N(x)}" cy="{N(y)}" rx="{N(u(12, 15))}" ry="4"'
+            f' transform="rotate({N(a)} {N(x)} {N(y)})"/>'
+        )
+    return f'<g fill="{sp.leaf_color}">{"".join(out)}</g>' + _disc(
+        _C, _C, 5, _shade(sp.leaf_color, 0.75)
+    )
+
+
+def _vase(sp: Species) -> str:
+    """Jarilla: thin stems radiating from a bare center, leaflets only on
+    the outer half."""
+    u = _rng(sp.key, "vase")
+    out = _spokes(9, 3, 28, _shade(sp.leaf_color, 0.55), 1.1, u)
+    dots = []
+    for i in range(9):
+        a = math.radians(i * 40 + u(-8, 8))
+        for r in (19, 26):
+            for side in (-1, 1):
+                x = _C + r * math.cos(a) + side * 1.8 * -math.sin(a)
+                y = _C + r * math.sin(a) + side * 1.8 * math.cos(a)
+                dots.append(f'<circle cx="{N(x)}" cy="{N(y)}" r="1.5"/>')
+    return out + f'<g fill="{sp.leaf_color}">{"".join(dots)}</g>'
+
+
+def _broom(sp: Species) -> str:
+    """Retamo: a dense spray of bright rods seen end-on from the center."""
+    u = _rng(sp.key, "broom")
+    return (
+        _spokes(14, 5, 29, _shade(sp.leaf_color, 0.75), 1.2, u, 12)
+        + _spokes(14, 4, 25, sp.leaf_color, 1.4, u)
+        + _disc(_C, _C, 6, _shade(sp.leaf_color, 0.7))
+    )
+
+
+def _clumps(sp: Species) -> str:
+    """Chañar: a small open crown of separate leafy clumps."""
+    u = _rng(sp.key, "clumps")
+    out = []
+    for i in range(4):
+        a = math.radians(i * 90 + 20 + u(-10, 10))
+        x, y = _C + 18 * math.cos(a), _C + 18 * math.sin(a)
+        out.append(_disc(x, y, 10, _shade(sp.leaf_color, 0.8)))
+        out.append(_disc(x - 1.4, y - 1.4, 8, sp.leaf_color))
+    return "".join(out) + _disc(_C, _C, 3.4, _shade(sp.leaf_color, 0.6))
+
+
+def _bigleaf(sp: Species) -> str:
+    """Eggplant: a few very large round leaves, gaps between them."""
+    u = _rng(sp.key, "big")
+    return _ring(sp, 4, 10, 1.6, "big", shape="round", a0=u(0, 90)) + _disc(
+        _C, _C, 3, _shade(sp.leaf_color, 0.7)
+    )
+
+
+def _runner(sp: Species) -> str:
+    """Winter squash: a runner crossing the plot with leaves along it."""
+    stem = (
+        f'<path d="M6 {N(_C + 8)}Q{N(_C)} {N(_C - 6)} 60 {N(_C + 2)}"'
+        f' stroke="{_shade(sp.leaf_color, 0.6)}" stroke-width="1.6" fill="none"/>'
+    )
+    out = []
+    for i, x in enumerate((10, 24, 38, 52)):
+        y = _C + (6 if i % 2 else -6)
+        out.append(leaf("lobed", sp.leaf_color, x, y, -90 if i % 2 else 90, 1.5))
+    return stem + "".join(out)
+
+
+def _dotmat(sp: Species, n: int = 58, r: float = 1.9, reach: float = 27) -> str:
+    """Thyme: a fine felt of tiny separate leaves, no solid canopy."""
+    dots = []
+    for i in range(n):
+        a = i * 2.39996
+        rr = reach * math.sqrt((i + 0.5) / n)
+        dots.append(
+            f'<circle cx="{N(_C + rr * math.cos(a))}" cy="{N(_C + rr * math.sin(a))}" r="{N(r)}"/>'
+        )
+    return f'<g fill="{sp.leaf_color}">{"".join(dots)}</g>'
+
+
+def _sprigs(sp: Species) -> str:
+    """Salvia nativa: a loose dome of small leaf clusters with gaps."""
+    return _dotmat(sp, 24, 3.6, 25) + _disc(_C, _C, 3, _shade(sp.leaf_color, 0.6))
+
+
+# species whose plan symbol is chosen by name rather than by habit rules
+_TOP_KIND = {
+    "leucostele-terscheckii": "column",
+    "opuntia-ficus-indica": "pads",
+    "larrea-divaricata": "vase",
+    "bulnesia-retama": "broom",
+    "geoffroea-decorticans": "clumps",
+    "solanum-melongena": "bigleaf",
+    "cucurbita-maxima": "runner",
+    "thymus-vulgaris": "dotmat",
+    "capsicum-baccatum": "spikes",
+    "prosopis-flexuosa": "fronds",
+    "salvia-gilliesii": "sprigs",
+    "allium-schoenoprasum": "fan",
+}
+
+
 def _kind(sp: Species) -> str:
+    if sp.key in _TOP_KIND:
+        return _TOP_KIND[sp.key]
     if sp.habit == "rosette":
         return "rosette"
     if sp.habit == "cushion":
@@ -364,6 +512,19 @@ _DRAWERS = {
     "sprawl": _sprawl,
     "vine": _vine,
     "canopy": _canopy,
+    "column": _column,
+    "pads": _pads,
+    "vase": _vase,
+    "broom": _broom,
+    "clumps": _clumps,
+    "bigleaf": _bigleaf,
+    "runner": _runner,
+    "dotmat": _dotmat,
+    "sprigs": _sprigs,
+    "spikes": lambda sp: (
+        _ring(sp, 6, 4, 1.85, "spk", shape="lanceolate")
+        + _disc(_C, _C, 3, _shade(sp.leaf_color, 0.7))
+    ),
 }
 
 
