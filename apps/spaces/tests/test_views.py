@@ -68,6 +68,51 @@ class TestSpaceCreate:
             assert auth.post(reverse("space-create"), data).status_code == 400
         assert not Space.objects.exists()
 
+    def test_out_of_range_rerenders_the_form_inline(self, auth):
+        """S1: 100 x 300 m must come back as the page with a friendly
+        per-field message, never a raw text body."""
+        res = auth.post(
+            reverse("space-create"),
+            {"kind": "garden", "name": "Campo", "w_m": "100", "l_m": "300", "depth_cm": "100"},
+        )
+        body = res.content.decode()
+        assert res.status_code == 400
+        assert res["Content-Type"].startswith("text/html")
+        assert "invalid space" not in body
+        assert '<details class="section disclose" open' in body
+        # the bad field is flagged, described, focused, and keeps its value
+        assert 'id="f-l" name="l_m"' in body
+        assert 'aria-invalid="true"' in body
+        assert 'aria-describedby="f-l-err"' in body
+        assert 'value="300"' in body and 'value="Campo"' in body
+        assert "Tiene que medir entre 0,3 y 100 m." in body
+        assert body.count('aria-invalid="true"') == 1  # 100 m wide is allowed
+        assert "autofocus" in body
+        assert not Space.objects.exists()
+
+    def test_bad_depth_is_reported_not_dropped(self, auth):
+        res = auth.post(
+            reverse("space-create"),
+            {"kind": "garden", "name": "x", "w_m": "3", "l_m": "3", "depth_cm": "10000"},
+        )
+        body = res.content.decode()
+        assert res.status_code == 400
+        assert "La profundidad va de 1 a 300 cm." in body
+        assert '<details class="field full disclose" open' in body
+        assert not Space.objects.exists()
+
+    def test_unparseable_size_names_the_format(self, auth):
+        res = auth.post(
+            reverse("space-create"), {"kind": "garden", "name": "x", "w_m": "abc", "l_m": "3"}
+        )
+        assert "Escribí un número, por ejemplo 3,5." in res.content.decode()
+
+    def test_form_declares_the_client_side_ranges(self, auth):
+        body = auth.get(reverse("jardin")).content.decode()
+        assert "data-validate" in body
+        assert 'data-min="0.3" data-max="100"' in body
+        assert "Entre 0,3 y 100 m" in body
+
 
 class TestExample:
     def test_seed_garden_example(self, auth, user):

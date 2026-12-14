@@ -226,6 +226,17 @@ class TestSpacePatchDelete:
         res = patch_json(auth, api_url(space, "editar/"), {"name": "x" * 100})
         assert res.status_code == 400
 
+    def test_patch_size_errors_are_friendly_per_field(self, auth, space):
+        """S1: the Detalles size form shows these under each input."""
+        res = patch_json(auth, api_url(space, "editar/"), {"w": 10000, "l": 30000, "depth": 1000})
+        assert res.status_code == 400
+        fields = res.json()["fields"]
+        assert set(fields) == {"l", "depth"}
+        assert fields["l"] == "Tiene que medir entre 0,3 y 100 m."
+        assert fields["depth"] == "La profundidad va de 1 a 300 cm."
+        space.refresh_from_db()
+        assert space.width_cm == 400  # nothing saved on a partial error
+
     def test_patch_dimensions_rechecks_issues(self, auth, space):
         Placement.objects.create(space=space, plant=_plant("lavanda"), x_cm=350, y_cm=550)
         before = auth.get(api_url(space)).json()["issues"]

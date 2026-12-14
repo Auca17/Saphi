@@ -1098,6 +1098,53 @@ function openIssues() {
 }
 
 /* ---------- details sheet ---------- */
+/* S1: the size editor speaks the same limits and messages as the create
+   form; app.js checks [data-msg] inputs on submit (form[data-validate])
+   and the server's per-field errors land in the same slots. */
+const SIZE_FIELDS = { w: "sz-w", l: "sz-l", depth: "sz-d" };
+function sizeFormHTML() {
+  const f = (id, label, val, hint, attrs) => `<div class="field"><label for="${id}">${label}</label><input id="${id}" value="${val}" ${attrs}><span class="hint">${hint}</span><p class="field-err" id="${id}-err" hidden></p></div>`;
+  const side = 'inputmode="decimal" required data-min="0.3" data-max="100" data-msg="Tiene que medir entre 0,3 y 100 m."';
+  return `<div class="disc" id="size-sp-disc">
+      <button class="disc-btn" data-act="disc-toggle" aria-expanded="false" aria-controls="size-sp-body">Cambiar medidas${icon("chev", "sm")}</button>
+      <div class="disc-body" id="size-sp-body"><div>
+        <form id="size-form" class="form" data-validate novalidate>
+          ${f("sz-w", "Ancho (m)", dec(space.w / 100), "Entre 0,3 y 100 m", side)}
+          ${f("sz-l", "Largo (m)", dec(space.l / 100), "Entre 0,3 y 100 m", side)}
+          <div class="field full"><label for="sz-d">Profundidad de tierra (cm)</label><input id="sz-d" value="${space.depth || ""}" inputmode="numeric" placeholder="Sin dato" data-min="1" data-max="300" data-int data-msg="La profundidad va de 1 a 300 cm."><span class="hint">Entre 1 y 300 cm. Vacío si no sabés.</span><p class="field-err" id="sz-d-err" hidden></p></div>
+          <button class="btn primary full" type="submit">Guardar medidas</button>
+        </form>
+      </div></div>
+    </div>`;
+}
+document.addEventListener("submit", (e) => {
+  const form = e.target;
+  if (form.id !== "size-form") return;
+  const flagged = e.defaultPrevented; // app.js already marked a bad field
+  e.preventDefault();
+  if (flagged) return;
+  if (offline()) { blockEdit(); return; }
+  const m = (id) => Math.round(Number($(`#${id}`).value.trim().replace(",", ".")) * 100);
+  const d = $("#sz-d").value.trim();
+  const body = { w: m("sz-w"), l: m("sz-l"), depth: d ? +d : null };
+  (async () => {
+    try {
+      applyResponse(await api(`/editar/`, "PATCH", body));
+      toast("Medidas guardadas");
+      openDetails();
+    } catch (err) {
+      const fields = err.fields || {};
+      let first = null;
+      for (const [k, id] of Object.entries(SIZE_FIELDS)) {
+        const inp = $(`#${id}`);
+        window.SaphiFieldError?.(inp, fields[k] || "");
+        if (fields[k] && !first) first = inp;
+      }
+      if (first) first.focus(); else toast(err.message || "Algo salió mal.");
+    }
+  })();
+});
+
 function openDetails() {
   openSheet(`
     <div class="sh-head"><div class="grow"><h2>${esc(space.name)}</h2><p class="muted">Detalles del espacio</p></div><button class="icon-btn" data-act="close" aria-label="Cerrar">${icon("x")}</button></div>
@@ -1105,6 +1152,7 @@ function openDetails() {
       <div class="kv"><span>Superficie</span><span class="mono">${fmtM(space.w)} × ${fmtM(space.l)} m · ${fmt1(space.w * space.l / 1e4)} m²</span></div>
       <div class="kv"><span>Profundidad</span><span class="mono">${space.depth ? `${space.depth} cm` : "Sin dato"}</span></div>
     </div>
+    ${sizeFormHTML()}
     <div class="disc" id="sun-disc">
       <button class="disc-btn" data-act="disc-toggle" aria-expanded="false" aria-controls="sun-body">Ver sombras${icon("chev", "sm")}</button>
       <div class="disc-body" id="sun-body"><div>

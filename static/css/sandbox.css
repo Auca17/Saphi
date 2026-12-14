@@ -286,3 +286,7 @@ select.input { height: 44px; border-radius: 12px; border: 1px solid var(--line);
   .sheet.full { height: auto; }
   .sheet .grab { visibility: hidden; height: 12px; }
 }
+
+/* Detalles: "Cambiar medidas" (S1) — the shared .form grid, button full row */
+#size-form { padding: 6px 2px 4px; }
+#size-form .btn.full { grid-column: 1 / -1; }
