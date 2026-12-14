@@ -503,7 +503,7 @@ async function drawRoots() {
   // ---- above ground: each plant stands on the soil line at its real x,
   // its name sits right on top of it (stacked a row up only when two
   // neighbours would touch), so a name always belongs to one plant ----
-  const artH = clamp(Math.round(svgW / 22), 34, 46), NAME_H = 15, MAX_ROWS = 3, fs = 11;
+  const artH = clamp(Math.round(svgW / 16), 34, 52), NAME_H = 15, MAX_ROWS = 3, fs = 11;
   const [aw, ah] = [120, 150];
   const artW = artH * aw / ah;
   const cols = new Map(); // uid -> {x, potW, potH, colH}
