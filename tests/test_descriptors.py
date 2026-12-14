@@ -46,10 +46,34 @@ EXPECTED_KEYS = {
     "fragaria-x-ananassa",
 }
 
+# demo-v3 (S9): species common in Cuyo/NOA gardens.
+EXPECTED_KEYS_AR = {
+    "larrea-divaricata",
+    "bulnesia-retama",
+    "prosopis-flexuosa",
+    "geoffroea-decorticans",
+    "schinus-areira",
+    "ceiba-speciosa",
+    "leucostele-terscheckii",
+    "atriplex-lampa",
+    "glandularia-perakii",
+    "salvia-gilliesii",
+    "opuntia-ficus-indica",
+    "capsicum-baccatum",
+    "solanum-melongena",
+    "cucurbita-maxima",
+    "beta-vulgaris-var-cicla",
+    "petroselinum-crispum",
+    "origanum-vulgare",
+    "thymus-vulgaris",
+    "allium-schoenoprasum",
+}
+EXPECTED_KEYS |= EXPECTED_KEYS_AR
 
-def test_catalog_has_23_species_keyed_by_scientific_slug():
+
+def test_catalog_has_42_species_keyed_by_scientific_slug():
     assert set(species_keys()) == EXPECTED_KEYS
-    assert len(species_keys()) == 23
+    assert len(species_keys()) == 42
 
 
 @pytest.mark.parametrize("key", sorted(EXPECTED_KEYS))

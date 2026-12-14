@@ -137,7 +137,11 @@ def _crown(out, p, lumps, light=True):
 def sprout(sp, p, out, rng):
     k = sp.sprout
     st = (CX, SY)
-    if k == "needle-pair":
+    from saphi_art.species_ar import SPROUTS
+
+    if k in SPROUTS:
+        SPROUTS[k](sp, p, out, rng)
+    elif k == "needle-pair":
         _cubic(out, p.stem, st, (CX - 1, SY - 8), (CX + 1, SY - 14), (CX, SY - 22), 2)
         K.leaves(
             out,
@@ -520,34 +524,42 @@ def _acacia_blanca(sp, p, stage, out, cls, rng):
         (CX - 10, cy - 30),
     ]
     if stage == "flor":
-        bunch = (
-            (0, 0, 2.6),
-            (-1.8, 3.6, 2.4),
-            (1.8, 6.2, 2.2),
-            (-1, 9, 1.9),
-            (1, 11.6, 1.6),
-            (0, 14, 1.2),
-        )
-        for r in sorted({b[2] for b in bunch}, reverse=True):
-            heads.dots(
-                p.fl_d,
-                [(x + dx + 0.6, y + dy + 0.7) for x, y in spots for dx, dy, rr in bunch if rr == r],
-                r,
-            )
-        for r in sorted({b[2] for b in bunch}, reverse=True):
-            heads.dots(
-                p.fl,
-                [(x + dx - 0.3, y + dy - 0.3) for x, y in spots for dx, dy, rr in bunch if rr == r],
-                r * 0.85,
-            )
+        # slim pendant racemes: a green rachis with pea flowers alternating
+        # down it, tapering — separate white tassels, not one pale blob
+        hang = [
+            (CX - 22, cy - 2),
+            (CX - 11, cy + 10),
+            (CX + 3, cy + 13),
+            (CX + 16, cy + 7),
+            (CX + 24, cy - 6),
+            (CX - 6, cy - 18),
+            (CX + 11, cy - 24),
+        ]
+        heads.line(p.leaf_d, "".join(f"M{K.P(x, y - 2)}q1 9 0 17" for x, y in hang), 0.8)
+        flo = [
+            (x + (1.3 if j % 2 else -1.3) * (1 - j / 9), y + j * 2.9, 1.9 - j * 0.14)
+            for x, y in hang
+            for j in range(6)
+        ]
+        for r in sorted({f[2] for f in flo}, reverse=True):
+            heads.dots(p.fl_d, [(x + 0.5, y + 0.6) for x, y, rr in flo if rr == r], r)
+        for r in sorted({f[2] for f in flo}, reverse=True):
+            heads.dots(p.fl, [(x - 0.2, y - 0.2) for x, y, rr in flo if rr == r], r * 0.82)
     elif stage == "fruto":
         heads.fill(p.fr, "".join(f"M{K.P(x, y)}q-3 6-2 13q1 2 3 1q0-8-1-14z" for x, y in spots[:6]))
     out.group(cls, heads, z=2)
 
 
 def tree(sp, p, stage, out, cls, tip, rng):
+    from saphi_art.species_ar import TREE_ADULT, TREE_YOUNG
+
     if stage == "crecimiento":
+        if sp.crown in TREE_YOUNG:
+            out.z = 0
+            return TREE_YOUNG[sp.crown](sp, p, out, rng)
         return _young_tree(sp, p, out, rng)
+    if sp.crown in TREE_ADULT:
+        return TREE_ADULT[sp.crown](sp, p, stage, out, cls, rng)
     {"spread": _ceibo, "airy": _acacia_negra}.get(sp.crown, _acacia_blanca)(
         sp, p, stage, out, cls, rng
     )
@@ -1557,6 +1569,7 @@ DRAW = {
     "veg-root": veg_root,
     "aromatic": aromatic,
     "tall-crop": tall_crop,
+    # cacti are drawn per species (saphi_art.species_ar.DRAW_KEY)
 }
 
 
@@ -1564,8 +1577,14 @@ def draw(sp, stage: str, cls: str, tip: str = "") -> str:
     p = Pal(sp)
     out = Ink()
     rng = _rng(sp, stage)
+    from saphi_art.species_ar import DRAW_KEY, DRAW_KEY_TIPS
+
     if stage == "brote":
         sprout(sp, p, out, rng)
+    elif sp.key in DRAW_KEY:
+        DRAW_KEY[sp.key](sp, p, stage, out, cls, rng)
+    elif sp.key in DRAW_KEY_TIPS:
+        DRAW_KEY_TIPS[sp.key](sp, p, stage, out, cls, tip)
     else:
         DRAW[sp.archetype](sp, p, stage, out, cls, tip, rng)
     return out.svg()
