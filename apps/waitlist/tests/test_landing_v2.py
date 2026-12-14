@@ -62,21 +62,6 @@ def section(html, marker):
     return html[start : html.index("</section>", at)]
 
 
-class TestAndroidCta:
-    def test_hero_cta_jumps_to_the_download_section(self, html):
-        hero = section(html, "<h1")
-        link = re.search(r'<a[^>]*href="#descargar"[^>]*>([\s\S]*?)</a>', hero)
-        assert link and "Descargar para Android" in link.group(1)
-
-    def test_final_section_has_the_big_install_button(self, html):
-        final = section(html, 'id="descargar"')
-        assert re.search(r"<button[^>]*data-install-app[^>]*>[\s\S]*Descargar para Android", final)
-
-    def test_download_section_comes_last_before_the_footer(self, html):
-        assert html.index('id="descargar"') > html.index('class="lv-turn')
-        assert html.index('id="descargar"') < html.index('class="foot"')
-
-
 class TestInstallFallback:
     def test_two_step_sheet_is_rendered_hidden(self, html):
         m = re.search(r'<div[^>]*id="install-help"[^>]*>', html)
@@ -107,7 +92,7 @@ class TestIosWaitlist:
         final = section(html, 'id="descargar"')
         assert "iPhone: muy pronto" in final
         assert 'id="signup-box"' in final
-        assert final.index("Descargar para Android") < final.index('id="signup-box"')
+        assert final.index("data-install-app") < final.index('id="signup-box"')
 
     def test_waitlist_collapses_behind_one_button(self, html):
         d = re.search(r'<details class="lv-notify"[^>]*>[\s\S]*?</details>', html).group(0)
@@ -211,7 +196,8 @@ class TestRoots:
     def test_each_caption_is_where_a_root_tip_arrives(self, name):
         ends = {_r(seg.end) for seg in segments(name)}
         tips = caption_tips(name)
-        assert len(tips) == 4
+        # four problem captions + the turn heading, the mockup, two benefits
+        assert len(tips) == 8
         for tip in tips:
             assert _r(tip) in ends
 
@@ -228,7 +214,7 @@ class TestRoots:
 
     def test_captions_sit_at_their_tips_in_both_layouts(self):
         styles = beat_styles()
-        assert len(styles) == 5
+        assert len(styles) == 9  # 5 problems, heading, mockup, 2 benefits
         for st in styles:
             for var in ("--nx", "--ny", "--nw", "--wx", "--wy", "--ww"):
                 assert var + ":" in st
@@ -292,7 +278,7 @@ class TestStory:
             assert word in text
 
     def test_captions_are_one_short_line(self, html):
-        story = section(html, 'class="lv-beats')
+        story = re.search(r'<ol class="lv-beats"[\s\S]*?</ol>', html).group(0)
         for cap in re.findall(r'<p class="lv-cap">([\s\S]*?)</p>', story):
             assert len(cap.strip()) <= 60, cap
 
@@ -300,31 +286,6 @@ class TestStory:
         visible = re.sub(r"<(script|style)[\s\S]*?</\1>", "", html)
         for word in ("Descubrí", "descubrí", "Potenciá", "potenciá", "Revolucion", "🌱"):
             assert word not in visible
-
-
-class TestTurnMockups:
-    def test_three_framed_mockups_carry_the_benefit_titles(self, html):
-        turn = section(html, 'class="lv-turn')
-        assert turn.count('class="lv-mock') >= 3
-        for title in (
-            "Tu espacio a escala",
-            "Avisos de granizo, Zonda y helada",
-            "Qué sembrar cada mes",
-        ):
-            assert title in turn
-
-    def test_sandbox_mock_shows_the_overlap_and_the_roots_control(self, html):
-        turn = section(html, 'class="lv-turn')
-        assert "Ver raíces" in turn
-        assert 'class="lv-fp lv-fp-move' in turn
-        assert "entran los dos" in turn
-
-    def test_alert_and_sheet_mocks_reuse_the_real_art(self, html):
-        turn = section(html, 'class="lv-turn')
-        assert "wx-haild" in turn  # the real hail icon
-        assert 'class="fday alert"' in turn  # the real forecast day chip
-        stages = re.search(r'<ol class="lv-stages"[\s\S]*?</ol>', turn).group(0)
-        assert stages.count("<svg") == 4  # the real tomato art, brote -> cosecha
 
 
 class TestCraft:

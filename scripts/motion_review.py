@@ -572,20 +572,33 @@ def scene_install_card(cdp, base, cookie, args):
     return s, clip, element_clips(cdp, s, specs) or [("card", clip)], 1.0
 
 
+ANDROID_UA = (
+    "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36"
+)
+
+
 def scene_landing_scroll(cdp, base, args, width):
-    """Landing v2 roots: scroll the story in even steps (never
+    """Landing roots: scroll the story in even steps (never
     scroll-jacked, so plain scrollTo is what a reader does) and capture
     one viewport per step. Returns [(label, image)] for the sheet."""
     height = 800 if width < 600 else 860
     _, s = open_page(cdp, f"{base}/", width=width, height=height, dark=args.dark)
+    if width < 600:
+        # a phone gets the "Instalar en Android" variant (server-side UA)
+        cdp.call("Emulation.setUserAgentOverride", {"userAgent": ANDROID_UA}, s)
+        cdp.call("Page.reload", session=s)
+        wait_for(cdp, s, "document.querySelector('.lv-page').dataset.platform === 'android'")
+        time.sleep(0.4)
     top = cdp.eval("document.querySelector('.lv-ground').getBoundingClientRect().top + scrollY", s)
+    # v3: the roots run to the end of the ground, then the plant band
     bottom = cdp.eval(
-        "(() => { const r = document.querySelector('.lv-turn').getBoundingClientRect();"
-        " return r.top + scrollY + 200; })()",
+        "(() => { const r = document.querySelector('.lv-band').getBoundingClientRect();"
+        " return r.top + scrollY + 240; })()",
         s,
     )
     start = max(0, top - height * 0.6)
-    steps = 12
+    steps = 18
     out = []
     for i in range(steps):
         y = round(start + (bottom - height - start) * i / (steps - 1))
