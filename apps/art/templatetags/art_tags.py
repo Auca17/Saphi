@@ -2,6 +2,7 @@
 
 {% plant_art "solanum-lycopersicum" "flor" %}
 {% plant_art "zea-mays" "brote" size=48 %}
+{% plant_art "zea-mays" "flor" 80 crop=True %}   (square, cropped to the plant)
 {% growth_strip "lavandula-angustifolia" %}
 {% plant_roots "daucus-carota" %}          (stage optional)
 """
@@ -14,6 +15,7 @@ from saphi_art import (
     growth_strip_svg,
     patio_scene_svg,
     plant_svg,
+    plant_thumb_svg,
     root_svg,
     scale_grid_svg,
     sow_strip_svg,
@@ -30,7 +32,10 @@ def _safe(svg: str):
 
 
 @register.simple_tag
-def plant_art(species_key: str, stage: str, size: int = 96) -> str:
+def plant_art(species_key: str, stage: str, size: int = 96, crop: bool = False) -> str:
+    """``crop=True`` draws a square cropped to the plant (catalog rows, hero)."""
+    if crop:
+        return _safe(plant_thumb_svg(species_key, stage, size=size))
     return _safe(plant_svg(species_key, stage, size=size))
 
 

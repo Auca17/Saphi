@@ -1,0 +1,16 @@
+/* Catalog-only art sizing (plant art v2). Loaded from templates/catalog/
+   index.html and plant_detail.html only; overrides the shared .cat-art
+   rule in app.css so the list shows readable 80 px plants. */
+
+/* list rows: an 80 px square thumb cropped to the plant, on a soft bed */
+.cat-row .cat-art {
+  width: 80px; height: 80px; border-radius: var(--r-md);
+  background: linear-gradient(var(--paper-2) 60%, var(--bed));
+  overflow: hidden;
+}
+.cat-row .cat-art svg { width: 80px; height: 80px; }
+
+/* plant sheet: a big, crisp hero and a growth strip that breathes */
+.sh-hero { padding: 8px 12px 4px; }
+.sh-hero svg { width: min(220px, 62vw); height: auto; }
+.growth-strip { padding: 10px 0 0; }

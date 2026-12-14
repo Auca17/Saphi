@@ -18,6 +18,9 @@ LEAF_PATHS = {
     "round": "M0-1C-6-1-8-7-4-11Q0-15 4-11C8-7 6-1 0-1Z",
     "lobed": "M0 0-2-3-7-4-4-7-8-10-3-10-4-14-1-11 0-15 1-11 4-14 3-10 8-10 4-7 7-4 2-3Z",
     "strap": "M-1.6 0C-2.2-8-1.8-16 0-23 1.8-16 2.2-8 1.6 0Z",
+    # tomato: compound leaf outline, two leaflet pairs and a terminal one
+    "compound": "M0 0Q-1-3-1-5-6-3-7-7-3-9-1-7L-1-11Q-5-11-6-14-2-16 0-13-3-17 0-21 3-17 0-13"
+    " 2-16 6-14 5-11 1-11L1-7Q3-9 7-7 6-3 1-5 1-3 0 0Z",
 }
 _OVATE = LEAF_PATHS["ovate"]
 
@@ -53,6 +56,58 @@ def _feathery(color: str) -> str:
 
 
 _COMPOSITE = {"pinnate": _pinnate, "trifoliate": _trifoliate, "feathery": _feathery}
+
+
+def shade(hex_color: str, k: float) -> str:
+    """Darken (k < 1) or lighten toward white (k > 1) a #RRGGBB color."""
+    rgb = [int(hex_color[i : i + 2], 16) for i in (1, 3, 5)]
+    if k <= 1:
+        out = [round(c * k) for c in rgb]
+    else:
+        out = [round(c + (255 - c) * (k - 1)) for c in rgb]
+    return "#{:02X}{:02X}{:02X}".format(*out)
+
+
+def mass(color: str, lumps, cls: str = "", k: float = 0.78) -> str:
+    """Two-tone foliage mass lit from the upper left.
+
+    ``lumps`` are (cx, cy, rx, ry) ellipses. The shade layer is drawn
+    first, then the lit layer nudged up-left and slightly smaller, so each
+    lump keeps a darker crescent on its lower-right side.
+    """
+    dark = "".join(
+        f'<ellipse cx="{N(x)}" cy="{N(y)}" rx="{N(rx)}" ry="{N(ry)}"/>' for x, y, rx, ry in lumps
+    )
+    lit = "".join(
+        f'<ellipse cx="{N(x - rx * 0.14)}" cy="{N(y - ry * 0.18)}" rx="{N(rx * 0.84)}" '
+        f'ry="{N(ry * 0.8)}"/>'
+        for x, y, rx, ry in lumps
+    )
+    c = f' class="{cls}"' if cls else ""
+    return f'<g{c}><g fill="{shade(color, k)}">{dark}</g><g fill="{color}">{lit}</g></g>'
+
+
+def limbs(color: str, *specs) -> str:
+    """Tapered woody limbs as one filled path, so wood sits under the crown.
+
+    Each spec is (x0, y0, x1, y1, w0, w1[, bend]): base, tip, the widths at
+    both ends and a sideways bow of the midpoint.
+    """
+    d = ""
+    for x0, y0, x1, y1, w0, w1, *rest in specs:
+        bend = rest[0] if rest else 0
+        dx, dy = x1 - x0, y1 - y0
+        ln = math.hypot(dx, dy) or 1
+        nx, ny = -dy / ln, dx / ln
+        mx, my = (x0 + x1) / 2 + nx * bend, (y0 + y1) / 2 + ny * bend
+        a, b = w0 / 2, w1 / 2
+        m = (a + b) / 2
+        d += (
+            f"M{N(x0 + nx * a)} {N(y0 + ny * a)}Q{N(mx + nx * m)} {N(my + ny * m)} "
+            f"{N(x1 + nx * b)} {N(y1 + ny * b)}L{N(x1 - nx * b)} {N(y1 - ny * b)}"
+            f"Q{N(mx - nx * m)} {N(my - ny * m)} {N(x0 - nx * a)} {N(y0 - ny * a)}Z"
+        )
+    return f'<path d="{d}" fill="{color}"/>'
 
 
 def leaf(shape: str, color: str, x: float, y: float, ang: float, s: float) -> str:
