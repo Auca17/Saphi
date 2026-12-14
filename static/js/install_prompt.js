@@ -21,6 +21,59 @@
   var FLAG_KEY = "saphi-moment";
   var SEEN_KEY = "saphi-install-seen";
 
+  // Landing download buttons ([data-install-app]) ask right away — no
+  // moment-of-value gate: the reader came to download. They fire the
+  // captured beforeinstallprompt; when the browser has not offered one
+  // (dismissed before, not Chrome, already installed…) they open the
+  // two-step "Agregar a pantalla de inicio" sheet (#install-help).
+  var appBtns = document.querySelectorAll("[data-install-app]");
+  if (appBtns.length) {
+    var landingPrompt = null;
+    var help = document.getElementById("install-help");
+    var done = document.querySelector("[data-install-done]");
+    var opener = null;
+    var markDone = function () {
+      if (done) done.hidden = false;
+    };
+    var closeHelp = function () {
+      if (!help || help.hidden) return;
+      help.hidden = true;
+      if (opener) opener.focus();
+    };
+    window.addEventListener("beforeinstallprompt", function (event) {
+      event.preventDefault();
+      landingPrompt = event;
+    });
+    window.addEventListener("appinstalled", markDone);
+    if (window.matchMedia && matchMedia("(display-mode: standalone)").matches) {
+      markDone();
+    }
+    appBtns.forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        if (landingPrompt) {
+          landingPrompt.prompt();
+          landingPrompt.userChoice.then(function (choice) {
+            landingPrompt = null;
+            if (choice && choice.outcome === "accepted") markDone();
+          });
+          return;
+        }
+        if (!help) return;
+        opener = btn;
+        help.hidden = false;
+        var close = help.querySelector("[data-install-close]");
+        if (close) close.focus();
+      });
+    });
+    if (help) {
+      var close = help.querySelector("[data-install-close]");
+      if (close) close.addEventListener("click", closeHelp);
+      document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape") closeHelp();
+      });
+    }
+  }
+
   var root = document.getElementById("install-prompt");
   if (!root) return;
 

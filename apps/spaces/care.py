@@ -90,10 +90,22 @@ def _task(kind, key, short, meta, url, today):
     }
 
 
-def _derive(user, today) -> list[dict]:
+def user_spaces(user) -> list[Space]:
+    """The user's spaces with placements + plants prefetched, newest
+    edit first. Inicio loads this once and shares it between the care
+    tasks and the space cards, so the cards cost no extra query."""
+    return list(
+        Space.objects.filter(user=user)
+        .order_by("-updated_at")
+        .prefetch_related("placements__plant")
+    )
+
+
+def _derive(user, today, spaces=None) -> list[dict]:
     """The raw task list, before done/snooze state is applied."""
     tasks = []
-    spaces = list(Space.objects.filter(user=user).prefetch_related("placements__plant"))
+    if spaces is None:
+        spaces = user_spaces(user)
     cosecha_url = reverse("cosecha")
     for space in spaces:
         if space.kind == Space.Kind.HARVEST:
@@ -148,11 +160,12 @@ def _derive(user, today) -> list[dict]:
     return tasks
 
 
-def care_tasks(user, today=None) -> list[dict]:
+def care_tasks(user, today=None, spaces=None) -> list[dict]:
     """Derived tasks with done/snooze applied: snoozed rows drop out,
-    done rows stay visible (struck through) like the weather checks."""
+    done rows stay visible (struck through) like the weather checks.
+    ``spaces`` reuses an already-loaded ``user_spaces(user)`` list."""
     today = today or timezone.localdate()
-    tasks = _derive(user, today)
+    tasks = _derive(user, today, spaces)
     states = {
         s.key: s for s in CareTaskState.objects.filter(user=user, key__in=[t["key"] for t in tasks])
     }

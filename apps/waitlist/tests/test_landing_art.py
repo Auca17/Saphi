@@ -1,8 +1,9 @@
 """Landing visuals: illustrated hero, benefit figures, success seedling.
 
 These tests pin the experiment invariants too: the BUILD.md copy stays
-verbatim, the form keeps its fields and order, and on mobile the form
-comes before the benefits.
+verbatim and the form keeps its fields and order. Landing v2 moved the
+waitlist to the end (founder brief: the Android download is the primary
+action, the iOS waitlist sits under it), so the benefits now come first.
 """
 
 import pytest
@@ -58,14 +59,15 @@ class TestCopyVerbatim:
         assert reco < html.index("<h1")
 
 
-class TestMobileOrder:
-    def test_form_precedes_benefits(self, client):
+class TestStoryOrder:
+    def test_benefits_and_android_cta_precede_the_waitlist(self, client):
         html = client.get("/").content.decode()
-        assert html.index('id="signup-box"') < html.index("Tu espacio a escala")
+        assert html.index("Tu espacio a escala") < html.index('id="signup-box"')
+        assert html.index("data-install-app") < html.index('id="signup-box"')
 
-    def test_form_precedes_benefits_on_nursery_landing(self, client, nursery):
+    def test_same_order_on_nursery_landing(self, client, nursery):
         html = client.get("/v/alamos/").content.decode()
-        assert html.index('id="signup-box"') < html.index("Tu espacio a escala")
+        assert html.index("Tu espacio a escala") < html.index('id="signup-box"')
 
     def test_form_fields_keep_their_order(self, client):
         html = client.get("/").content.decode()

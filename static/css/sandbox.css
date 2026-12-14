@@ -54,6 +54,9 @@
 .lbl-leader { stroke: var(--ink-3); stroke-dasharray: 2 2; opacity: .7; }
 .ruler { font-family: var(--f-mono); fill: var(--ink-3); }
 .dragging .issue-layer { opacity: 0; }
+/* problem zones fade in once per draw so the eye finds them */
+.issue-zone { animation: zone-in .4s var(--ease) both; }
+@keyframes zone-in { from { opacity: 0; } }
 .issue-layer { transition: opacity .2s; pointer-events: none; }
 .shade-layer { pointer-events: none; }
 .sel-ring { stroke: var(--ink); fill: none; }
@@ -108,6 +111,31 @@
 .legend .lg-sel { border: 2px solid var(--ink); }
 .legend .lg-good { width: 16px; height: 0; border-radius: 0; border-top: 2px dotted var(--good); }
 
+/* "Referencias" (inside Detalles): the map key is a popover that grows
+   from its button (transform-origin measured in sandbox.js) */
+.ref-wrap { position: relative; }
+.ref-pop {
+  position: absolute; z-index: 4; right: 0; bottom: calc(100% - 4px); max-width: min(320px, 100%); padding: 12px 14px; border-radius: var(--r-md);
+  background: var(--glass-strong); flex-direction: column; flex-wrap: nowrap; align-items: flex-start; gap: 10px; font-size: 14px;
+  opacity: 0; visibility: hidden; transform: scale(.9); transform-origin: 100% 100%;
+  transition: opacity .15s var(--ease-in), transform .15s var(--ease-in), visibility 0s .15s;
+}
+.ref-pop.open { opacity: 1; visibility: visible; transform: none; transition: opacity .2s var(--ease), transform .24s var(--ease), visibility 0s; }
+
+/* one-time "Ver raíces" hint: a small glass bubble above the rail with
+   a tail pointing down at the button */
+.tools { position: relative; }
+.roots-hint {
+  position: absolute; z-index: 6; bottom: 64px; left: 50%; width: max-content; max-width: min(300px, calc(100vw - 32px));
+  display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 16px;
+  background: var(--ink); color: var(--paper); font-size: 15px; line-height: 1.3; box-shadow: var(--shadow); cursor: pointer;
+  transform: translateX(-50%); animation: hint-in .32s var(--ease) both;
+}
+.roots-hint::after { content: ""; position: absolute; top: 100%; left: var(--tail, 50%); margin-left: -7px; border: 7px solid transparent; border-top-color: var(--ink); }
+.roots-hint .ic { color: var(--leaf); flex: none; }
+.roots-hint.bye { opacity: 0; transform: translateX(-50%) translateY(4px); transition: opacity .15s var(--ease-in), transform .15s var(--ease-in); }
+@keyframes hint-in { from { opacity: 0; transform: translateX(-50%) translateY(8px) scale(.96); } }
+
 /* stats strip */
 .stats { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); border-radius: var(--r-md); overflow: hidden; }
 .stat { padding: 12px 12px 11px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
@@ -125,7 +153,7 @@ button.stat:hover { background: var(--line); }
 .scrim.show { opacity: 1; transition: opacity .28s var(--ease); }
 .sheet {
   position: fixed; z-index: 31;
-  left: max(0px, calc(50% - 230px)); right: max(0px, calc(50% - 230px)); bottom: 0; max-height: 84%;
+  left: max(0px, calc(50% - var(--col-half, 230px))); right: max(0px, calc(50% - var(--col-half, 230px))); bottom: 0; max-height: 84%;
   display: flex; flex-direction: column;
   border-radius: 26px 26px 0 0; background: var(--glass-strong);
   -webkit-backdrop-filter: blur(28px) saturate(1.4); backdrop-filter: blur(28px) saturate(1.4);
@@ -185,16 +213,7 @@ input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border-radius: 
 .switch[aria-checked="true"]::after { transform: translateX(18px); }
 select.input { height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--paper); padding: 0 10px; width: 100%; }
 
-/* toast */
-.toast {
-  position: fixed; z-index: 40; left: 50%; top: 14px; transform: translate(-50%, -140%);
-  display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 16px; border-radius: 999px;
-  background: var(--ink); color: var(--paper); font-size: 14px; font-weight: 500; max-width: calc(100% - 32px);
-  transition: transform .4s var(--ease); box-shadow: var(--shadow);
-}
-.toast.show { transform: translate(-50%, 0); }
-.toast button { height: 36px; padding: 0 12px; border-radius: 999px; background: color-mix(in srgb, var(--paper) 16%, transparent); font-weight: 600; }
-.toast button[hidden] { display: none; }
+/* toast: the shared one lives in app.css (base.html renders it) */
 
 /* space list (Jardín / Cosecha tabs) */
 .empty-cta { display: flex; flex-direction: column; gap: 14px; align-items: flex-start; padding: 18px 16px; }
@@ -243,8 +262,27 @@ select.input { height: 44px; border-radius: 12px; border: 1px solid var(--line);
   .pl.planted .pl-b, .pair-clip, .roots.reveal .soil-band,
   .roots.reveal .rt-clip, #undo-btn.rewinding .ic, .disc-btn .ic,
   .disc-body, .disc-body > div, .disc.open .disc-body, .disc.open .disc-body > div,
-  .switch, .switch::after, .toast {
+  .switch, .switch::after, .toast, .issue-zone, .ref-pop, .ref-pop.open, .roots-hint, .roots-hint.bye {
     animation: none !important;
     transition: none !important;
   }
+}
+
+/* desktop: comfortable reading sizes for the plan's small print, and a
+   two-pane sandbox — the sheet docks beside the plan instead of
+   covering it (the scrim stays, transparent, so a click outside closes) */
+@media (width >= 900px) {
+  .roots-note, .roots-legend, .rt-row .grow span, .stat .label, .stat .sub, .legend { font-size: 14px; }
+  .roots-legend .mono { font-size: 13px; }
+}
+@media (width >= 1400px) {
+  .scrim, .scrim.show { background: transparent; }
+  .sheet {
+    left: calc(50% + var(--col-half) + 16px); right: auto; top: 24px; bottom: 24px; max-height: none;
+    width: min(400px, calc(50% - var(--col-half) - 32px));
+    border-radius: 26px; border-bottom: 1px solid var(--glass-edge); box-shadow: var(--shadow);
+    transform: translateX(calc(100% + 40px));
+  }
+  .sheet.full { height: auto; }
+  .sheet .grab { visibility: hidden; height: 12px; }
 }

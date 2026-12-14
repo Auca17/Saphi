@@ -211,6 +211,50 @@ async function undo() {
 }
 function updateUndoBtn() { const b = $("#undo-btn"); if (b) b.disabled = !history.length; }
 
+/* ---------- problem zones ---------- */
+/* WHERE the problem is, drawn on the bed: for a two-plant issue (too
+   close, competing roots, allelopathy...) the overlap of their footprints
+   — each grown by a margin so a near miss still shows — is hatched; a
+   one-plant issue (sun, soil, invasive) hatches that plant's footprint
+   ring. Lives in .issue-layer, so it fades out while dragging. */
+const ZONE_GROW = 1.18;
+const zoneIssues = () => issues.filter((it) => it.sev !== "good" && plantByUid(it.a) && plantByUid(it.b));
+const zEll = (p, k = ZONE_GROW) => `cx="${p.x}" cy="${p.y}" rx="${(p.sx / 2) * k}" ry="${(p.sy / 2) * k}"`;
+function issueZoneClips() {
+  let s = "";
+  zoneIssues().forEach((it, i) => {
+    if (it.a !== it.b) s += `<clipPath id="izc${i}"><ellipse ${zEll(plantByUid(it.a))}/></clipPath>`;
+  });
+  return s;
+}
+function issueZones(px) {
+  let s = "";
+  zoneIssues().forEach((it, i) => {
+    const k = it.sev === "crit" ? "c" : "w";
+    const col = it.sev === "crit" ? "var(--crit)" : "var(--warn)";
+    const A = plantByUid(it.a), B = plantByUid(it.b);
+    let zone;
+    if (it.a === it.b) {
+      zone = `<ellipse ${zEll(A, 1.1)} fill="url(#iz-${k})" stroke="${col}" stroke-width="${1.2 * px}" stroke-dasharray="${4 * px} ${3 * px}"/>`;
+    } else {
+      const ra = Math.max(A.sx, A.sy) / 2, rb = Math.max(B.sx, B.sy) / 2;
+      const d = Math.hypot(B.x - A.x, B.y - A.y);
+      if (d < (ra + rb) * ZONE_GROW) {
+        // footprints (nearly) touch: hatch their shared lens
+        zone = `<ellipse ${zEll(B)} clip-path="url(#izc${i})" fill="url(#iz-${k})" stroke="${col}" stroke-width="${1.5 * px}"/>`;
+      } else {
+        // apart (e.g. a spreader's roots reaching over): hatch the band
+        // of soil between the two footprints
+        const ang = (Math.atan2(B.y - A.y, B.x - A.x) * 180 / Math.PI).toFixed(2);
+        const w = Math.min(ra, rb) * 1.1, len = d - ra - rb + w;
+        zone = `<rect x="${A.x + ra - w / 2}" y="${A.y - w / 2}" width="${Math.max(len, w)}" height="${w}" rx="${w / 2}" transform="rotate(${ang} ${A.x} ${A.y})" fill="url(#iz-${k})" stroke="${col}" stroke-width="${1.2 * px}" stroke-dasharray="${4 * px} ${3 * px}"/>`;
+      }
+    }
+    s += `<g class="issue-zone">${zone}</g>`;
+  });
+  return s;
+}
+
 /* ---------- top view ---------- */
 function sandboxSVG(scale) {
   const pad = { l: 26 / scale, t: 22 / scale, r: 4 / scale, b: 4 / scale };
@@ -222,6 +266,11 @@ function sandboxSVG(scale) {
   s += `<defs>`;
   if (showMinor) s += `<pattern id="gn" width="${space.cell}" height="${space.cell}" patternUnits="userSpaceOnUse"><path d="M${space.cell} 0H0V${space.cell}" fill="none" stroke="var(--bed-line)" stroke-width="${px}"/></pattern>`;
   s += `<pattern id="gM" width="100" height="100" patternUnits="userSpaceOnUse"><path d="M100 0H0V100" fill="none" stroke="var(--bed-major)" stroke-width="${px}"/></pattern>`;
+  // problem-zone hatch (warn / crit): diagonal ink on a tinted ground
+  for (const [k, col] of [["w", "var(--warn)"], ["c", "var(--crit)"]]) {
+    s += `<pattern id="iz-${k}" width="${8 * px}" height="${8 * px}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="${8 * px}" height="${8 * px}" fill="${col}" fill-opacity=".10"/><path d="M0 0V${8 * px}" stroke="${col}" stroke-opacity=".55" stroke-width="${2.2 * px}"/></pattern>`;
+  }
+  s += issueZoneClips();
   s += `</defs>`;
   const rr = 8 * px;
   s += `<rect x="0" y="0" width="${W}" height="${L}" rx="${rr}" fill="var(--bed)"/>`;
@@ -245,6 +294,7 @@ function sandboxSVG(scale) {
   }
   const flags = flagMap(issues);
   s += `<g class="issue-layer">`;
+  s += issueZones(px);
   let pairIdx = 0;
   for (const it of issues) {
     const A = plantByUid(it.a), B = plantByUid(it.b);
@@ -1065,16 +1115,14 @@ function openDetails() {
         </div>
       </div></div>
     </div>
-    <div class="disc" id="ref-disc">
-      <button class="disc-btn" data-act="disc-toggle" aria-expanded="false" aria-controls="ref-body">Referencias${icon("chev", "sm")}</button>
-      <div class="disc-body" id="ref-body"><div>
-        <div class="legend" style="flex-direction:column;align-items:flex-start;gap:10px;font-size:14px;padding-top:6px">
-          <span>${potGlyph()}En maceta: raíces y tierra aparte</span>
-          <span><i class="lg-issue">!</i>Necesita atención, tocala</span>
-          <span><i class="lg-good"></i>Buena pareja</span>
-          <span><i class="lg-sel"></i>Seleccionada</span>
-        </div>
-      </div></div>
+    <div class="ref-wrap">
+      <button class="disc-btn" data-act="ref-pop" aria-expanded="false" aria-controls="ref-pop">Referencias${icon("info", "sm")}</button>
+      <div class="legend ref-pop glass" id="ref-pop" role="note" aria-label="Referencias del plano">
+        <span>${potGlyph()}En maceta: raíces y tierra aparte</span>
+        <span><i class="lg-issue">!</i>Necesita atención, tocala</span>
+        <span><i class="lg-good"></i>Buena pareja</span>
+        <span><i class="lg-sel"></i>Seleccionada</span>
+      </div>
     </div>
     <div class="section">
       <h2>Riego</h2>
@@ -1085,15 +1133,31 @@ function openDetails() {
 }
 
 /* ---------- toast ---------- */
-let toastT;
+// The page-wide toast lives in base.html / app.js (window.SaphiToast).
 function toast(msg, action, actionLabel = "Deshacer") {
-  const el = $("#toast"), btn = $("#toast-act");
-  $("#toast-msg").textContent = msg;
-  btn.hidden = !action;
-  if (action) btn.textContent = actionLabel;
-  btn.onclick = action ? () => { action(); el.classList.remove("show"); } : null;
-  el.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("show"), action ? 4500 : 2400);
+  if (window.SaphiToast) window.SaphiToast(msg, action, actionLabel);
 }
+
+/* ---------- map key popover ---------- */
+// "Referencias" grows its popover from the button that opened it: the
+// transform-origin is the button's center, measured on open.
+function setRefPop(on) {
+  const pop = $("#ref-pop"), btn = $('[data-act="ref-pop"]');
+  if (!pop || !btn) return;
+  if (on) {
+    const wrap = pop.parentElement.getBoundingClientRect(), br = btn.getBoundingClientRect();
+    // offsetLeft/Top ignore the closed scale(.9), so the origin lands on
+    // the button's icon whatever side the popover opens to
+    pop.style.transformOrigin = `${br.right - wrap.left - 22 - pop.offsetLeft}px ${br.top + br.height / 2 - wrap.top - pop.offsetTop}px`;
+  }
+  pop.classList.toggle("open", on);
+  btn.setAttribute("aria-expanded", on);
+}
+document.addEventListener("pointerdown", (e) => {
+  const pop = $("#ref-pop");
+  if (pop && pop.classList.contains("open") && !e.target.closest("#ref-pop, [data-act=\"ref-pop\"]")) setRefPop(false);
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") setRefPop(false); });
 
 /* ---------- actions ---------- */
 function defaultPot(p) { const c = cat(p); return clamp(Math.round(Math.max(p.sx, p.sy) * 0.6), 15, 60); }
@@ -1127,6 +1191,7 @@ document.addEventListener("click", (e) => {
         toast(`${The(c.slug)} quedó en el plano`);
         openPlant(res.placement.uid);
         plantIn(res.placement.uid);
+        window.SaphiSpark?.(document.querySelector(`.pl[data-uid="${res.placement.uid}"]`));
       });
       break;
     }
@@ -1183,6 +1248,7 @@ document.addEventListener("click", (e) => {
       });
       break;
     }
+    case "ref-pop": setRefPop(!$("#ref-pop")?.classList.contains("open")); break;
     case "disc-toggle": {
       const d = b.closest(".disc"); d.classList.toggle("open");
       b.setAttribute("aria-expanded", d.classList.contains("open")); break;
@@ -1250,7 +1316,50 @@ document.addEventListener("click", (e) => {
 });
 
 /* ---------- init ---------- */
+// /espacios/<id>/?vista=raices (the home card's "Ver raíces" door)
+// opens straight into the roots view.
+if (new URLSearchParams(location.search).get("vista") === "raices") viewMode = "roots";
 drawSpace();
+
+/* One-time hint pointing at "Ver raíces" on a first visit, so the
+   flagship view is found. It waits for the onboarding coach mark (its
+   own once-only flag) to be dismissed, shows once per device, and goes
+   away on its own, on tap, or when the roots view opens. */
+const HINT_KEY = "saphi-roots-hint";
+function rootsHint() {
+  let seen = true;
+  try { seen = !!localStorage.getItem(HINT_KEY); } catch (e) { /* private mode: skip the hint */ }
+  const rb = $("#roots-btn");
+  if (seen || !rb || viewMode === "roots") return;
+  try { localStorage.setItem(HINT_KEY, "1"); } catch (e) { /* private mode */ }
+  const tip = document.createElement("div");
+  tip.className = "roots-hint";
+  tip.setAttribute("role", "status");
+  tip.innerHTML = `${icon("sprout", "sm")}<span>Tocá <b>Ver raíces</b> para ver qué pasa bajo tierra</span>`;
+  // the bubble sits in the sandbox row (not inside the rail's glass card,
+  // which is narrower), just above the rail; its tail points at the button
+  const row = rb.closest(".sandbox-row"), rail = rb.closest(".tools");
+  row.appendChild(tip);
+  tip.style.bottom = `${row.offsetHeight - rail.offsetTop + 12}px`;
+  const tb = tip.getBoundingClientRect(), bb = rb.getBoundingClientRect();
+  tip.style.setProperty("--tail", `${bb.left + bb.width / 2 - tb.left}px`);
+  const bye = () => {
+    tip.classList.add("bye");
+    setTimeout(() => tip.remove(), reduceMotion() ? 0 : 200);
+    rb.removeEventListener("click", bye);
+  };
+  tip.addEventListener("click", bye);
+  rb.addEventListener("click", bye);
+  setTimeout(bye, 7000);
+}
+const coach = $("#coach");
+if (coach) {
+  new MutationObserver((_, obs) => {
+    if (!document.contains(coach)) { obs.disconnect(); rootsHint(); }
+  }).observe(coach.parentElement, { childList: true });
+} else {
+  rootsHint();
+}
 let resizeT;
 window.addEventListener("resize", () => {
   clearTimeout(resizeT);
