@@ -233,6 +233,40 @@
   window.addEventListener("resize", schedule, { passive: true });
 })();
 
+/* Landing extras: iPadOS reports a Mac User-Agent, so the server shows the
+   desktop button; touch + MacIntel means iPad -> the iPhone variant.
+   "Más plantas" drifts slowly: the items are cloned once (hidden from
+   assistive tech) so the loop is seamless; it pauses on hover, focus and
+   touch (CSS), and stays a plain swipeable row under reduced motion. */
+(function () {
+  var page = document.querySelector(".lv-page");
+  if (!page) return;
+  if (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1) {
+    page.dataset.platform = "ios";
+  }
+  var view = document.querySelector("[data-lv-band]");
+  if (!view || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  var track = view.firstElementChild;
+  var n = track.children.length;
+  for (var i = 0; i < n; i++) {
+    var c = track.children[i].cloneNode(true);
+    c.setAttribute("aria-hidden", "true");
+    track.appendChild(c);
+  }
+  view.style.setProperty("--lv-drift", n * 5 + "s");
+  view.classList.add("is-drifting");
+  var t = 0;
+  view.addEventListener("pointerdown", function () {
+    clearTimeout(t);
+    view.classList.add("is-held");
+  });
+  view.addEventListener("pointerup", function () {
+    t = setTimeout(function () {
+      view.classList.remove("is-held");
+    }, 2500);
+  });
+})();
+
 /* The iOS waitlist sits in a <details>: whatever the form answers
    (errors or the success state), keep it visible. */
 document.body.addEventListener("htmx:afterSwap", function () {

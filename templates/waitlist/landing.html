@@ -6,12 +6,18 @@
 <script src="{% static 'js/public.js' %}" defer></script>{% endblock %}
 
 {% block content %}
-{% comment %}Landing v2: a short scroll story. 1 hero (living patio) ->
-2 the soil opens and roots grow with the scroll; five one-line captions
-hint at what goes wrong the first year -> 3 the turn: the real product
-pieces -> 4 Mendoza -> 5 download for Android, iOS waitlist.
+{% comment %}Landing v3: the roots are the spine of the page.
+1 hero (living patio, deep green) -> 2 the ground under it: the roots of
+those same plants grow with the scroll and every message hangs off a root
+tip — five hints of what goes wrong, the knot where two roots fight, then
+the turn (one product mockup, two benefits) -> 3 "Más plantas": a slow
+band of real catalog art -> 4 one big install button for this device
+(data-platform: android | desktop | ios; [data-only] shows the matching
+pieces), iPhone waitlist.
 The BUILD.md M1 copy (title, subtitle, benefit titles, form) is pinned in
 apps/waitlist/tests/test_landing_art.py.{% endcomment %}
+<div class="lv-page" data-platform="{{ platform }}">
+<div class="lv-deep">
 <header class="brand lv-sec">
   <span class="mark" aria-hidden="true"><svg class="ic"><use href="#i-leaf"/></svg></span>
   <b>Saphi</b>
@@ -27,8 +33,13 @@ apps/waitlist/tests/test_landing_art.py.{% endcomment %}
     <h1 id="lv-title">{% translate "Planificá tu patio y enterate qué hacer cuando viene granizo" %}</h1>
     <p class="lv-lede">{% translate "Saphi te ayuda a elegir qué plantar, dónde, y cómo cuidarlo con el clima de Mendoza. Es gratis." %}</p>
     <p class="lv-actions">
-      <a class="btn primary lv-cta" href="#descargar"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>{% translate "Descargar para Android" %}</a>
-      <span class="lv-note">{% translate "iPhone: muy pronto" %}</span>
+      <a class="lv-hero-cta" href="#descargar">
+        <svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>
+        <span data-only="android">{% translate "Instalar en Android" %}</span>
+        <span data-only="desktop">{% translate "Instalar en la compu" %}</span>
+        <span data-only="ios">{% translate "Avisame para iPhone" %}</span>
+      </a>
+      <span class="lv-note">{% translate "Gratis, sin tienda de apps" %}</span>
     </p>
   </div>
   <div class="patio" data-lv-wind>{% patio_scene 720 %}</div>
@@ -36,7 +47,7 @@ apps/waitlist/tests/test_landing_art.py.{% endcomment %}
 
 <section class="lv-story lv-sec" aria-labelledby="lv-story-h">
   <div class="lv-ground">
-    <h2 class="lv-kicker" id="lv-story-h">{% translate "El primer año, en casi todos los patios" %}</h2>
+    <p class="lv-kicker" id="lv-story-h">{% translate "Lo que pasa abajo, el primer año" %}</p>
     <div class="lv-roots" data-lv-roots>{% landing_roots %}</div>
     {% landing_beats as beats %}
     <ol class="lv-beats">
@@ -61,114 +72,115 @@ apps/waitlist/tests/test_landing_art.py.{% endcomment %}
         <p class="lv-cap">{% translate "Y abajo, sin que se vea, dos raíces se pelean." %}</p>
       </li>
     </ol>
-  </div>
-</section>
 
-<section class="lv-turn lv-sec" aria-labelledby="lv-turn-h">
-  <div class="lv-turn-head">
-    <h2 id="lv-turn-h">{% translate "Saphi te lo muestra antes de que pase." %}</h2>
-    <p class="muted">{% translate "Lo mismo que vas a ver en la app." %}</p>
-  </div>
+    <div class="lv-turn">
+      <h2 class="lv-at lv-turn-h" id="lv-turn-h" style="{{ beats.5 }}">{% translate "Saphi te lo muestra antes de que pase." %}</h2>
 
-  <div class="lv-mocks">
-    <figure class="lv-mock lv-mock-plan glass" data-lv-reveal>
-      <div class="lv-screen">
-        <svg class="lv-plan" viewBox="0 0 260 160" role="img"
-             aria-label="{% translate "Un cantero visto desde arriba: el zapallito se corre 50 cm y deja de pisar al tomate" %}">
-          <rect x="4" y="4" width="252" height="152" rx="14" fill="var(--bed)" stroke="var(--bed-edge)" stroke-width="1.4"/>
-          <path d="M44 4v152M84 4v152M124 4v152M164 4v152M204 4v152M4 44h252M4 84h252M4 124h252" stroke="var(--bed-line)" stroke-width="1"/>
-          <g class="lv-fp">
-            <circle cx="78" cy="80" r="42" fill="var(--good-bg)" stroke="var(--leaf)" stroke-width="1.4" stroke-dasharray="4 3"/>
-            {% top_marker "solanum-lycopersicum" 78 80 46 %}
-          </g>
-          <g class="lv-fp lv-fp-move">
-            <circle class="lv-fp-bad" cx="128" cy="84" r="40" fill="var(--crit-bg)" stroke="var(--crit)" stroke-width="1.4" stroke-dasharray="4 3"/>
-            <circle class="lv-fp-ok" cx="128" cy="84" r="40" fill="var(--good-bg)" stroke="var(--leaf)" stroke-width="1.4" stroke-dasharray="4 3"/>
-            {% top_marker "cucurbita-pepo" 128 84 44 %}
-          </g>
-          <g class="lv-measure" stroke="var(--ink-3)" stroke-width="1.2" stroke-linecap="round" fill="none">
-            <path d="M132 142h52M132 138v8M184 138v8"/>
-          </g>
-          <text class="lv-measure" x="158" y="134" text-anchor="middle" font-size="11" font-weight="600" fill="var(--ink-2)">50 cm</text>
-        </svg>
-        <div class="lv-plan-bar">
-          <span class="lv-tool"><svg class="ic sm" aria-hidden="true"><use href="#i-sprout"/></svg>{% translate "Ver raíces" %}</span>
-          <p class="lv-tip-msg"><svg class="ic sm" aria-hidden="true"><use href="#i-check"/></svg>{% translate "Corré el zapallito 50 cm y entran los dos." %}</p>
-        </div>
-      </div>
-      <figcaption><span class="bfig" aria-hidden="true">{% scale_grid 36 %}</span>{% translate "Tu espacio a escala" %}</figcaption>
-    </figure>
-
-    <figure class="lv-mock lv-mock-alert glass" data-lv-reveal>
-      <div class="lv-screen">
-        <div class="forecast lv-days" aria-hidden="true">
-          <span class="fday"><b>{% translate "Mié" %}</b>{% include "weather/_wx_icon.html" with icon="wx-sun" only %}<span class="num">31° / 16°</span></span>
-          <span class="fday alert"><b>{% translate "Jue" %}</b>{% include "weather/_wx_icon.html" with icon="wx-hail" only %}<span class="tag">{% translate "Granizo" %}</span></span>
-          <span class="fday"><b>{% translate "Vie" %}</b>{% include "weather/_wx_icon.html" with icon="wx-cloud" only %}<span class="num">24° / 12°</span></span>
-        </div>
-        <p class="lv-alert-msg"><svg class="ic sm" aria-hidden="true"><use href="#i-alert"/></svg>{% translate "Jueves a la tarde: tapá las lechugas." %}</p>
-      </div>
-      <figcaption><span class="bfig lv-wx" aria-hidden="true">{% include "weather/_wx_icon.html" with icon="wx-zonda" only %}</span>{% translate "Avisos de granizo, Zonda y helada" %}</figcaption>
-    </figure>
-
-    <figure class="lv-mock lv-mock-sheet glass" data-lv-reveal>
-      <div class="lv-screen">
-        <div class="lv-sheet-head">
-          <span class="lv-sheet-art" aria-hidden="true">{% plant_art "solanum-lycopersicum" "fruto" size=56 %}</span>
-          <div>
-            <p class="lv-sheet-name">{% translate "Tomate" %}</p>
-            <p class="muted">{% translate "Sembralo en septiembre" %}</p>
+      <figure class="lv-at lv-mock" style="{{ beats.6 }}" data-lv-reveal>
+        <div class="lv-screen">
+          <svg class="lv-plan" viewBox="0 0 260 160" role="img"
+               aria-label="{% translate "Un cantero visto desde arriba: el zapallito se corre 50 cm y deja de pisar al tomate" %}">
+            <rect x="4" y="4" width="252" height="152" rx="14" fill="var(--bed)" stroke="var(--bed-edge)" stroke-width="1.4"/>
+            <path d="M44 4v152M84 4v152M124 4v152M164 4v152M204 4v152M4 44h252M4 84h252M4 124h252" stroke="var(--bed-line)" stroke-width="1"/>
+            <g class="lv-fp">
+              <circle cx="78" cy="80" r="42" fill="var(--good-bg)" stroke="var(--leaf)" stroke-width="1.4" stroke-dasharray="4 3"/>
+              {% top_marker "solanum-lycopersicum" 78 80 46 %}
+            </g>
+            <g class="lv-fp lv-fp-move">
+              <circle class="lv-fp-bad" cx="128" cy="84" r="40" fill="var(--crit-bg)" stroke="var(--crit)" stroke-width="1.4" stroke-dasharray="4 3"/>
+              <circle class="lv-fp-ok" cx="128" cy="84" r="40" fill="var(--good-bg)" stroke="var(--leaf)" stroke-width="1.4" stroke-dasharray="4 3"/>
+              {% top_marker "cucurbita-pepo" 128 84 44 %}
+            </g>
+            <g class="lv-measure" stroke="var(--ink-3)" stroke-width="1.2" stroke-linecap="round" fill="none">
+              <path d="M132 142h52M132 138v8M184 138v8"/>
+            </g>
+            <text class="lv-measure" x="158" y="134" text-anchor="middle" font-size="11" font-weight="600" fill="var(--ink-2)">50 cm</text>
+          </svg>
+          <div class="lv-plan-bar">
+            <span class="lv-tool"><svg class="ic sm" aria-hidden="true"><use href="#i-sprout"/></svg>{% translate "Ver raíces" %}</span>
+            <p class="lv-tip-msg"><svg class="ic sm" aria-hidden="true"><use href="#i-check"/></svg>{% translate "Corré el zapallito 50 cm y entran los dos." %}</p>
           </div>
         </div>
-        <ol class="lv-stages" aria-label="{% translate "Cómo crece" %}">
-          <li>{% plant_art "solanum-lycopersicum" "brote" size=56 %}<span>{% translate "Brote" %}</span></li>
-          <li>{% plant_art "solanum-lycopersicum" "crecimiento" size=56 %}<span>{% translate "Crece" %}</span></li>
-          <li>{% plant_art "solanum-lycopersicum" "flor" size=56 %}<span>{% translate "Flor" %}</span></li>
-          <li class="is-now">{% plant_art "solanum-lycopersicum" "fruto" size=56 %}<span>{% translate "Cosecha" %}</span></li>
-        </ol>
-      </div>
-      <figcaption><span class="bfig" aria-hidden="true">{% sow_strip 48 %}</span>{% translate "Qué sembrar cada mes" %}</figcaption>
-    </figure>
+        <figcaption><span class="bfig" aria-hidden="true">{% scale_grid 36 %}</span>{% translate "Tu espacio a escala" %}</figcaption>
+      </figure>
+
+      <ul class="lv-goods">
+        <li class="lv-at lv-beat lv-good" style="{{ beats.7 }}">
+          <span class="lv-fig lv-wx" aria-hidden="true">{% include "weather/_wx_icon.html" with icon="wx-hail" only %}</span>
+          <p class="lv-cap"><b>{% translate "Avisos de granizo, Zonda y helada" %}</b>
+            <span>{% translate "Jueves a la tarde: tapá las lechugas." %}</span></p>
+        </li>
+        <li class="lv-at lv-beat lv-good" style="{{ beats.8 }}">
+          <span class="lv-fig" aria-hidden="true">{% sow_strip 48 %}</span>
+          <p class="lv-cap"><b>{% translate "Qué sembrar cada mes" %}</b>
+            <span>{% translate "Tomate: sembralo en septiembre." %}</span></p>
+        </li>
+      </ul>
+    </div>
   </div>
 </section>
+</div>
 
-<section class="lv-local lv-sec" aria-labelledby="lv-local-h">
-  <span class="lv-natives" aria-hidden="true">{% plant_art "nassella-tenuissima" "flor" size=48 %}{% plant_art "passiflora-caerulea" "flor" size=48 %}{% plant_art "erythrina-crista-galli" "flor" size=48 %}</span>
-  <div>
-    <h2 id="lv-local-h">{% translate "Hecho en Mendoza" %}</h2>
-    <p class="muted">{% translate "Con el clima de tu zona, de Capital a San Rafael, y plantas nativas como la flechilla y el mburucuyá." %}</p>
+<div class="lv-lower">
+<section class="lv-band lv-sec" aria-labelledby="lv-band-h">
+  <div class="lv-band-head">
+    <h2 id="lv-band-h">{% translate "Más plantas, de acá y de la huerta" %}</h2>
+    <p class="lv-band-sub">{% translate "Nativas de Cuyo, verduras y aromáticas, con el clima de Mendoza y San Juan." %}</p>
   </div>
+  {% landing_band as band %}
+  <div class="lv-band-view" data-lv-band tabindex="0" aria-label="{% translate "Plantas del catálogo" %}">
+    <ul class="lv-band-track">
+      {% for p in band %}
+      <li class="lv-plant">
+        <span class="lv-plant-art" aria-hidden="true">{% plant_art p.key p.stage size=104 crop=True %}</span>
+        <b>{{ p.name }}</b>
+        <span class="lv-plant-tag{% if p.tag == "Nativa" %} is-native{% endif %}">{% translate p.tag %}</span>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+  <p class="lv-band-more"><a class="link" href="{% url "catalog-index" %}">{% translate "Ver el catálogo completo" %}</a></p>
 </section>
 
 <section class="lv-final lv-sec" id="descargar" aria-labelledby="lv-final-h">
-  <div class="lv-get glass">
+  <div class="lv-get">
     <span class="lv-appicon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 19.5C5 11 10 5 19.5 4.5 19.5 14 14 19 5 19.5z" fill="currentColor"/><path d="M5 19.5 13.5 11" fill="none" stroke="#F4F8F3" stroke-width="1.6" stroke-linecap="round"/></svg></span>
-    <h2 id="lv-final-h">{% translate "Llevá tu patio en el celular" %}</h2>
-    <p class="muted">{% translate "Gratis. Se instala desde Chrome, sin ocupar lugar." %}</p>
-    <button type="button" class="btn primary lv-cta lv-cta-big" data-install-app>
-      <svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>{% translate "Descargar para Android" %}
+    <h2 id="lv-final-h">{% translate "Tu patio, siempre a mano" %}</h2>
+    <p class="lv-get-sub" data-only="android desktop">{% translate "Gratis. Se instala desde el navegador, sin tienda y casi sin ocupar lugar." %}</p>
+    <button type="button" class="lv-install" data-install-app data-only="android">
+      <svg class="lv-dev" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg>
+      <span>{% translate "Instalar en Android" %}</span>
     </button>
-    <p class="lv-installed" data-install-done hidden>{% translate "¡Listo! Ya está en tu pantalla de inicio." %}</p>
-  </div>
+    <button type="button" class="lv-install" data-install-app data-only="desktop">
+      <svg class="lv-dev" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4.5" width="16" height="11" rx="1.8"/><path d="M2 19.5h20"/></svg>
+      <span>{% translate "Instalar en la compu" %}</span>
+    </button>
+    <p class="lv-installed" data-install-done hidden>{% translate "¡Listo! Ya la tenés instalada." %}</p>
 
-  <div class="lv-ios">
-    <h3>{% translate "iPhone: muy pronto" %}</h3>
-    {% comment %}A native disclosure: works without JS. It opens by itself
-       after a POST (errors or success) and after an HTMX success swap
-       (public.js), so the result is never hidden.{% endcomment %}
-    <details class="lv-notify"{% if form.is_bound or signup_done %} open{% endif %}>
-      <summary class="btn lv-notify-btn"><svg class="ic sm" aria-hidden="true"><use href="#i-bell"/></svg>{% translate "Avisame cuando salga para iPhone" %}</summary>
-      <div class="lv-notify-body">
-        {% include "waitlist/_signup_box.html" %}
-      </div>
-    </details>
+    <div class="lv-ios">
+      <h3>{% translate "iPhone: muy pronto" %}</h3>
+      <p class="lv-ios-sub" data-only="ios">{% translate "Dejanos tu contacto y te avisamos cuando esté." %}</p>
+      {% comment %}A native disclosure: works without JS. It opens by itself
+         after a POST (errors or success) and after an HTMX success swap
+         (public.js), so the result is never hidden.{% endcomment %}
+      <details class="lv-notify"{% if form.is_bound or signup_done %} open{% endif %}>
+        <summary class="lv-notify-btn"><svg class="ic sm" aria-hidden="true"><use href="#i-bell"/></svg>{% translate "Avisame cuando salga para iPhone" %}</summary>
+        <div class="lv-notify-body">
+          {% include "waitlist/_signup_box.html" %}
+        </div>
+      </details>
+    </div>
   </div>
 
   <div class="lv-help" id="install-help" role="dialog" aria-modal="false" aria-labelledby="lv-help-h" hidden>
     <h3 id="lv-help-h">{% translate "Instalala en dos pasos" %}</h3>
-    <ol>
+    <ol data-only="android">
       <li>{% translate "En Chrome, tocá el menú ⋮ de arriba a la derecha." %}</li>
-      <li>{% translate "Elegí «Agregar a pantalla de inicio»." %}</li>
+      <li>{% translate "Elegí «Instalar app» o «Agregar a pantalla de inicio»." %}</li>
+    </ol>
+    <ol data-only="desktop ios">
+      <li>{% translate "En Chrome o Edge, buscá el ícono de instalar a la derecha de la barra de direcciones." %}</li>
+      <li>{% translate "Hacé clic en «Instalar». Queda como una app más en tu compu." %}</li>
     </ol>
     <button type="button" class="btn lv-help-close" data-install-close>{% translate "Entendido" %}</button>
   </div>
@@ -179,4 +191,6 @@ apps/waitlist/tests/test_landing_art.py.{% endcomment %}
   <a class="link" href="{% url "glossary-index" %}">{% translate "Glosario" %}</a>
   <a class="link" href="{% url "privacy" %}">{% translate "Privacidad" %}</a>
 </footer>
+</div>
+</div>
 {% endblock %}
