@@ -1,8 +1,10 @@
 """Waitlist views: the landing page and QR/link tracking variants."""
 
 from django.shortcuts import get_object_or_404, render
+from django.utils.cache import patch_vary_headers
 from django.views.decorators.http import require_http_methods
 
+from . import devices
 from .forms import SignupForm
 from .models import Nursery, Visit
 
@@ -22,7 +24,12 @@ def _is_htmx(request):
 
 
 def _landing(request, nursery, source):
-    context = {"nursery": nursery, "form": SignupForm(), "signup_done": False}
+    context = {
+        "nursery": nursery,
+        "form": SignupForm(),
+        "signup_done": False,
+        "platform": devices.detect(request.headers.get("User-Agent")),
+    }
 
     if request.method == "POST":
         form = SignupForm(request.POST)
@@ -34,7 +41,10 @@ def _landing(request, nursery, source):
 
     if _is_htmx(request):
         return render(request, "waitlist/_signup_box.html", context)
-    return render(request, "waitlist/landing.html", context)
+    response = render(request, "waitlist/landing.html", context)
+    # the install button's label depends on the device
+    patch_vary_headers(response, ["User-Agent"])
+    return response
 
 
 @require_http_methods(["GET", "POST"])

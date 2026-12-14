@@ -100,7 +100,7 @@ NARROW = Layout(
     name="narrow",
     xmin=0,
     width=360,
-    height=1000,
+    height=1820,
     knot=(188, 806),
     captions=(
         Caption(15, 150, 226),
@@ -108,6 +108,11 @@ NARROW = Layout(
         Caption(15, 450, 226),
         Caption(119, 600, 226),
         Caption(15, 866, 226),
+        # the turn: the heading, the one product mockup, two benefits
+        Caption(30, 968, 300),
+        Caption(30, 1078, 300),
+        Caption(30, 1500, 262),
+        Caption(68, 1640, 262),
     ),
     tangle=(
         (_A, ((188, 790), (170, 798), (158, 816), (168, 834), (190, 840))),
@@ -166,6 +171,52 @@ NARROW = Layout(
         ),
         Main("romero", ((35, 0), (30, 40), (22, 90), (30, 140), (24, 190)), 5, 0.7),
         Main("zanahoria", ((328, 0), (331, 40), (326, 80), (334, 120)), 4, 0.6),
+        # past the knot the two systems let go of each other and run down
+        # the edges, framing the turn; their rootlets reach its messages
+        Main(
+            "tomate",
+            (
+                (174, 894),
+                (140, 914),
+                (92, 932),
+                (46, 952),
+                (22, 992),
+                (16, 1090),
+                (18, 1200),
+                (14, 1320),
+                (18, 1440),
+                (14, 1530),
+                (18, 1660),
+                (16, 1780),
+            ),
+            2.6,
+            0.5,
+            _A,
+            to_tips=((4, (30, 1000)), (9, (30, 1532))),
+            auto=0.5,
+        ),
+        Main(
+            "lavanda",
+            (
+                (202, 894),
+                (236, 914),
+                (284, 934),
+                (322, 954),
+                (342, 996),
+                (346, 1100),
+                (342, 1220),
+                (346, 1340),
+                (342, 1460),
+                (346, 1580),
+                (342, 1672),
+                (344, 1780),
+            ),
+            2.4,
+            0.5,
+            _B,
+            to_tips=((5, (330, 1100)), (10, (330, 1672))),
+            auto=0.5,
+        ),
     ),
 )
 
@@ -174,7 +225,7 @@ WIDE = Layout(
     name="wide",
     xmin=WIDE_XMIN,
     width=PATIO_W - WIDE_XMIN,
-    height=690,
+    height=1150,
     knot=(-14, 598),
     slope=True,
     seed=11,
@@ -184,6 +235,10 @@ WIDE = Layout(
         Caption(-250, 302, 176),
         Caption(-210, 422, 176),
         Caption(-245, 574, 176),
+        Caption(50, 664, 290),
+        Caption(60, 744, 280),
+        Caption(-250, 790, 176),
+        Caption(-250, 930, 176),
     ),
     tangle=(
         (_A, ((-4, 582), (-22, 600), (-14, 620), (8, 622), (16, 606))),
@@ -248,6 +303,43 @@ WIDE = Layout(
             _B,
         ),
         Main("zanahoria", ((328, 0), (331, 44), (324, 92), (334, 140), (326, 190)), 4.5, 0.6),
+        Main(
+            "tomate",
+            (
+                (4, 630),
+                (20, 652),
+                (34, 684),
+                (30, 740),
+                (16, 800),
+                (8, 880),
+                (14, 960),
+                (6, 1040),
+                (10, 1110),
+            ),
+            2.6,
+            0.5,
+            _A,
+            to_tips=((2, (48, 690)), (3, (58, 772))),
+            auto=0.5,
+        ),
+        Main(
+            "lavanda",
+            (
+                (-8, 652),
+                (-30, 678),
+                (-50, 720),
+                (-60, 790),
+                (-56, 860),
+                (-62, 950),
+                (-58, 1030),
+                (-60, 1110),
+            ),
+            2.4,
+            0.5,
+            _B,
+            to_tips=((3, (-74, 818)), (5, (-74, 958))),
+            auto=0.5,
+        ),
     ),
 )
 
@@ -413,7 +505,7 @@ def _earth(lay: Layout) -> str:
         fid = f"lv-feather-{lay.name}"
         defs += (
             f'<linearGradient id="{fid}g" x1="0" x2="1"><stop offset="0" stop-color="#000"/>'
-            f'<stop offset=".16" stop-color="#fff"/><stop offset=".97" stop-color="#fff"/>'
+            f'<stop offset=".16" stop-color="#fff"/><stop offset=".86" stop-color="#fff"/>'
             f'<stop offset="1" stop-color="#000"/></linearGradient>'
             f'<mask id="{fid}" maskUnits="userSpaceOnUse" x="{_n(x0)}" y="0" '
             f'width="{_n(w)}" height="{h}"><rect x="{_n(x0)}" width="{_n(w)}" '
@@ -518,3 +610,55 @@ def beat_styles() -> list[str]:
             f"--ww:{w.w / WIDE.width * 100:.2f}%"
         )
     return out
+
+
+# --- "Más plantas": the drifting band of real catalog art --------------
+# (species key, stage drawn). Natives of Cuyo first in each pair, then a
+# vegetable, so the band alternates. Keys missing from the art library
+# (natives arriving in later catalog updates) are skipped, so the band
+# grows on its own as saphi_art gains species.
+NATIVES = (
+    ("erythrina-crista-galli", "flor"),  # ceibo
+    ("larrea-divaricata", "flor"),  # jarilla
+    ("nassella-tenuissima", "flor"),  # flechilla
+    ("prosopis-flexuosa", "fruto"),  # algarrobo
+    ("passiflora-caerulea", "flor"),  # mburucuyá
+    ("geoffroea-decorticans", "flor"),  # chañar
+    ("schinus-areira", "fruto"),  # aguaribay
+)
+EDIBLES = (
+    ("solanum-lycopersicum", "fruto"),
+    ("fragaria-x-ananassa", "fruto"),
+    ("cucurbita-pepo", "fruto"),
+    ("zea-mays", "fruto"),
+    ("capsicum-annuum", "fruto"),
+    ("lactuca-sativa", "crecimiento"),
+    ("ocimum-basilicum", "crecimiento"),
+    ("phaseolus-vulgaris", "fruto"),
+)
+GARDEN = (
+    ("lavandula-angustifolia", "flor"),
+    ("salvia-rosmarinus", "flor"),
+)
+
+
+@dataclass(frozen=True)
+class BandPlant:
+    key: str
+    name: str
+    stage: str
+    tag: str  # Nativa / Huerta / Aromática
+
+
+def band_plants() -> list[BandPlant]:
+    """The band's plants, natives and vegetables interleaved."""
+    from saphi_art.descriptors import SPECIES  # read-only use of the art library
+
+    def known(pairs, tag):
+        return [BandPlant(k, SPECIES[k].name, stage, tag) for k, stage in pairs if k in SPECIES]
+
+    natives, edibles = known(NATIVES, "Nativa"), known(EDIBLES, "Huerta")
+    out: list[BandPlant] = []
+    for i in range(max(len(natives), len(edibles))):
+        out += natives[i : i + 1] + edibles[i : i + 1]
+    return out + known(GARDEN, "Aromática")
