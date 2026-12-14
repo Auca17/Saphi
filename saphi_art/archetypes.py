@@ -109,13 +109,26 @@ def _calyx(ink, color, x, y, r):
 
 def _crown(out, p, lumps, light=True):
     """Crown mass lit from the upper left: dark lumps, lit lumps nudged
-    up-left (so each keeps a shade crescent) and a sunlit top."""
+    up-left (so each keeps a shade crescent), then leaf-shaped glints on
+    the sunny side and leaves breaking the rim, so it reads as foliage
+    rather than bubbles."""
     K.blob(out, p.leaf_b, lumps)
     K.blob(out, p.leaf, [(x - r * 0.12, y - r * 0.16, r * 0.84) for x, y, r in lumps])
-    if light:
-        top = min(y for _, y, _ in lumps)
-        lit = [(x - r * 0.3, y - r * 0.34, r * 0.42) for x, y, r in lumps if y < top + 8]
-        K.blob(out, p.leaf_l, lit)
+    if not light:
+        return
+    mx = sum(x for x, _, _ in lumps) / len(lumps)
+    my = sum(y for _, y, _ in lumps) / len(lumps)
+    glints, rim = [], []
+    for i, (x, y, r) in enumerate(lumps):
+        if r < 5:
+            continue
+        a = -40 + 25 * (i % 3)
+        glints.append((x - r * 0.38, y - r * 0.2, a, r * 0.5, r * 0.2))
+        out_a = math.degrees(math.atan2(x - mx, -(y - my) * 1.4))
+        bx, by = polar(x, y, out_a, r * 0.72)
+        rim.append((bx, by, out_a + 25 * (1 if i % 2 else -1), r * 0.55, r * 0.24))
+    K.leaves(out, p.leaf, None, rim, "ovate")
+    K.leaves(out, p.leaf_l, None, glints, "ovate")
 
 
 # --- Seedlings ---------------------------------------------------------------------
@@ -336,6 +349,8 @@ def _ceibo(sp, p, stage, out, cls, rng):
         (CX, SY - 79, 9),
     ]
     _crown(out, p, crown)
+    for x, y, r in crown[:6]:  # trifoliate leaves breaking the crown edge
+        _trifol(out, p, x + rng(-3, 3), y - r * 0.7, rng(-40, 40), 0.7, dark=False)
     out.z = 0
     heads = Ink()
     if stage == "flor":
@@ -396,13 +411,26 @@ def _acacia_negra(sp, p, stage, out, cls, rng):
     )
     out.z = 1
     for y, half in ((SY - 90, 36), (SY - 104, 28), (SY - 117, 18), (SY - 76, 20)):
-        lumps = []
-        x = CX - half
+        # a layer of fine pinnate foliage: flattened, overlapping lumps
+        # (shade underneath, lit on top) frayed by leaflet strokes on top
+        lumps, x = [], CX - half
         while x <= CX + half:
-            lumps.append((x, y + rng(-2, 2) + abs(x - CX) * 0.1, rng(3.2, 4.2)))
-            x += 4.2
-        _crown(out, p, lumps, light=False)
-        K.blob(out, p.leaf_l, [(x - 1, y - 2.4, 1.3) for x, y, _ in lumps[::3]])
+            e = 1 - ((x - CX) / (half + 6)) ** 2
+            lumps.append((x, y + rng(-1.5, 1.5) - 2 * e, rng(5.5, 7), rng(3, 4.2)))
+            x += rng(5, 7)
+        out.fill(p.leaf_b, "".join(K.ellipse_d(x + 1, yy + 1.6, rx, ry) for x, yy, rx, ry in lumps))
+        out.fill(
+            p.leaf,
+            "".join(K.ellipse_d(x - 0.6, yy - 0.6, rx * 0.85, ry * 0.8) for x, yy, rx, ry in lumps),
+        )
+        out.line(
+            p.leaf_l,
+            "".join(
+                f"M{K.P(x - 2, yy - ry * 0.7)}l{K.P(rng(-2, 1), -2 - rng(0, 1.5))}"
+                for x, yy, rx, ry in lumps[::2]
+            ),
+            1.1,
+        )
     out.z = 0
     heads = Ink()
     if stage == "fruto":
@@ -469,10 +497,10 @@ def _acacia_blanca(sp, p, stage, out, cls, rng):
     out.z = 1
     cy = SY - 78
     lumps = []
-    for i in range(16):
+    for i in range(14):
         a = i * 2.4
-        r = 24 * math.sqrt((i + 0.5) / 16)
-        lumps.append((CX + r * 0.8 * math.cos(a), cy + r * 1.45 * math.sin(a), 12 - i * 0.2))
+        r = 24 * math.sqrt((i + 0.5) / 14)
+        lumps.append((CX + r * 0.74 * math.cos(a), cy + r * 1.45 * math.sin(a), 12 - i * 0.2))
     _crown(out, p, lumps)
     rim = []
     for i in range(9):
@@ -565,16 +593,15 @@ def _romero(sp, p, stage, out, cls, rng, sc):
 
 
 def _hortensia(sp, p, stage, out, cls, rng, sc):
-    h = 78 * sc
-    top = SY - h
+    """Rounded bush of big serrated leaves; mophead domes nestle into it."""
     specs = []
-    n = 13 if sc == 1 else 8
+    n = 12 if sc == 1 else 8
     for i in range(n):
-        a = -78 + 156 * i / (n - 1) + rng(-6, 6)
-        r = rng(0.3, 0.75)
-        bx = CX + math.sin(math.radians(a)) * 18 * r * sc
-        by = SY - 4 - h * 0.45 * r * abs(math.cos(math.radians(a)))
-        specs.append((bx, by, a * 1.05, 24 * (0.7 + sc * 0.3), 10))
+        a = -80 + 160 * i / (n - 1) + rng(-6, 6)
+        r = rng(0.45, 1.0)
+        bx = CX + math.sin(math.radians(a)) * 14 * r * sc
+        by = SY - 6 - 34 * sc * r * abs(math.cos(math.radians(a)))
+        specs.append((bx, by, a * 1.05, 26 * (0.7 + sc * 0.3), 10.5))
     out.line(p.stem, "".join(f"M{CX} {SY}L{K.P(x, y)}" for x, y, *_ in specs[::2]), 2)
     K.leaves(out, p.leaf, p.leaf_d, specs, "ovate", serrate=2)
     if stage == "crecimiento":
@@ -583,7 +610,7 @@ def _hortensia(sp, p, stage, out, cls, rng, sc):
     c, cd, cl = (
         (p.fl, p.fl_d, p.fl_l) if stage == "flor" else (p.fr, shade(p.fr, 0.25), tint(p.fr, 0.35))
     )
-    domes = [(CX - 18, top + 18, 13), (CX + 17, top + 20, 12.5), (CX, top + 8, 14)]
+    domes = [(CX - 19, SY - 60, 13), (CX + 18, SY - 58, 12.5), (CX, SY - 74, 14)]
     K.blob(heads, cd, domes)
     K.blob(heads, c, [(x - r * 0.12, y - r * 0.14, r * 0.86) for x, y, r in domes])
     flo = []
@@ -594,6 +621,15 @@ def _hortensia(sp, p, stage, out, cls, rng, sc):
             flo.append((x - 1 + rr * math.cos(a), y - 1 + rr * math.sin(a)))
     heads.line(cl, "".join(f"M{K.P(x - 1.6, y)}h3.2M{K.P(x, y - 1.6)}v3.2" for x, y in flo), 1.5)
     out.group(cls, heads, z=2)
+    # front leaves tuck under the domes so they sit in the foliage
+    front = [
+        (CX - 8, SY - 30, -48, 24, 10),
+        (CX + 8, SY - 30, 50, 24, 10),
+        (CX, SY - 40, -6, 20, 9),
+    ]
+    out.z = 3
+    K.leaves(out, p.leaf, p.leaf_d, front, "ovate", serrate=2)
+    out.z = 0
 
 
 def _azalea(sp, p, stage, out, cls, rng, sc):
@@ -864,12 +900,12 @@ def _chaucha(sp, p, stage, out, cls, rng):
             [
                 (x, y, 180 + a, 24, 2.8)
                 for x, y, a in (
-                    (CX - 9, SY - 34, 8),
-                    (CX - 5, SY - 32, -6),
-                    (CX + 9, SY - 54, -8),
-                    (CX + 13, SY - 52, 6),
-                    (CX - 9, SY - 76, 6),
-                    (CX + 8, SY - 92, -4),
+                    (CX - 18, SY - 34, 8),
+                    (CX - 13, SY - 32, -6),
+                    (CX + 17, SY - 56, -8),
+                    (CX + 22, SY - 54, 6),
+                    (CX - 18, SY - 78, 6),
+                    (CX + 17, SY - 94, -4),
                 )
             ],
             "strap",
@@ -1282,6 +1318,15 @@ def _lavanda(sp, p, stage, out, cls, rng):
         out.line(p.stem, stalks, 1.1)
         K.leaves(heads, c, cd, spikes, "spike")
         heads.dots(tint(c, 0.35) if stage == "flor" else shade(c, 0.2), flo, 0.9)
+    if stage == "crecimiento":  # young leafy shoots, no flower stalks yet
+        out.line(
+            p.leaf_d,
+            "".join(
+                f"M{K.P(CX + d * 0.2, SY - 10)}l{K.P(d * 0.5, -40 + abs(d) * 0.5)}"
+                for d in (-24, -12, 0, 12, 24)
+            ),
+            1.4,
+        )
     back, front = [], []
     m = 19 if sc == 1 else 15
     for i in range(m):

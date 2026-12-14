@@ -460,16 +460,11 @@ def compact(d: str, grid_units: bool = True) -> str:
         if c == "A":
             ex, ey = (cx + a[5], cy + a[6]) if rel else (a[5], a[6])
             nx, ny = _g(ex), _g(ey)
-            vals = [
-                _g(a[0]),
-                _g(a[1]),
-                round(a[2]) * GRID,
-                int(a[3]) * GRID,
-                int(a[4]) * GRID,
-                nx - gx,
-                ny - gy,
-            ]
-            emit("a", vals)
+            # radii/end scale with the grid; rotation and the two flags never do
+            flags = f" {round(a[2])} {int(a[3])} {int(a[4])} "
+            s1, s2 = fmt([_g(a[0]), _g(a[1])]), fmt([nx - gx, ny - gy])
+            out.append(("a" if last != "a" else " ") + s1 + flags + s2)
+            last = "a"
             cx, cy, gx, gy = ex, ey, nx, ny
             continue
         pts = [
