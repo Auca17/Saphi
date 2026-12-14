@@ -1,6 +1,7 @@
 """Public read-only catalog: /catalogo/ with HTMX search and plant sheets."""
 
 import pytest
+from django.conf import settings
 
 from apps.catalog.models import Plant
 from apps.catalog.templatetags.catalog_extras import msize
@@ -62,8 +63,19 @@ class TestCatalogRows:
 
     def test_sizes_read_in_metres_from_a_metre_up(self, client):
         html = client.get("/catalogo/").content.decode()
-        assert "8 m de ancho · 12 m de alto" in html  # acacia negra
-        assert "60 cm de ancho · 60 cm de alto" in html  # lavanda
+        assert '<span class="nw">8 m de ancho</span> · <span class="nw">12 m de alto</span>' in html
+        assert (
+            '<span class="nw">60 cm de ancho</span> · <span class="nw">60 cm de alto</span>' in html
+        )
+
+    def test_size_line_breaks_only_between_measures(self, client):
+        """Review follow-up: '90 cm de ancho · 1 m de alto' wrapped mid-
+        measure ('90 cm de' / 'ancho'). Each measure is an
+        inline block (wraps inside only if it alone overflows the row)."""
+        html = client.get("/catalogo/").content.decode()
+        assert '<p class="mono cat-size">' in html
+        css = (settings.BASE_DIR / "static/css/catalog.css").read_text(encoding="utf-8")
+        assert ".cat-size .nw { display: inline-block; }" in css
 
 
 class TestMsize:
