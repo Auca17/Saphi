@@ -31,32 +31,32 @@ apps/waitlist/tests/test_landing_art.py.{% endcomment %}
       <span class="lv-note">{% translate "iPhone: muy pronto" %}</span>
     </p>
   </div>
-  <div class="patio" data-lv-wind>{% patio_scene 520 %}</div>
+  <div class="patio" data-lv-wind>{% patio_scene 720 %}</div>
 </section>
 
 <section class="lv-story lv-sec" aria-labelledby="lv-story-h">
   <div class="lv-ground">
     <h2 class="lv-kicker" id="lv-story-h">{% translate "El primer año, en casi todos los patios" %}</h2>
     <div class="lv-roots" data-lv-roots>{% landing_roots %}</div>
-    {% landing_beat_tops as tops %}
+    {% landing_beats as beats %}
     <ol class="lv-beats">
-      <li class="lv-beat" style="--at:{{ tops.0 }}">
+      <li class="lv-beat" style="{{ beats.0 }}">
         <span class="lv-fig" aria-hidden="true">{% plant_art "lavandula-angustifolia" "flor" size=40 %}</span>
         <p class="lv-cap">{% translate "La lavanda pedía sol. Le tocó la sombra." %}</p>
       </li>
-      <li class="lv-beat" style="--at:{{ tops.1 }}">
+      <li class="lv-beat" style="{{ beats.1 }}">
         <span class="lv-fig lv-wx" aria-hidden="true">{% include "weather/_wx_icon.html" with icon="wx-zonda" only %}</span>
         <p class="lv-cap">{% translate "Un día de Zonda y el tomate amaneció seco." %}</p>
       </li>
-      <li class="lv-beat" style="--at:{{ tops.2 }}">
+      <li class="lv-beat" style="{{ beats.2 }}">
         <span class="lv-fig lv-wx" aria-hidden="true">{% include "weather/_wx_icon.html" with icon="wx-hail" only %}</span>
         <p class="lv-cap">{% translate "Diez minutos de granizo y chau lechugas." %}</p>
       </li>
-      <li class="lv-beat" style="--at:{{ tops.3 }}">
+      <li class="lv-beat" style="{{ beats.3 }}">
         <span class="lv-fig lv-wx" aria-hidden="true">{% include "weather/_wx_icon.html" with icon="wx-frost" only %}</span>
         <p class="lv-cap">{% translate "La helada llegó una semana antes." %}</p>
       </li>
-      <li class="lv-beat lv-beat-knot" style="--at:{{ tops.4 }}">
+      <li class="lv-beat lv-beat-knot" style="{{ beats.4 }}">
         <span class="lv-fig lv-wx" aria-hidden="true"><svg class="ic"><use href="#i-sprout"/></svg></span>
         <p class="lv-cap">{% translate "Y abajo, sin que se vea, dos raíces se pelean." %}</p>
       </li>
@@ -153,8 +153,15 @@ apps/waitlist/tests/test_landing_art.py.{% endcomment %}
 
   <div class="lv-ios">
     <h3>{% translate "iPhone: muy pronto" %}</h3>
-    <p class="muted">{% translate "Dejanos tu contacto y te avisamos cuando esté." %}</p>
-    {% include "waitlist/_signup_box.html" %}
+    {% comment %}A native disclosure: works without JS. It opens by itself
+       after a POST (errors or success) and after an HTMX success swap
+       (public.js), so the result is never hidden.{% endcomment %}
+    <details class="lv-notify"{% if form.is_bound or signup_done %} open{% endif %}>
+      <summary class="btn lv-notify-btn"><svg class="ic sm" aria-hidden="true"><use href="#i-bell"/></svg>{% translate "Avisame cuando salga para iPhone" %}</summary>
+      <div class="lv-notify-body">
+        {% include "waitlist/_signup_box.html" %}
+      </div>
+    </details>
   </div>
 
   <div class="lv-help" id="install-help" role="dialog" aria-modal="false" aria-labelledby="lv-help-h" hidden>

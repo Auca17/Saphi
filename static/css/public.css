@@ -226,16 +226,21 @@
 
 /* ======================================================================
    Landing v2 — a short scroll story (templates/waitlist/landing.html).
-   1 hero patio -> 2 the soil opens and the roots grow with the scroll ->
-   3 the product pieces -> 4 Mendoza -> 5 download / iOS waitlist.
-   Mobile first: the roots run behind the captions; from 55em (880 px) the page
-   uses two real columns and the roots run down the right side, straight
-   out of the hero patio's soil.
+   1 hero patio -> 2 the ground under it, where the roots of those same
+   plants grow with the scroll -> 3 the product pieces -> 4 Mendoza ->
+   5 download / iOS waitlist. The ground and roots come in two layouts
+   (apps/waitlist/landing_art.py): narrow on phones, wide from 55em, where
+   the hero splits 42/58 and the ground also runs under the hero copy.
    ====================================================================== */
 .app.pub-landing { max-width: none; }
 body:has(.pub-landing) { margin: 0; }
+.pub-landing {
+  --lv-earth: color-mix(in srgb, var(--soil) 20%, var(--paper));
+  --lv-rival: #B4643E; /* the lavender's roots: a second plant, a second color */
+}
+:root[data-mode="night"] .pub-landing { --lv-rival: #D9976F; }
 .pub-landing .view { gap: 0; }
-.lv-sec { width: 100%; max-width: 1120px; margin-inline: auto; }
+.lv-sec { width: 100%; max-width: 1200px; margin-inline: auto; }
 .pub-landing .brand { padding-bottom: 18px; }
 @media (prefers-reduced-motion: no-preference) {
   html:has(.pub-landing) { scroll-behavior: smooth; }
@@ -249,63 +254,58 @@ body:has(.pub-landing) { margin: 0; }
 .lv-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 4px; }
 .lv-cta { height: 52px; padding: 0 22px; gap: 8px; font-size: 16px; text-decoration: none; }
 .lv-note { font-size: 13px; font-weight: 600; color: var(--ink-3); }
-.lv-hero .patio { margin-inline: -16px; border-radius: 0; background: linear-gradient(transparent 30%, var(--bed)); }
+/* the patio is cropped at its soil line: the ground below is drawn by the
+   roots SVG, in the same units, so stems and taproots meet exactly */
+.lv-hero .patio {
+  margin-inline: -16px; border-radius: 0; background: none;
+  aspect-ratio: 360 / 141; overflow: hidden;
+}
 /* the wind sways only while the patio is on screen (public.js) */
 .is-off svg, .is-off svg * { animation-play-state: paused !important; }
 
-/* --- 2 the story: soil cross-section + captions --- */
-.lv-ground { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); margin-inline: -16px; container-type: inline-size; }
+/* --- 2 the story: the ground + captions at the root tips --- */
+.lv-ground { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); margin-inline: -16px; }
 .lv-roots, .lv-beats { grid-area: 1 / 1; }
 .lv-roots {
   container-type: inline-size;
   view-timeline: --lv-roots block;
   view-timeline-inset: 0% 22%; /* the roots reach the reading line at 78% */
 }
-.lv-roots-art {
-  display: block; width: 100%; height: auto;
-  -webkit-mask-image: linear-gradient(#000 82%, transparent);
-  mask-image: linear-gradient(#000 82%, transparent);
-}
-.lv-root { stroke: var(--soil); stroke-dasharray: 1 2; stroke-dashoffset: 0; }
-.lv-hair { opacity: .75; }
-.lv-root-rival { stroke: var(--pot); }
+.lv-roots-art { display: block; width: 100%; height: auto; }
+.lv-roots-wide { display: none; }
+.lv-roots-art .r { stroke: var(--soil); stroke-dasharray: 1 2; stroke-dashoffset: 0; }
+.lv-roots-art .b { stroke: var(--lv-rival); }
+.lv-roots-art .h { opacity: .7; }
 .lv-tip { fill: var(--soil); }
 .lv-tip, .lv-knot { transform-box: fill-box; transform-origin: center; }
 .lv-kicker {
-  position: absolute; z-index: 1; top: 22px; left: 16px;
-  font-family: var(--f-body); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
-  color: var(--ink-2);
-  /* sits on the soil: a soil-colored backing keeps the taproot from
-     striking through the words on mobile */
-  padding: 4px 8px; margin-left: -8px; border-radius: 8px; background: var(--bed);
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
 }
 .lv-beats { position: relative; margin: 0; padding: 0; list-style: none; }
 .lv-beat {
-  position: absolute; left: 16px; top: var(--at);
+  position: absolute; left: var(--nx); top: var(--ny); width: var(--nw);
   display: flex; align-items: center; gap: 10px;
-  max-width: min(70%, 290px); margin-top: -28px; padding: 8px 14px 8px 8px;
+  padding: 8px 12px 8px 8px;
   border-radius: 18px; border: 1px solid var(--glass-edge);
   background: var(--glass-strong); box-shadow: var(--shadow);
   -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
 }
-.lv-beat:nth-child(even) { left: auto; right: 16px; }
 .lv-fig { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: var(--paper-2); }
 .lv-fig svg { display: block; }
 .lv-fig .ic { width: 24px; height: 24px; }
 .lv-wx { color: var(--warn); }
-.lv-beat-knot { margin-top: 56px; } /* below the knot: never hide the fight */
 .lv-beat-knot .lv-fig { color: var(--crit); background: var(--crit-bg); }
-.lv-cap { font-size: 15px; font-weight: 600; line-height: 1.3; color: var(--ink); text-wrap: balance; }
+.lv-cap { min-width: 0; font-size: 15px; font-weight: 600; line-height: 1.3; color: var(--ink); text-wrap: pretty; }
 
 /* scroll-driven drawing: each stroke draws while the reading line crosses
-   its own window (--y0..--y1 in viewBox units, 400 wide). Elsewhere the
-   roots stay drawn, or public.js draws them (.lv-js). */
+   its own window (--y0..--y1 in viewBox units; --vw is the viewBox width).
+   Elsewhere the roots stay drawn, or public.js draws them. */
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
-    .lv-root, .lv-tip, .lv-knot {
+    .lv-roots-art .r, .lv-tip, .lv-knot {
       animation: root-draw linear both;
       animation-timeline: --lv-roots;
-      animation-range: cover calc(var(--y0) * 100cqw / 400) cover calc(var(--y1) * 100cqw / 400);
+      animation-range: cover calc(var(--y0) * 100cqw / var(--vw)) cover calc(var(--y1) * 100cqw / var(--vw));
     }
     .lv-tip, .lv-knot { animation-name: root-pop; }
     .lv-beat { animation: beat-in linear both; animation-timeline: view(); animation-range: entry 0% entry 80%; }
@@ -381,8 +381,16 @@ body:has(.pub-landing) { margin: 0; }
 .lv-installed { font-weight: 600; color: var(--good); }
 .lv-ios { display: grid; gap: 4px; padding: 0 4px; }
 .lv-ios h3 { font-family: var(--f-display); font-size: 17px; font-weight: 650; }
-.lv-ios > .muted { font-size: 14px; }
-.lv-ios #signup-box { margin-top: 10px; padding: 14px 12px; border-radius: var(--r-lg); border: 1px solid var(--line); }
+.lv-ios { justify-items: start; gap: 10px; }
+.lv-notify { width: 100%; }
+.lv-notify-btn { list-style: none; display: inline-flex; min-height: 44px; height: auto; padding: 10px 18px; text-align: left; }
+.lv-notify-btn::-webkit-details-marker { display: none; }
+.lv-notify[open] .lv-notify-btn { background: var(--good-bg); color: color-mix(in srgb, var(--good) 60%, var(--ink)); }
+.lv-notify-btn:focus-visible { outline: 2px solid var(--leaf); outline-offset: 2px; }
+.lv-notify-body { margin-top: 12px; padding: 14px 12px; border-radius: var(--r-lg); border: 1px solid var(--line); }
+@media (prefers-reduced-motion: no-preference) {
+  .lv-notify[open] .lv-notify-body { animation: pub-in .3s var(--ease); }
+}
 
 /* install fallback: a small bottom sheet with the two steps */
 .lv-help {
@@ -403,45 +411,36 @@ body:has(.pub-landing) { margin: 0; }
 /* --- desktop: real columns, offset compositions --- */
 @media (min-width: 55em) { /* 880px; em so the overflow guard reads it as a breakpoint */
   .pub-landing .screens { padding-inline: 40px; }
-  .lv-hero .patio { margin-inline: 0; border-radius: var(--r-lg) var(--r-lg) 0 0; }
-  .lv-hero { grid-template-columns: minmax(0, 1fr) minmax(0, .82fr); column-gap: 56px; }
-  .lv-hero-copy { align-self: center; padding-bottom: 40px; }
-  .lv-ground { grid-template-columns: minmax(0, 1fr) minmax(0, .82fr); column-gap: 56px; margin-inline: 0; }
-  .lv-roots { grid-column: 2; }
-  .lv-beats { grid-column: 1; }
-  .lv-kicker { top: 8px; left: 0; }
-  .lv-beat {
-    left: auto; right: 0; max-width: 420px; padding: 0; gap: 16px;
-    flex-direction: row-reverse; text-align: right;
-    border: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
+  /* 42 / 58 exactly: the wide roots layout maps the patio onto the right
+     58% of the ground (landing_art.WIDE_XMIN) */
+  .lv-hero { grid-template-columns: 42% 58%; column-gap: 0; }
+  .lv-hero-copy { align-self: center; padding: 0 40px 48px 0; }
+  .lv-hero .patio { margin-inline: 0; }
+  .lv-ground { margin-inline: 0; }
+  .lv-roots-narrow { display: none; }
+  .lv-roots-wide { display: block; }
+  .lv-kicker {
+    width: auto; height: auto; overflow: visible; clip-path: none;
+    top: 6px; left: 0;
+    font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2);
   }
-  /* a dashed hairline reaches across the gutter to the rootlet tip */
-  .lv-beat {
-    /* gutter + the rootlet tip's inset into the rail (~14% of it) */
-    --reach: calc(56px + (100cqw - 56px) * .45 * .14 - 6px);
-  }
-  .lv-beat:nth-child(even) { right: 0; }
-  .lv-beat-knot { margin-top: -28px; }
-  .lv-beat::after {
-    content: ""; position: absolute; top: 50%; right: calc(-1 * var(--reach)); width: calc(var(--reach) - 10px);
-    border-top: 1.5px dashed var(--soil); opacity: .45;
-  }
+  .lv-beat { left: var(--wx); top: var(--wy); width: var(--ww); gap: 14px; padding: 10px 16px 10px 10px; }
   .lv-fig { width: 52px; height: 52px; border-radius: 16px; }
   .lv-fig .ic { width: 26px; height: 26px; }
-  .lv-cap { font-family: var(--f-display); font-size: 22px; font-weight: 650; letter-spacing: -.01em; }
+  .lv-cap { font-family: var(--f-display); font-size: 18px; font-weight: 650; letter-spacing: -.01em; }
   .lv-turn { gap: 28px; padding-top: 72px; }
   .lv-mocks { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; align-items: start; }
   .lv-mock:nth-child(odd), .lv-mock:nth-child(even) { margin: 0; }
   /* a staggered row: the eye walks down with the story */
   .lv-mock:nth-child(2) { margin-top: 56px; }
   .lv-mock:nth-child(3) { margin-top: 112px; }
-  .lv-local { padding-left: calc(55% + 28px); padding-top: 64px; }
+  .lv-local { padding-left: 42%; padding-top: 64px; }
   .lv-final { grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); column-gap: 56px; align-items: start; padding-top: 64px; }
   .lv-get { padding: 36px 36px 32px; }
   .lv-cta-big { width: auto; padding: 0 30px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .lv-root, .lv-tip, .lv-knot, .lv-beat { animation: none; stroke-dashoffset: 0; opacity: 1; transform: none; }
+  .lv-roots-art .r, .lv-tip, .lv-knot, .lv-beat { animation: none; stroke-dashoffset: 0; opacity: 1; transform: none; }
   .lv-fp-move { transition: none; }
 }

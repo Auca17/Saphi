@@ -190,23 +190,29 @@
   });
 
   if (window.CSS && CSS.supports("animation-timeline: view()")) return;
-  var svg = box.querySelector("svg");
-  var vw = svg ? svg.viewBox.baseVal.width : 400;
-  var parts = [].map.call(box.querySelectorAll("[style*='--y0']"), function (el) {
-    return {
-      el: el,
-      path: el.tagName.toLowerCase() === "path",
-      y0: parseFloat(el.style.getPropertyValue("--y0")),
-      y1: parseFloat(el.style.getPropertyValue("--y1")),
-    };
+  /* two layouts (narrow / wide); measure whichever one CSS shows */
+  var arts = [].slice.call(box.querySelectorAll("svg"));
+  var parts = arts.map(function (svg) {
+    return [].map.call(svg.querySelectorAll("[style*='--y0']"), function (el) {
+      return {
+        el: el,
+        path: el.tagName.toLowerCase() === "path",
+        y0: parseFloat(el.style.getPropertyValue("--y0")),
+        y1: parseFloat(el.style.getPropertyValue("--y1")),
+      };
+    });
   });
   var visible = false;
   var queued = false;
   function draw() {
     queued = false;
-    var r = box.getBoundingClientRect();
-    var line = ((window.innerHeight * 0.78 - r.top) * vw) / r.width;
-    parts.forEach(function (p) {
+    var i = arts.findIndex(function (svg) {
+      return svg.getBoundingClientRect().width > 0;
+    });
+    if (i < 0) return;
+    var r = arts[i].getBoundingClientRect();
+    var line = ((window.innerHeight * 0.78 - r.top) * arts[i].viewBox.baseVal.width) / r.width;
+    parts[i].forEach(function (p) {
       var k = Math.min(1, Math.max(0, (line - p.y0) / (p.y1 - p.y0)));
       if (p.path) p.el.style.strokeDashoffset = String(1 - k);
       else p.el.style.opacity = String(k);
@@ -226,3 +232,10 @@
   window.addEventListener("scroll", schedule, { passive: true });
   window.addEventListener("resize", schedule, { passive: true });
 })();
+
+/* The iOS waitlist sits in a <details>: whatever the form answers
+   (errors or the success state), keep it visible. */
+document.body.addEventListener("htmx:afterSwap", function () {
+  var d = document.querySelector("details.lv-notify");
+  if (d && d.querySelector("#signup-box")) d.open = true;
+});
