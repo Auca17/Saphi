@@ -9,9 +9,10 @@ so identity is driven by data, and a test enforces it.
 | Layer | Where | What it does |
 |---|---|---|
 | Descriptors | `saphi_art/descriptors.py` | One `Species` entry per species — **data only** |
-| Parts | `saphi_art/parts.py` | Leaf, flower and fruit shapes |
-| Skeletons | `saphi_art/archetypes.py` | Body layout per archetype and growth stage |
-| SVG API | `saphi_art/render.py` | `plant_svg(key, stage, size=96)` |
+| Ink toolkit | `saphi_art/ink.py` | Two-tone leaves, crowns, merged paths, half-unit grid output |
+| Parts | `saphi_art/parts.py` | Transform-based leaf/flower/fruit shapes (top view, carrot fronds, rosemary flowers) |
+| Bodies | `saphi_art/archetypes.py` | One drawer per archetype (and per star species) and growth stage |
+| SVG API | `saphi_art/render.py` | `plant_svg(key, stage, size=96)`, `plant_thumb_svg(key, stage, size=80)` |
 | Sheets | `saphi_art/sheets.py` | `growth_strip_svg(key)`, `root_svg(key, stage)` |
 | Scenes | `saphi_art/scene.py` | `patio_scene_svg()`, `scale_grid_svg()`, `sow_strip_svg()` (landing art) |
 | Django | `apps/art/` | Template tags + the staff gallery `/arte/` |
@@ -26,6 +27,7 @@ from saphi_art import plant_svg, growth_strip_svg, root_svg
 
 plant_svg("lavandula-angustifolia", "flor")  # 96 px wide SVG string
 plant_svg("zea-mays", "brote", size=48)
+plant_thumb_svg("ocimum-basilicum", "fruto")  # 80 px square cropped to the plant
 growth_strip_svg("solanum-lycopersicum")  # 4 stages + ES labels
 root_svg("daucus-carota", "fruto")  # root under the soil line
 patio_scene_svg()  # landing hero: 5 species, wind, roots below the soil
@@ -39,6 +41,7 @@ In templates:
 {% load art_tags %}
 {% plant_art plant.art_key "flor" %}
 {% plant_art "zea-mays" "brote" size=48 %}
+{% plant_thumb plant.art_key plant.art_stage 80 %}  {# catalog rows, sheet hero #}
 {% growth_strip plant.art_key %}
 {% plant_roots plant.art_key %}
 ```
@@ -49,6 +52,60 @@ renders the mature/seed form ("Madurez").
 
 Species keys are slugs of the scientific name (`salvia-rosmarinus`,
 `fragaria-x-ananassa`).
+
+## Art direction (v2)
+
+The bar: every plant is recognizable **without its name** at 64-80 px and
+still holds up at 240 px. Flat, warm, crisp: a calm garden notebook, not
+clip-art filler. References studied (techniques only, nothing vendored):
+Microsoft Fluent Emoji *Flat* plants (MIT) for chunky two-tone silhouettes
+with no outlines; Runions, Lane and Prusinkiewicz, *Modeling Trees with a
+Space Colonization Algorithm* (2007) for crowns as clustered masses; and
+Prusinkiewicz and Lindenmayer, *The Algorithmic Beauty of Plants* (1990)
+for phyllotaxis (golden-angle packing of florets and crown lumps) and
+inflorescence architecture (raceme, umbel, spike).
+
+**Light and shading.** Light comes from the upper left. Each leaf is a
+base fill plus its far-from-light half in a shade tone (`ink.shade`, a mix
+toward deep green-blue); crowns and spheres are a shade disk with a lit
+disk nudged up-left, so a crescent of shade stays on the lower right.
+Tints (`ink.tint`, a mix toward warm cream) are used sparingly: leaf
+glints on crowns, fruit highlights. No strokes around shapes.
+
+**Palette.** Paints come from the descriptor (`leaf_color`,
+`flower_color`, `fruit_color`); `Pal` derives shade/tint/stem tones from
+them. `accent` mirrors the catalog swatch. Species of the same archetype
+must have dominant colors at least 20 RGB units apart (enforced by
+`tests/test_art_v2.py`). Wood is one warm brown family (`ink.WOOD*`), the
+ground stays on theme tokens so light/dark both work.
+
+**Stage grammar.** Each stage is a different silhouette, not the previous
+one with dots added:
+
+| Stage | Herbs / vegetables | Trees |
+|---|---|---|
+| `brote` | cotyledons or first true leaves, 20-35 units tall | a woody twig with two species leaves |
+| `crecimiento` | the real leaf form and habit at about half to two thirds size, no flowers | a sapling ("joven") on a nursery stake: ceibo low and leaning, acacia negra a tall whip with tiers, acacia blanca a whip with pinnate leaves |
+| `flor` | the full adult in bloom | the adult crown in bloom |
+| `fruto` | harvest (Cosecha) or seed heads / dry spikes (Madurez) | the adult with pods |
+
+**Signatures.** Tomato on a tied stake with flower and fruit trusses;
+lavender spikes over a grey needle cushion; agapanto umbel on a bare
+scape over arching straps; ceibo with a twisted trunk, umbrella crown and
+crests of red flowers; acacia negra with thorns and layered fine tiers;
+acacia blanca with a tall oval crown and hanging white racemes;
+mburucuyá on a trellis; chaucha on a cane; hortensia domes nested in big
+serrated leaves; lettuce as a ruffled head at harvest.
+
+**Byte budget.** Fills are merged per paint and re-emitted on a half-unit
+integer grid inside a `scale(.5)` group (`ink.compact`); strokes stay in
+viewBox units so every rasterizer agrees on their width. Most species
+stay under 4 KB per SVG, the detailed ones under 6 KB.
+
+**Catalog.** Lists use `plant_thumb_svg` at 80 px: a square viewBox
+cropped to the drawing's bounds, at `Plant.art_stage` (harvest species at
+harvest, garden species in bloom). Contact sheet of every plant and stage:
+`docs/screenshots/plant-art-v2/all-stages.png`.
 
 ## Adding a species (target catalog: 150)
 
