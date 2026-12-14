@@ -2,7 +2,7 @@
 
 {% plant_art "solanum-lycopersicum" "flor" %}
 {% plant_art "zea-mays" "brote" size=48 %}
-{% plant_thumb "zea-mays" "flor" 80 %}   (square, cropped to the plant)
+{% plant_art "zea-mays" "flor" 80 crop=True %}   (square, cropped to the plant)
 {% growth_strip "lavandula-angustifolia" %}
 {% plant_roots "daucus-carota" %}          (stage optional)
 """
@@ -32,14 +32,11 @@ def _safe(svg: str):
 
 
 @register.simple_tag
-def plant_art(species_key: str, stage: str, size: int = 96) -> str:
+def plant_art(species_key: str, stage: str, size: int = 96, crop: bool = False) -> str:
+    """``crop=True`` draws a square cropped to the plant (catalog rows, hero)."""
+    if crop:
+        return _safe(plant_thumb_svg(species_key, stage, size=size))
     return _safe(plant_svg(species_key, stage, size=size))
-
-
-@register.simple_tag
-def plant_thumb(species_key: str, stage: str = "flor", size: int = 80) -> str:
-    """Square drawing cropped to the plant: list rows and the sheet hero."""
-    return _safe(plant_thumb_svg(species_key, stage, size=size))
 
 
 @register.simple_tag

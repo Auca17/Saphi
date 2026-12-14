@@ -41,7 +41,7 @@ In templates:
 {% load art_tags %}
 {% plant_art plant.art_key "flor" %}
 {% plant_art "zea-mays" "brote" size=48 %}
-{% plant_thumb plant.art_key plant.art_stage 80 %}  {# catalog rows, sheet hero #}
+{% plant_art plant.art_key plant.art_stage 80 crop=True %}  {# catalog rows, sheet hero #}
 {% growth_strip plant.art_key %}
 {% plant_roots plant.art_key %}
 ```

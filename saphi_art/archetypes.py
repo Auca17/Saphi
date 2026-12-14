@@ -1532,11 +1532,11 @@ def tall_crop(sp, p, stage, out, cls, tip, rng):
         out.group(cls, heads, z=2)
     if stage == "fruto":
         for x, y, a in ((CX + 6, SY - h * 0.46, 22), (CX - 6, SY - h * 0.32, -20)):
-            K.leaf(out, p.fr, p.fr_d, x, y + 12, a, 24, 6, "lanceolate")
+            K.leaf(out, p.fr, p.fr_d, x, y + 12, a, 30, 8, "lanceolate")
             K.leaf(
-                out, p.leaf_l, None, x, y + 12, a - 14 * (1 if a > 0 else -1), 21, 3.8, "lanceolate"
+                out, p.leaf_l, None, x, y + 12, a - 14 * (1 if a > 0 else -1), 26, 4.6, "lanceolate"
             )
-            sx, sy = polar(x, y + 12, a, 24)
+            sx, sy = polar(x, y + 12, a, 30)
             out.line(
                 "#B5814A",
                 f"M{K.P(sx, sy)}q{K.nums(4 if a > 0 else -4, -3, 6 if a > 0 else -6, 1)}",
