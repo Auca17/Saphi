@@ -727,9 +727,15 @@ details.field.disclose[open] > summary.disclose-sum { grid-column: 1 / -1; }
 .done-moment b { font-family: var(--f-display); font-weight: 650; font-size: 17px; text-wrap: balance; }
 
 /* click spark (decorative, aria-hidden): 8 short dashes burst out */
-.spark { position: fixed; z-index: 60; width: 0; height: 0; pointer-events: none; }
-.spark i { position: absolute; left: -1px; top: -3.5px; width: 2px; height: 7px; border-radius: 1px; background: var(--leaf); transform: rotate(var(--a)) translateY(-15px); animation: spark .35s var(--ease) forwards; }
-@keyframes spark { to { opacity: 0; transform: rotate(var(--a)) translateY(-25px) scaleY(.3); } }
+/* top of every layer (sheets 31, toast 40, coach 60) and never clipped:
+   it hangs off <body>, outside any overflow or stacking context */
+.spark { position: fixed; z-index: 90; width: 0; height: 0; pointer-events: none; }
+.spark i { position: absolute; left: -1.5px; top: -5px; width: 3px; height: 10px; border-radius: 2px; background: var(--leaf); transform: rotate(var(--a)) translateY(calc(-1 * var(--r0, 15px))); animation: spark .35s var(--ease) forwards; }
+@keyframes spark {
+  0% { opacity: 1; transform: rotate(var(--a)) translateY(calc(-1 * var(--r0, 15px))) scaleY(1); }
+  55% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(var(--a)) translateY(calc(-1 * var(--r0, 15px) - 14px)) scaleY(.35); }
+}
 
 /* list stagger on view entry: 40 ms apart, capped at the 6th item
    (app.js drops .enter after the entrance so later rows don't replay) */

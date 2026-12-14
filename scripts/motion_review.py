@@ -586,10 +586,28 @@ def scene_toast(cdp, base, cookie, args):
 
 
 def scene_spark(cdp, base, cookie, args):
+    # a REAL touch on the + tool (pointerdown path, like an Android tap);
+    # the clip is measured first (scrollIntoView moves the page) and
+    # padded 48 px around the button so the whole burst fits
     s = _sandbox_page(cdp, base, cookie, args)
-    cdp.eval("setTimeout(() => window.SaphiSpark(document.querySelector('.tool.primary')), 120)", s)
-    clip = rect(cdp, s, ".tools")
-    clip = {**clip, "y": clip["y"] - 20, "height": clip["height"] + 40}
+    cdp.eval("document.querySelectorAll('.roots-hint').forEach((e) => e.remove())", s)
+    rect(cdp, s, ".tools")
+    b = vrect(cdp, s, ".tool.primary")
+    cdp.eval("document.querySelectorAll('.roots-hint').forEach((e) => e.remove())", s)
+    pad = 48
+    clip = {
+        "x": max(0, b["x"] - pad),
+        "y": b["y"] - pad,
+        "width": b["width"] + 2 * pad,
+        "height": b["height"] + 2 * pad,
+    }
+    x = b["x"] - cdp.eval("scrollX", s) + b["width"] / 2
+    y = b["y"] - cdp.eval("scrollY", s) + b["height"] / 2
+    pt = [{"x": x, "y": y}]
+    cdp.call("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": pt}, s)
+    # cancel instead of lifting: pointerdown (the spark) fires, but no
+    # click, so the catalog sheet stays closed and the burst reads on the plan
+    cdp.call("Input.dispatchTouchEvent", {"type": "touchCancel", "touchPoints": []}, s)
     return s, clip, [("spark", clip)], 1.0
 
 
@@ -624,7 +642,7 @@ SCENES = {
         7,
     ),
     "toast": ("toast", "toast slides from the top", scene_toast, 12, 0.05, 6),
-    "spark": ("spark", "click spark burst", scene_spark, 10, 0.04, 5),
+    "spark": ("spark", "tap spark burst (real touch)", scene_spark, 12, 0.03, 6),
     "ref-pop": ("ref-pop", "Referencias popover grows from its button", scene_ref_pop, 12, 0.04, 6),
     "roots-hint": ("roots-hint", "one-time Ver raices hint", scene_roots_hint, 10, 0.06, 5),
     "install-card": ("install-card", "install card sway", scene_install_card, 17, 0.2, 6),

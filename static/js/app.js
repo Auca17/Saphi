@@ -42,21 +42,27 @@
     s.setAttribute("aria-hidden", "true");
     s.style.left = (r.left + r.width / 2) + "px";
     s.style.top = (r.top + r.height / 2) + "px";
+    // rays start just outside the control's edge (a 44 px button: 25 px)
+    // and fly ~14 px further, so the burst never hides under the button
+    s.style.setProperty("--r0", (Math.min(r.width, r.height) / 2 + 3) + "px");
     for (var i = 0; i < 8; i++) {
       var d = document.createElement("i");
       d.style.setProperty("--a", (i * 45) + "deg");
       s.appendChild(d);
     }
     document.body.appendChild(s);
-    setTimeout(function () { s.remove(); }, 400);
+    setTimeout(function () { s.remove(); }, 420);
   }
   window.SaphiSpark = spark;
-  // Primary actions spark where they are tapped (task checks spark from
-  // the submit handler below, only when the task becomes done).
-  document.addEventListener("click", function (e) {
+  // Primary actions spark the instant they are touched: pointerdown fires
+  // on Android touch, mouse and pen alike, before the click (and before
+  // any sheet the click opens). Task checks spark from the submit handler
+  // below, only when the task becomes done.
+  document.addEventListener("pointerdown", function (e) {
+    if (!e.isPrimary || (e.pointerType === "mouse" && e.button !== 0)) return;
     var b = e.target.closest && e.target.closest(".btn.primary, .tool.primary, .hs-roots, .tool.tag");
     if (b && !b.disabled) spark(b);
-  });
+  }, { passive: true });
 
   // Peak-end: a short check-drawing moment when the day's last task is done.
   var doneT;

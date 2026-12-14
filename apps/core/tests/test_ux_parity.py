@@ -145,6 +145,17 @@ class TestFounderMustHaves:
         assert ".btn.primary, .tool.primary" in APP_JS
         assert "if (willBe) spark(check)" in APP_JS
 
+    def test_spark_fires_on_touch_and_sits_on_top(self):
+        """Android taps fire pointerdown at once; the burst hangs off
+        <body> as position:fixed above every sheet, toast and coach."""
+        i = APP_JS.index('addEventListener("pointerdown"')
+        assert ".btn.primary, .tool.primary" in APP_JS[i : i + 400]
+        assert "document.body.appendChild(s)" in APP_JS
+        m = re.search(r"\.spark \{([^}]*)\}", APP_CSS)
+        assert m and "position: fixed" in m.group(1)
+        z = int(re.search(r"z-index:\s*(\d+)", m.group(1)).group(1))
+        assert z > 60, "above the coach mark (60)"
+
     def test_sandbox_draws_where_the_problem_is(self):
         """Pair issues hatch the footprints' overlap, single-plant issues
         hatch the plant's ring — inside .issue-layer, hidden on drag."""
