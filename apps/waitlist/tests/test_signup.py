@@ -121,22 +121,24 @@ class TestOptionalDetails:
     def test_optional_fields_move_into_a_collapsed_details(self, client):
         html = client.get("/").content.decode()
         assert "Contame más" in html
-        body = re.search(r"<details[^>]*>(.*?)</details>", html, re.DOTALL)
+        # the form's own disclosure (the landing wraps the whole form in a
+        # second one, "Avisame cuando salga para iPhone")
+        body = re.search(r'<details class="field full more"[^>]*>(.*?)</details>', html, re.DOTALL)
         assert body, "no <details> block"
         assert 'id="id_irrigation"' in body.group(1)
         assert 'name="interests"' in body.group(1)
 
     def test_details_is_collapsed_by_default_and_before_the_button(self, client):
         html = client.get("/").content.decode()
-        details = html.index("<details")
+        details = html.index('<details class="field full more"')
         assert "open" not in html[details : html.index(">", details)]
-        assert details < html.index('id="id_consent"') < html.index("Avisame")
+        assert details < html.index('id="id_consent"') < html.index('type="submit">Avisame')
 
     def test_details_opens_when_optional_data_was_posted(self, client):
         data = {**VALID}
         del data["consent"]
         html = client.post("/", data).content.decode()
-        assert re.search(r"<details[^>]*\bopen\b", html)
+        assert re.search(r'<details class="field full more"[^>]*\bopen\b', html)
 
 
 class TestCountrySelector:
