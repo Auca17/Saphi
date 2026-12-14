@@ -59,6 +59,18 @@
 <section class="section" id="ajustes" aria-labelledby="set-h">
   <div class="section-head"><h2 id="set-h">{% translate "Ajustes" %}</h2></div>
   <div class="panel glass">
+    {% comment %}S5: dark is the app default; the choice lives in
+    localStorage "saphi-mode" (read before first paint in base.html), so
+    the control only works with JS and stays hidden without it.{% endcomment %}
+    <div class="setting" id="theme-setting" hidden>
+      <div class="between">
+        <h3 id="theme-h">{% translate "Apariencia" %}</h3>
+        <div class="seg glass theme-seg" role="group" aria-labelledby="theme-h">
+          <button type="button" data-mode-set="night" aria-pressed="false"><svg class="ic sm" aria-hidden="true"><use href="#i-moon"/></svg>{% translate "Oscuro" %}</button>
+          <button type="button" data-mode-set="day" aria-pressed="false"><svg class="ic sm" aria-hidden="true"><use href="#i-sun"/></svg>{% translate "Claro" %}</button>
+        </div>
+      </div>
+    </div>
     <div class="setting">
       <div class="between">
         <h3>{% translate "Zona" %}</h3>

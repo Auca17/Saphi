@@ -477,6 +477,30 @@
     onScroll();
   });
 
+  /* --- Theme toggle (S5) ---------------------------------------------- */
+  // Perfil > Apariencia: flips data-mode live (body/glass ease over .6 s)
+  // and stores the choice under the same key base.html reads pre-paint.
+
+  document.addEventListener("DOMContentLoaded", function () {
+    var box = document.getElementById("theme-setting");
+    if (!box) return;
+    var root = document.documentElement;
+    function sync() {
+      box.querySelectorAll("[data-mode-set]").forEach(function (b) {
+        b.setAttribute("aria-pressed", String(b.dataset.modeSet === root.dataset.mode));
+      });
+    }
+    box.hidden = false;
+    sync();
+    box.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-mode-set]");
+      if (!b) return;
+      root.dataset.mode = b.dataset.modeSet;
+      try { localStorage.setItem("saphi-mode", b.dataset.modeSet); } catch (err) { /* private mode: this page only */ }
+      sync();
+    });
+  });
+
   /* --- Inline form check (S1) ----------------------------------------- */
   // Forms marked data-validate check their [data-msg] inputs before they
   // leave the page: the message lands under the field (warn-tinted), the
