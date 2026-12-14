@@ -4,7 +4,7 @@ import phonenumbers
 from django import template
 from django.utils.safestring import mark_safe
 
-from apps.waitlist.landing_art import beat_tops, roots_svg
+from apps.waitlist.landing_art import beat_styles, roots_svg
 from saphi_art import TOP_D, top_marker_inner_svg
 
 register = template.Library()
@@ -39,14 +39,15 @@ def email_contact_active(context) -> bool:
 
 @register.simple_tag
 def landing_roots():
-    """The scroll-drawn root cross-section of the landing story."""
-    return mark_safe(roots_svg())  # noqa: S308
+    """The scroll-drawn ground + roots: a narrow (phone) and a wide
+    (desktop) layout; CSS shows the one that fits."""
+    return mark_safe(roots_svg("narrow") + roots_svg("wide"))  # noqa: S308
 
 
 @register.simple_tag
-def landing_beat_tops():
-    """Caption heights (CSS %) matching each rootlet tip."""
-    return beat_tops()
+def landing_beats():
+    """Inline placement (both layouts) of each caption at its root tip."""
+    return beat_styles()
 
 
 @register.simple_tag
