@@ -1336,9 +1336,13 @@ function rootsHint() {
   tip.className = "roots-hint";
   tip.setAttribute("role", "status");
   tip.innerHTML = `${icon("sprout", "sm")}<span>Tocá <b>Ver raíces</b> para ver qué pasa bajo tierra</span>`;
-  rb.parentElement.appendChild(tip);
-  // the bubble centers on the rail; its tail points at the button itself
-  tip.style.setProperty("--tail", `${rb.offsetLeft + rb.offsetWidth / 2 - (tip.offsetLeft - tip.offsetWidth / 2)}px`);
+  // the bubble sits in the sandbox row (not inside the rail's glass card,
+  // which is narrower), just above the rail; its tail points at the button
+  const row = rb.closest(".sandbox-row"), rail = rb.closest(".tools");
+  row.appendChild(tip);
+  tip.style.bottom = `${row.offsetHeight - rail.offsetTop + 12}px`;
+  const tb = tip.getBoundingClientRect(), bb = rb.getBoundingClientRect();
+  tip.style.setProperty("--tail", `${bb.left + bb.width / 2 - tb.left}px`);
   const bye = () => {
     tip.classList.add("bye");
     setTimeout(() => tip.remove(), reduceMotion() ? 0 : 200);
