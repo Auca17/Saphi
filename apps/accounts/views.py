@@ -7,7 +7,7 @@ flow reveals whether an email already has an account.
 
 from django.conf import settings
 from django.contrib.auth import get_user_model, login, logout
-from django.http import HttpResponse
+from django.http import Http404, HttpResponse
 from django.shortcuts import redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
@@ -120,6 +120,19 @@ def codigo(request):
         template,
         {"email": email, "form": form, "error": error, "demo_code": demo_code},
     )
+
+
+DEMO_EMAIL = "demo@saphi.app"
+
+
+@require_GET
+def demo(request):
+    """Local demo only: log straight into the seeded demo account. 404 unless DEBUG."""
+    if not settings.DEBUG:
+        raise Http404
+    user, _created = get_user_model().objects.get_or_create(email=DEMO_EMAIL)
+    login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+    return redirect("/inicio/")
 
 
 @require_POST
