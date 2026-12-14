@@ -233,7 +233,7 @@ class TestTurnMockups:
 class TestCraft:
     def test_desktop_uses_real_columns(self):
         assert re.search(r"\.app\.pub-landing\s*\{[^}]*max-width:\s*none", CSS)
-        assert re.search(r"@media \(min-width: \d+px\)", CSS)
+        assert re.search(r"@media \(min-width: \d+(px|em)\)", CSS)
         assert re.search(r"\.lv-hero\s*\{[^}]*grid-template-columns", CSS)
 
     def test_no_external_requests(self, html):

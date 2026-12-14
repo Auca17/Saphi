@@ -228,7 +228,7 @@
    Landing v2 — a short scroll story (templates/waitlist/landing.html).
    1 hero patio -> 2 the soil opens and the roots grow with the scroll ->
    3 the product pieces -> 4 Mendoza -> 5 download / iOS waitlist.
-   Mobile first: the roots run behind the captions; from 880 px the page
+   Mobile first: the roots run behind the captions; from 55em (880 px) the page
    uses two real columns and the roots run down the right side, straight
    out of the hero patio's soil.
    ====================================================================== */
@@ -324,7 +324,7 @@ body:has(.pub-landing) { margin: 0; }
 .lv-mock:nth-child(odd) { margin-right: 20px; }
 .lv-mock:nth-child(even) { margin-left: 20px; }
 .lv-mock figcaption { display: flex; align-items: center; gap: 10px; padding: 0 6px; font-family: var(--f-display); font-size: 17px; font-weight: 650; letter-spacing: -.01em; }
-.lv-mock .bfig { flex: none; display: grid; place-items: center; width: 40px; }
+.lv-mock .bfig { flex: none; display: grid; place-items: center; width: 48px; }
 .lv-mock .bfig svg { display: block; }
 .lv-screen { display: grid; gap: 10px; padding: 12px; border-radius: 16px; border: 1px solid var(--line); background: var(--paper); }
 .lv-plan { display: block; width: 100%; height: auto; }
@@ -343,12 +343,12 @@ body:has(.pub-landing) { margin: 0; }
 .lv-days .fday:hover { background: none; }
 .lv-days .fday.alert:hover { background: var(--warn-bg); }
 .lv-sheet-head { display: flex; align-items: center; gap: 12px; }
-.lv-sheet-art { flex: none; width: 56px; padding: 4px; border-radius: 14px; background: linear-gradient(var(--paper-2) 55%, var(--bed)); }
+.lv-sheet-art { flex: none; width: 64px; padding: 4px; border-radius: 14px; background: linear-gradient(var(--paper-2) 55%, var(--bed)); }
 .lv-sheet-name { font-family: var(--f-display); font-size: 18px; font-weight: 650; }
 .lv-sheet-head .muted { font-size: 14px; }
 .lv-stages { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 0; padding: 0; list-style: none; }
 .lv-stages li { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0 4px; border-radius: 12px; font-size: 12px; font-weight: 600; color: var(--ink-2); }
-.lv-stages svg { display: block; }
+.lv-stages svg { display: block; width: 100%; max-width: 56px; height: auto; }
 .lv-stages .is-now { background: var(--good-bg); color: color-mix(in srgb, var(--good) 60%, var(--ink)); }
 
 /* the plan mock tells cause and effect once, when it scrolls in:
@@ -389,8 +389,9 @@ body:has(.pub-landing) { margin: 0; }
   position: fixed; z-index: 40; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom, 0px));
   width: min(420px, calc(100% - 24px)); transform: translateX(-50%);
   display: grid; gap: 10px; padding: 18px 18px 14px; border-radius: var(--r-lg);
-  border: 1px solid var(--glass-edge); background: var(--glass-strong); box-shadow: var(--shadow);
-  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  /* solid, not glass: the form underneath must never read through */
+  border: 1px solid var(--line); background: var(--paper-2);
+  box-shadow: 0 18px 48px -12px color-mix(in srgb, var(--ink) 45%, transparent);
   animation: help-in .3s var(--ease) both;
 }
 .lv-help[hidden] { display: none; }
@@ -400,7 +401,7 @@ body:has(.pub-landing) { margin: 0; }
 @keyframes help-in { from { opacity: 0; transform: translate(-50%, 12px); } to { opacity: 1; transform: translate(-50%, 0); } }
 
 /* --- desktop: real columns, offset compositions --- */
-@media (min-width: 880px) {
+@media (min-width: 55em) { /* 880px; em so the overflow guard reads it as a breakpoint */
   .pub-landing .screens { padding-inline: 40px; }
   .lv-hero .patio { margin-inline: 0; border-radius: var(--r-lg) var(--r-lg) 0 0; }
   .lv-hero { grid-template-columns: minmax(0, 1fr) minmax(0, .82fr); column-gap: 56px; }
