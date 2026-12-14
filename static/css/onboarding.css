@@ -22,6 +22,10 @@
 }
 .dots i.on { width: 20px; background: var(--forest); }
 .guide h1 { font-size: 24px; }
+/* blur text: each word of a tour/coach title blurs in, 40 ms apart
+   (app.js wraps the words; the title keeps its aria-label) */
+.guide h1 .w, .coach-card h2 .w { display: inline-block; animation: word-in .36s var(--ease) both; animation-delay: calc(var(--i) * 40ms + 60ms); }
+@keyframes word-in { from { opacity: 0; filter: blur(6px); transform: translateY(4px); } to { opacity: 1; filter: none; transform: none; } }
 .guide form { display: flex; flex-direction: column; gap: 16px; }
 /* each step slides in like a card dealt from the next; the dots above
    already animate their width between steps */
@@ -128,6 +132,6 @@
 .coach-card .btn { align-self: flex-end; padding: 0 22px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .coach-card, #step-form, .coach-card::before,
+  .coach-card, #step-form, .coach-card::before, .guide h1 .w, .coach-card h2 .w,
   .guide-plant:has(input:checked) .guide-art > * { animation: none; }
 }

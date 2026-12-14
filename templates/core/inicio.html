@@ -5,10 +5,10 @@
 {% block title %}{% translate "Inicio" %} · Saphi{% endblock %}
 
 {% block content %}
-<header class="greet">
+<header class="greet appbar">
   <div>
     <h1>{{ greeting }}</h1>
-    <p class="muted">{{ date_str }}</p>
+    <p class="muted hide-stuck">{{ date_str }}</p>
   </div>
   {% include "core/_greet_sky.html" with kind=sky_kind tint=sky_alert %}
 </header>
@@ -17,8 +17,8 @@
   <div class="section-head">
     <h2 id="today-h">{% translate "Hoy" %}</h2>
   </div>
-  <div class="panel glass" id="today-panel">
-    <div class="stg">
+  <div class="panel glass" id="today-panel" data-pending="{{ pending_count }}">
+    <div class="stg{% if expanded %} more{% endif %}">
       {% for item in shown %}
         {% include item.template %}
       {% empty %}
@@ -60,6 +60,28 @@
     {% endif %}
   </div>
 </section>
+
+{% if home_spaces %}
+<section class="section" aria-labelledby="spaces-h">
+  <div class="section-head">
+    <h2 id="spaces-h">{% translate "Tus espacios" %}</h2>
+  </div>
+  <div class="home-spaces stg">
+    {% for s in home_spaces %}
+    <article class="home-space glass">
+      <a class="hs-open" href="{% url "sandbox" s.pk %}">
+        <span class="hs-thumb" aria-hidden="true">{{ s.preview }}</span>
+        <h3>{{ s.name }}</h3>
+      </a>
+      <a class="hs-roots" href="{% url "sandbox" s.pk %}?vista=raices"
+         aria-label="{% blocktranslate with name=s.name %}Ver raíces de {{ name }}{% endblocktranslate %}">
+        <svg class="ic sm" aria-hidden="true"><use href="#i-sprout"/></svg><span>{% translate "Ver raíces" %}</span>
+      </a>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
 
 {% if sow %}
 <section class="section" aria-labelledby="sow-h">
@@ -137,4 +159,8 @@
 </section>
 {% endblock %}
 
-{% block nav %}{% include "partials/nav.html" %}{% endblock %}
+{% block nav %}{% include "partials/nav.html" %}
+{% comment %}Peak-end: when the day's last task is checked, a glass pill
+pops in with a check that draws itself (app.js doneMoment).{% endcomment %}
+<div class="done-moment glass" id="done-moment" role="status" aria-live="polite"><span class="ring" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><path pathLength="1" d="M5 12.5 10 17.5 19 7"/></svg></span><b id="done-msg"></b></div>
+{% endblock %}
