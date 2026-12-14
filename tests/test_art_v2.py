@@ -29,9 +29,7 @@ def _body(svg: str) -> str:
 
 def _dominant(key: str, stage: str = "flor") -> str:
     """Most-painted color of the drawing, ignoring the ground tokens."""
-    counts = Counter(
-        c.upper() for row in color_grid(plant_svg(key, stage)) for c in row if c
-    )
+    counts = Counter(c.upper() for row in color_grid(plant_svg(key, stage)) for c in row if c)
     for color, _ in counts.most_common():
         if color not in GROUND:
             return color
@@ -96,9 +94,7 @@ class TestStages:
         score = iou(rasterize(plant_svg(key, "crecimiento")), rasterize(plant_svg(key, "flor")))
         assert score < 0.8, f"{key}: crecimiento reads as the adult (IoU {score:.2f})"
 
-    @pytest.mark.parametrize(
-        "key", [k for k in ALL if get_species(k).archetype == "tree"]
-    )
+    @pytest.mark.parametrize("key", [k for k in ALL if get_species(k).archetype == "tree"])
     def test_tree_sapling_sits_between_sprout_and_adult(self, key):
         ink = [ink_count(rasterize(plant_svg(key, s))) for s in ("brote", "crecimiento", "flor")]
         assert ink[0] < ink[1] < ink[2], f"{key}: no intermediate sapling ({ink})"
