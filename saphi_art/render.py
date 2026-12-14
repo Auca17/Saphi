@@ -122,3 +122,40 @@ def plant_svg(species_key: str, stage: str, size: int = 96) -> str:
         f'width="{size}" height="{h}" role="img" aria-label="{label}">'
         f"<title>{label}</title>{style}{_ground()}{_plant_body(sp, stage, k)}</svg>"
     )
+
+
+@cache
+def _thumb_box(species_key: str, stage: str) -> tuple[float, float, float]:
+    """(x, y, side) of a square viewBox hugging the drawing plus its ground.
+
+    The bounds come from rasterizing the body alone at half resolution, so
+    small herbs fill their thumbnail instead of floating in an empty cell.
+    """
+    from saphi_art.raster import bbox, rasterize
+
+    sp = get_species(species_key)
+    body = _plant_body(sp, stage, 0)
+    mask = rasterize(
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}">{body}</svg>', 60, 75
+    )
+    x0, y0, x1, y1 = (v * 2 for v in bbox(mask))
+    x1, y1 = x1 + 2, max(y1 + 2, SY + 5)
+    side = max(x1 - x0, y1 - y0) + 8
+    side = max(side, 44)  # never zoom a seedling into a blur
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    return round(cx - side / 2, 1), round(cy - side / 2, 1), round(side, 1)
+
+
+@cache
+def plant_thumb_svg(species_key: str, stage: str = "flor", size: int = 80) -> str:
+    """Square thumbnail cropped to the plant's bounds (catalog lists)."""
+    sp = get_species(species_key)
+    _check_stage(stage)
+    k, style = _wind_style(species_key)
+    label = f"{sp.name} — {_stage_label(sp, stage)}"
+    x, y, side = _thumb_box(species_key, stage)
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{x:g} {y:g} {side:g} {side:g}" '
+        f'width="{size}" height="{size}" role="img" aria-label="{label}">'
+        f"<title>{label}</title>{style}{_ground()}{_plant_body(sp, stage, k)}</svg>"
+    )

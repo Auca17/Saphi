@@ -2,6 +2,7 @@
 
 {% plant_art "solanum-lycopersicum" "flor" %}
 {% plant_art "zea-mays" "brote" size=48 %}
+{% plant_thumb "zea-mays" "flor" 80 %}   (square, cropped to the plant)
 {% growth_strip "lavandula-angustifolia" %}
 {% plant_roots "daucus-carota" %}          (stage optional)
 """
@@ -14,6 +15,7 @@ from saphi_art import (
     growth_strip_svg,
     patio_scene_svg,
     plant_svg,
+    plant_thumb_svg,
     root_svg,
     scale_grid_svg,
     sow_strip_svg,
@@ -32,6 +34,12 @@ def _safe(svg: str):
 @register.simple_tag
 def plant_art(species_key: str, stage: str, size: int = 96) -> str:
     return _safe(plant_svg(species_key, stage, size=size))
+
+
+@register.simple_tag
+def plant_thumb(species_key: str, stage: str = "flor", size: int = 80) -> str:
+    """Square drawing cropped to the plant: list rows and the sheet hero."""
+    return _safe(plant_thumb_svg(species_key, stage, size=size))
 
 
 @register.simple_tag
