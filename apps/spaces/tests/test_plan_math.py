@@ -187,3 +187,95 @@ class TestShadeRect:
         assert self.rect(-500, -500, "size") == {"x": 100, "y": 100, "w": 10, "l": 10}
         assert self.rect(500, 500, "size") == {"x": 100, "y": 100, "w": 300, "l": 300}
         assert self.rect(-500, 0, "size", cell=5)["w"] == 10  # server floor: 10 cm
+
+
+class TestSunGeometryParity:
+    """S7b: the client animates the shade with the same solar geometry the
+    server judges it with (saphi_rules/sun.py). Pinned point by point."""
+
+    CASES = [
+        (lat, doy, h)
+        for lat in (-32.89, -45.0, 40.4)
+        for doy in (80, 172, 355)
+        for h in (7.25, 9.5, 12.0, 13.75, 16.0, 18.5)
+    ]
+
+    def test_solar_position_matches_python(self):
+        from saphi_rules import solar_position
+
+        got = run(f"{json.dumps(self.CASES)}.map(([a, d, h]) => solarPosition(a, d, h))")
+        for (lat, doy, h), js in zip(self.CASES, got, strict=True):
+            elev, az = solar_position(lat, doy, h)
+            assert js["elev"] == pytest.approx(elev, abs=1e-9)
+            assert js["az"] == pytest.approx(az, abs=1e-9)
+
+    def test_shadow_vector_matches_python(self):
+        from saphi_rules import shadow_vector
+
+        cases = [
+            (250, 33.7, 0, 0),
+            (600, 18.5, 106.5, 0),
+            (300, 55.8, 276.3, 135),
+            (100, 80, 180, 90),
+        ]
+        got = run(f"{json.dumps(cases)}.map(([h, e, a, o]) => shadowVector(h, e, a, o))")
+        for c, js in zip(cases, got, strict=True):
+            assert js == pytest.approx(list(shadow_vector(*c)), abs=1e-9)
+
+    def test_in_shadow_matches_python_on_a_grid(self):
+        from saphi_rules import Obstacle, in_shadow
+
+        shapes = [
+            ("wall", -100, 200, 600, 20),
+            ("roof", 100, 100, 200, 150),
+            ("tree", 250, -150, 300, 300),
+        ]
+        vectors = [(0, 374), (-357, 468), (180, -60), (12, 30), (0, 0)]
+        points = [(x, y) for x in range(-50, 451, 50) for y in range(-50, 551, 50)]
+        cases = [(s, v, p) for s in shapes for v in vectors for p in points]
+        # nested loops on the JS side keep the node command line short
+        got = run(
+            f"(() => {{ const out = [];"
+            f" for (const [k, x, y, w, l] of {json.dumps(shapes)})"
+            f" for (const [dx, dy] of {json.dumps(vectors)})"
+            f" for (const [px, py] of {json.dumps(points)})"
+            f" out.push(inShadow({{kind: k, x, y, w, l}}, px, py, dx, dy));"
+            f" return out; }})()"
+        )
+        expected = [
+            in_shadow(
+                Obstacle(id="o", kind=k, x_cm=x, y_cm=y, width_cm=w, length_cm=ln),
+                p[0],
+                p[1],
+                v[0],
+                v[1],
+            )
+            for (k, x, y, w, ln), v, p in cases
+        ]
+        assert got == expected
+        assert any(expected) and not all(expected)  # the grid sees both sides
+
+    def test_noon_shadow_flips_with_the_hemisphere(self):
+        # December noon: Mendoza's shadow points south (down the plan, +y);
+        # at 40 N it points north (up the plan, -y)
+        south, north = run(
+            "[[-32.89, 355], [40.4, 355]].map(([a, d]) => {"
+            " const s = solarPosition(a, d, 12); return shadowVector(250, s.elev, s.az, 0); })"
+        )
+        assert south[1] > 0 and north[1] < 0
+        assert abs(south[0]) < 1e-6 and abs(north[0]) < 1e-6
+
+    def test_clock_labels_and_hour_ranges(self):
+        assert run("[clockLabel(6.5), clockLabel(13.59), clockLabel(20.65)]") == [
+            "6:30",
+            "13:35",
+            "20:39",
+        ]
+        assert run("hourRanges([7, 8, 9, 15, 16])") == "de 7 a 10 h y de 15 a 17 h"
+
+
+class TestShadeRectMargin:
+    def test_solid_things_may_stand_off_the_bed(self):
+        s = {"x": 0, "y": 0, "w": 400, "l": 20}
+        args = f"{json.dumps(s)}, 0, -2000, 'move', 400, 600, 10, 500"
+        assert run(f"shadeRect({args})") == {"x": 0, "y": -500, "w": 400, "l": 20}
