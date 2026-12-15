@@ -47,6 +47,11 @@ class Plant(models.Model):
         BULB = "bulbo", _("Bulbo")
         TUBEROUS = "tuberosa", _("Raíz tuberosa")
 
+    class LocalFit(models.TextChoices):
+        """How it does in Mendoza; blank means nothing special."""
+
+        CONDITIONS = "conditions", _("Posible con condiciones")
+
     name = models.CharField(_("nombre común"), max_length=80)
     name_en = models.CharField(_("nombre en inglés"), max_length=80, blank=True)
     slug = models.SlugField(unique=True)
@@ -104,6 +109,41 @@ class Plant(models.Model):
     root_spread_cm_min = models.PositiveSmallIntegerField(null=True, blank=True)
     root_spread_cm_max = models.PositiveSmallIntegerField(null=True, blank=True)
 
+    # demo-v4. Hours of direct sun: below `sun_hours_min` it struggles, from
+    # `sun_hours_ideal` it grows and produces well. Null = no data.
+    sun_hours_min = models.FloatField(_("horas de sol mínimas"), null=True, blank=True)
+    sun_hours_ideal = models.FloatField(_("horas de sol ideales"), null=True, blank=True)
+    afternoon_shade_helps = models.BooleanField(
+        _("agradece sombra de tarde"),
+        default=False,
+        help_text=_("En el verano de Cuyo le viene bien la sombra después del mediodía."),
+    )
+    toxic_people = models.BooleanField(_("tóxica para chicos"), default=False)
+    toxic_pets = models.BooleanField(_("tóxica para mascotas"), default=False)
+    toxicity_note = models.CharField(_("qué parte es tóxica"), max_length=200, blank=True)
+
+    # Root chemicals that hold back neighbours (walnut juglone). When the
+    # radius is set the rules use it, measured from the trunk, and warn only
+    # `allelopathy_sensitive` neighbours; without it the old flat rule holds.
+    allelopathy_radius_cm = models.PositiveIntegerField(
+        _("alcance de la alelopatía (cm)"), null=True, blank=True
+    )
+    allelopathy_sensitive = models.BooleanField(
+        _("sensible a la alelopatía"),
+        default=False,
+        help_text=_("La frenan las sustancias de raíz de plantas como el nogal."),
+    )
+    keep_from_walls_cm = models.PositiveSmallIntegerField(
+        _("distancia a paredes y caños (cm)"), null=True, blank=True
+    )
+
+    # "Can I grow this here?" Empty means nothing special; CONDITIONS shows
+    # `local_tips` as the steps that make it work in Mendoza.
+    local_fit = models.CharField(
+        _("en Mendoza"), max_length=12, choices=LocalFit.choices, blank=True
+    )
+    local_tips = models.JSONField(_("cómo lograrlo acá"), default=list, blank=True)
+
     sources = models.JSONField(default=dict, blank=True)
 
     class Meta:
@@ -125,6 +165,15 @@ class Plant(models.Model):
         """The stage a beginner recognizes the plant by: harvest species at
         their harvest (a lettuce head, red tomatoes), garden species in bloom."""
         return "fruto" if self.kind == self.Kind.HARVEST else "flor"
+
+    # Same threshold as saphi_rules' alkaline-soil rule, so the catalog and
+    # the sandbox agree on which plants want acid soil.
+    ACID_SOIL_PH_MAX = 6.6
+
+    @property
+    def needs_acid_soil(self):
+        """Acid-loving: struggles in Mendoza's alkaline soil (pH 7.5-8.3)."""
+        return float(self.ph_max) < self.ACID_SOIL_PH_MAX
 
     @property
     def flags(self):

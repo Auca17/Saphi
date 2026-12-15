@@ -165,7 +165,10 @@ class TestArgentineSeed:
 
     def test_prototype_rows_are_untouched(self):
         assert plant("Capsicum annuum").name == "Morrón"
-        assert plant("Capsicum annuum").sources == {
-            "catalog": "prototype/saphi-prototype.html (CATALOG)",
-            "roots": "Aproximado: referencias generales de horticultura, sin medición local.",
-        }
+        sources = plant("Capsicum annuum").sources
+        # demo-v4 (0006) only adds its own keys next to the original ones
+        assert sources["catalog"] == "prototype/saphi-prototype.html (CATALOG)"
+        assert sources["roots"] == (
+            "Aproximado: referencias generales de horticultura, sin medición local."
+        )
+        assert set(sources) - {"catalog", "roots"} <= {"sun_hours", "allelopathy"}
