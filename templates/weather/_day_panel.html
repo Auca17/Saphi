@@ -19,6 +19,15 @@
     <div><b class="num">{{ day.temperature_min_c|floatformat:0 }}°</b><span>{% translate "Mínima" %}</span></div>
     <div><b class="num">{{ day.precipitation_mm|floatformat:0 }}</b><span>{% blocktranslate with chance=day.precipitation_probability|default:"0" %}mm de lluvia · {{ chance }}%{% endblocktranslate %}</span></div>
   </div>
+  {% if humidity %}
+  <div class="humidity glass">
+    <svg class="ic" aria-hidden="true"><use href="#i-drop"/></svg>
+    <div class="grow">
+      <b>{% translate "Humedad del aire" %} · <span class="num">{% if day.humidity_max_pct is not None %}{{ day.humidity_min_pct|floatformat:0 }}–{{ day.humidity_max_pct|floatformat:0 }}%{% else %}{% blocktranslate with low=day.humidity_min_pct|floatformat:0 %}mín. {{ low }}%{% endblocktranslate %}{% endif %}</span></b>
+      <span><strong>{{ humidity.label }}.</strong> {{ humidity.tip }}</span>
+    </div>
+  </div>
+  {% endif %}
   {% for a in alerts %}
   <div class="issue warn">
     <svg class="ic" aria-hidden="true"><use href="#i-alert"/></svg>

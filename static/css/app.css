@@ -879,3 +879,9 @@ a.fday { transition: background-color .15s, transform .1s var(--ease); }
   .spark { display: none; }
   :where(button, a.link, .btn, a.icon-btn, a.chip, .nav a, a.fday, .sow a, a.space-row, .more-btn, .home-space a, summary, label.consent, .seg a):active:not(:disabled) { transform: none; }
 }
+
+/* Day sheet: air humidity in plain words (demo-v4 S6). */
+.humidity { display: flex; gap: 12px; align-items: flex-start; padding: 14px; border-radius: var(--r-lg); margin-top: 10px; }
+.humidity .ic { flex: none; color: var(--sky, var(--leaf)); margin-top: 2px; }
+.humidity .grow { display: flex; flex-direction: column; gap: 4px; }
+.humidity span { font-size: 14px; color: var(--ink-2); }

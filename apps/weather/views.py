@@ -118,6 +118,7 @@ def day_detail(request, day):
         "day": forecast,
         "label": services.day_label(target, today),
         "summary": services.summary_for_day(forecast),
+        "humidity": services.humidity_note(forecast),
         "icon": services.icon_for_day(forecast),
         "alerts": [
             {"title": services.alert_title(a), "why": services.ALERT_WHY[a]} for a in alerts
