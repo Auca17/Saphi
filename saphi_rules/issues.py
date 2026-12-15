@@ -133,6 +133,7 @@ def compute_issues(space: Space, relations: Iterable[PairSpec] = ()) -> list[Iss
                     ),
                 )
             )
+        out.extend(_size_issues(p1))
 
     relmap: dict[tuple[str, str], PairSpec] = {}
     for r in relations:
@@ -203,7 +204,8 @@ def compute_issues(space: Space, relations: Iterable[PairSpec] = ()) -> list[Iss
                         },
                         message=(
                             f"{_The(a)} y {_the(b)} se pisan {js_str(js_round(-gap))} cm "
-                            "cuando crecen del todo. Dales más espacio o achicá su tamaño."
+                            "cuando crecen del todo. Separalas un poco más: van a crecer "
+                            "hasta ese tamaño."
                         ),
                     )
                 )
@@ -292,6 +294,10 @@ def compute_issues(space: Space, relations: Iterable[PairSpec] = ()) -> list[Iss
                         ),
                     )
                 )
+            if gap < -2:
+                for tree, crop in ((a, b), (b, a)):
+                    if _overhangs(tree, crop):
+                        out.append(_toxic_overhang(a, b, tree, crop))
             rel = _relation_of(c_a.id, c_b.id, relmap)
             if rel and gap < 60:
                 good = rel.kind == "good"
@@ -416,8 +422,10 @@ def _allelopathy_reach(
     """demo-v4: `al` releases root chemicals that hold back `other` within
     `radius` cm of its trunk (walnut juglone on tomatoes). The fix pots the
     sensitive plant, which keeps its roots and soil apart."""
-    to_other = f"al {other.plant.name.lower()}" if _art(other) == "el" else f"a {_the(other)}"
+    of_other = f"del {other.plant.name.lower()}" if _art(other) == "el" else f"de {_the(other)}"
     reach_m = dec(js_round(radius / 10) / 10)
+    # demo-v5: it holds back growth; it does not make the food toxic.
+    not_toxic = f"no l{_gx(other)} vuelve tóxic{_gx(other)} para comer"
     return Issue(
         kind="competition",
         severity=SEVERITY_WARN,
@@ -428,13 +436,122 @@ def _allelopathy_reach(
         fix=other.id,
         params={
             "a": _The(al),
-            "b": to_other,
+            "b": of_other,
             "reach_m": reach_m,
             "accusative": f"Plantal{_gx(other)}",
+            "mulch": al.plant.name.lower(),
         },
         message=(
-            f"{_The(al)} suelta por las raíces una sustancia que frena {to_other}. "
-            f"Plantal{_gx(other)} a más de {reach_m} m del tronco o en maceta."
+            f"{_The(al)} suelta por las raíces una sustancia que frena el crecimiento "
+            f"{of_other} ({not_toxic}). Plantal{_gx(other)} a más de {reach_m} m del "
+            f"tronco o en maceta, y no uses hojas de {al.plant.name.lower()} como mantillo."
+        ),
+    )
+
+
+# A drawn size this far under the adult one is a real shrink, not rounding
+# (the same 2 cm slack the crowding rule allows).
+_SIZE_SLACK_CM = 2
+
+
+def _size_issues(p: Placement) -> list[Issue]:
+    """demo-v5 (S5 fixes 1 and 4): a plant drawn smaller than it grows, and
+    a row holding more plants than fit at the catalog spacing.
+
+    Shrinking a footprint silences the crowding check while the real plant
+    keeps growing, so it gets its own warning. A pot keeps a plant small on
+    purpose, so potted plants skip it. A row (count > 1 with a known
+    spacing) is sized by its count: its long side is checked by capacity
+    (count x spacing), only its short side against the adult width.
+    """
+    c = p.plant
+    out: list[Issue] = []
+    count = p.eff_count or 1
+    row = count > 1 and c.spacing_cm > 0
+    if row:
+        long_cm, short_cm = max(p.sx, p.sy), min(p.sx, p.sy)
+        need = count * c.spacing_cm
+        if need > long_cm + _SIZE_SLACK_CM:
+            out.append(
+                Issue(
+                    kind="row_crowded",
+                    severity=SEVERITY_WARN,
+                    placement_ids=(p.id, p.id),
+                    confidence=CONF_MEASURED,
+                    type_label="Fila apretada",
+                    message_key="issues.row_crowded",
+                    params={
+                        "count": count,
+                        "plant": c.name.lower(),
+                        "need_cm": js_str(need),
+                        "spacing_cm": js_str(c.spacing_cm),
+                        "drawn_cm": js_str(long_cm),
+                    },
+                    message=(
+                        f"Para {count} plantas de {c.name.lower()} hacen falta unos "
+                        f"{js_str(need)} cm de fila (una cada {js_str(c.spacing_cm)} cm) "
+                        f"y dibujaste {js_str(long_cm)} cm. Alargá la fila o poné menos "
+                        "plantas."
+                    ),
+                )
+            )
+        short_adult = min(c.spread_x_cm, c.spread_y_cm)
+        small = short_adult > 0 and short_cm < short_adult - _SIZE_SLACK_CM
+    else:
+        small = (c.spread_x_cm > 0 and p.sx < c.spread_x_cm - _SIZE_SLACK_CM) or (
+            c.spread_y_cm > 0 and p.sy < c.spread_y_cm - _SIZE_SLACK_CM
+        )
+    if small and not p.potted:
+        g = _gx(p)
+        adult = f"{js_str(c.spread_x_cm)} × {js_str(c.spread_y_cm)}"
+        out.insert(
+            0,
+            Issue(
+                kind="undersized",
+                severity=SEVERITY_WARN,
+                placement_ids=(p.id, p.id),
+                confidence=CONF_MEASURED,
+                type_label="Va a crecer",
+                message_key="issues.undersized",
+                params={"plant": _the(p), "adult_cm": adult, "gender": g},
+                message=(
+                    f"Dibujaste {_the(p)} más chic{g} de lo que va a crecer: de adult{g} "
+                    f"ocupa unos {adult} cm. Volvé a su tamaño adulto para ver si le "
+                    "alcanza el lugar."
+                ),
+            ),
+        )
+    return out
+
+
+def _overhangs(tree: Placement, crop: Placement) -> bool:
+    """A plant with parts toxic to people stands well above a food crop
+    whose footprint its canopy covers (the caller checked the overlap)."""
+    return (
+        tree.plant.toxic_people
+        and crop.plant.kind == "harvest"
+        and tree.plant.id != crop.plant.id
+        and tree.h >= 2 * crop.h
+    )
+
+
+def _toxic_overhang(a: Placement, b: Placement, tree: Placement, crop: Placement) -> Issue:
+    """demo-v5 (S4, S5 fix 5): nothing in the catalog poisons a neighbour
+    through the soil; the real path is physical, leaves, berries or pits
+    falling into the bed and being picked with the harvest."""
+    return Issue(
+        kind="toxic_overhang",
+        severity=SEVERITY_WARN,
+        placement_ids=(a.id, b.id),
+        confidence=CONF_DOCUMENTED,
+        type_label="Cuidado al cosechar",
+        message_key="issues.toxic_overhang",
+        fix=None,
+        params={"tree": _The(tree), "crop": _the(crop)},
+        message=(
+            f"{_The(tree)} tiene partes tóxicas y su copa queda sobre {_the(crop)}: hojas o "
+            "frutos pueden caer y mezclarse con la cosecha. Revisá bien lo que juntás o "
+            f"corré {_the(crop)} fuera de la copa."
         ),
     )
 

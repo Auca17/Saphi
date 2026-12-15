@@ -206,8 +206,9 @@ class TestAllelopathyRadius:
         assert i.fix == "tomato"
         assert i.message_key == "issues.allelopathy_reach"
         assert i.message == (
-            "El nogal suelta por las raíces una sustancia que frena al tomate. "
-            "Plantalo a más de 10 m del tronco o en maceta."
+            "El nogal suelta por las raíces una sustancia que frena el crecimiento del "
+            "tomate (no lo vuelve tóxico para comer). Plantalo a más de 10 m del tronco "
+            "o en maceta, y no uses hojas de nogal como mantillo."
         )
 
     def test_reach_beyond_the_old_pair_pruning(self):
@@ -228,7 +229,9 @@ class TestAllelopathyRadius:
         )
         (i,) = compute_issues(s)
         assert i.message.endswith(
-            "frena a la strawberry. Plantala a más de 7,5 m del tronco o en maceta."
+            "frena el crecimiento de la strawberry (no la vuelve tóxica para comer). "
+            "Plantala a más de 7,5 m del tronco o en maceta, y no uses hojas de nogal "
+            "como mantillo."
         )
 
     def test_tolerant_neighbour_is_not_warned(self):

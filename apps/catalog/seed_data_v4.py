@@ -33,6 +33,9 @@ SOURCES = {
     "osu_acid": "https://extension.oregonstate.edu/catalog/pub/ec1560",
     "uconn_hydrangea": "https://homegarden-cahnr.media.uconn.edu/wp-content/uploads/sites/3479/2023/09/Some-like-it-acidic-9-11-23-HT.pdf",
     "losandes_mulberry": "https://www.losandes.com.ar/infodatos-casi-la-mitad-de-los-arboles-que-hay-en-mendoza-son-moreras",
+    "ncstate_robinia": "https://plants.ces.ncsu.edu/plants/robinia-pseudoacacia/",
+    "ncstate_peach": "https://plants.ces.ncsu.edu/plants/prunus-persica/",
+    "ncstate_fig": "https://plants.ces.ncsu.edu/plants/ficus-carica/",
 }
 
 APPROX = "Aproximado: sin fuente verificada, valor conservador para Mendoza."
@@ -50,6 +53,15 @@ SUN_SRC = [SOURCES["uc_placer"], SOURCES["iowa_shade"]]
 # Pet toxicity of solanaceous leaves (tomato, eggplant, potato): mild,
 # leaves and stems only; the research marks it "media".
 SOLANINE_NOTE = "Las hojas y los tallos (no el fruto maduro) caen mal si los mastican."
+
+# demo-v5 (S4): stone-fruit kernels (amygdalin). The fruit is food; the seed
+# inside the pit, the leaves and the stems are not. NC State lists Prunus
+# persica as medium severity; apricot and plum share the genus (media).
+KERNEL_NOTE = (
+    "La fruta se come. La semilla de adentro del carozo, las hojas y los tallos son "
+    "tóxicos si se mastican: no los dejes al alcance de chicos ni mascotas."
+)
+KERNEL_SRC = f"Confianza media: {SOURCES['ncstate_peach']}"
 
 STRAWBERRY_TIPS = [
     "En maceta o cantero elevado (de 20 a 30 cm o más) con sustrato para frutales o "
@@ -113,7 +125,13 @@ EXTRA = {
     "Passiflora caerulea": {"sun": (6, 8, False)},
     "Erythrina crista-galli": {"sun": (6, 8, False)},
     "Gleditsia triacanthos": {"sun": (6, 8, False)},
-    "Robinia pseudoacacia": {"sun": (6, 8, False)},
+    "Robinia pseudoacacia": {
+        "sun": (6, 8, False),
+        "people": True,
+        "pets": True,
+        "note": "La corteza, las hojas y las semillas son tóxicas si se comen.",
+        "toxicity_src": f"Confianza alta: {SOURCES['ncstate_robinia']}",
+    },
     "Solanum lycopersicum": {
         "sun": (6, 8, True),
         "pets": True,
@@ -193,7 +211,7 @@ def extra_fields(entry):
         sources["allelopathy"] = entry["radius_src"]
     if entry.get("walls"):
         sources["walls"] = entry.get("walls_src", WALLS_SRC)
-    if entry.get("people") or entry.get("pets"):
+    if entry.get("people") or entry.get("pets") or entry.get("note"):
         sources["toxicity"] = entry.get(
             "toxicity_src", "Confianza media: verificar en la ficha de la ASPCA."
         )
@@ -324,7 +342,7 @@ PLANTS_V4 = [
         1100,
         "#7C9A3E",
         "🌳",
-        ("pivotante", (100, 250), (500, 1000), True),
+        ("fasciculada", (60, 150), (500, 1000), True),
         ("sandiego_trees", "mza_plan"),
         {"sun": (6, 8, False), "walls": 500},
         spacing_cm=1000,
@@ -341,7 +359,7 @@ PLANTS_V4 = [
         800,
         "#8C9A6E",
         "🫒",
-        ("pivotante", (100, 300), (300, 800), True),
+        ("fasciculada", (60, 150), (300, 800), True),
         ("sandiego_trees", "fao_salt"),
         {"sun": (8, 10, True)},
         water=2,
@@ -403,7 +421,17 @@ PLANTS_V4 = [
         "🌳",
         ("fasciculada", (100, 300), (300, 600), True),
         ("fao_salt",),
-        {"sun": (6, 8, True), "walls": 300},
+        {
+            "sun": (6, 8, True),
+            "walls": 300,
+            # demo-v5 (S4): sap is a skin irritant with sun, not a poison
+            # to eat, so no "tóxica" flag: the note alone says it.
+            "note": (
+                "La savia blanca de hojas y ramas irrita la piel con el sol: usá "
+                "guantes y manga larga al podarla."
+            ),
+            "toxicity_src": f"Confianza alta: {SOURCES['ncstate_fig']}",
+        },
         water=3,
         ph=(6.5, 8.5),
         spacing_cm=400,
@@ -419,7 +447,7 @@ PLANTS_V4 = [
         300,
         "#C8322A",
         "🌳",
-        ("pivotante", (100, 200), (150, 300), True),
+        ("fasciculada", (40, 120), (150, 300), True),
         ("fao_salt",),
         {"sun": (6, 8, True)},
         water=2,
@@ -437,9 +465,15 @@ PLANTS_V4 = [
         500,
         "#E8913A",
         "🌳",
-        ("pivotante", (80, 200), (300, 500), True),
+        ("fasciculada", (40, 120), (300, 500), True),
         ("fao_salt", "mapa_chlorosis"),
-        {"sun": (8, 10, True)},
+        {
+            "sun": (8, 10, True),
+            "people": True,
+            "pets": True,
+            "note": KERNEL_NOTE,
+            "toxicity_src": KERNEL_SRC,
+        },
         traits=["frostTender"],
         spacing_cm=450,
     ),
@@ -454,9 +488,15 @@ PLANTS_V4 = [
         450,
         "#E86A5A",
         "🍑",
-        ("pivotante", (80, 200), (300, 450), True),
+        ("fasciculada", (40, 120), (300, 450), True),
         ("fao_salt", "mapa_chlorosis"),
-        {"sun": (8, 10, True)},
+        {
+            "sun": (8, 10, True),
+            "people": True,
+            "pets": True,
+            "note": KERNEL_NOTE,
+            "toxicity_src": KERNEL_SRC,
+        },
         ph=(6.0, 7.5),
         traits=["frostTender"],
         spacing_cm=450,
@@ -472,9 +512,15 @@ PLANTS_V4 = [
         450,
         "#5A3A6E",
         "🌳",
-        ("pivotante", (80, 200), (300, 450), True),
+        ("fasciculada", (40, 120), (300, 450), True),
         ("fao_salt",),
-        {"sun": (6, 8, False)},
+        {
+            "sun": (6, 8, False),
+            "people": True,
+            "pets": True,
+            "note": KERNEL_NOTE,
+            "toxicity_src": KERNEL_SRC,
+        },
         traits=["frostTender"],
         spacing_cm=450,
     ),
@@ -489,7 +535,7 @@ PLANTS_V4 = [
         400,
         "#D8B83A",
         "🌳",
-        ("pivotante", (80, 200), (250, 400), True),
+        ("fasciculada", (40, 120), (250, 400), True),
         ("mapa_chlorosis",),
         {"sun": (6, 8, False)},
         traits=["frostTender"],
@@ -533,8 +579,8 @@ PLANTS_V4 = [
         "family": "Amaranthaceae",
         "kind": "harvest",
         "height": 25,
-        "spread_x": 25,
-        "spread_y": 25,
+        "spread_x": 15,
+        "spread_y": 15,
         "spacing_cm": 15,
         "sun": "partial",
         "water": 5,
@@ -557,8 +603,8 @@ PLANTS_V4 = [
         "family": "Brassicaceae",
         "kind": "harvest",
         "height": 30,
-        "spread_x": 20,
-        "spread_y": 20,
+        "spread_x": 12,
+        "spread_y": 12,
         "spacing_cm": 10,
         "sun": "partial",
         "water": 5,
@@ -581,7 +627,7 @@ PLANTS_V4 = [
         "family": "Brassicaceae",
         "kind": "harvest",
         "height": 20,
-        "spread_x": 10,
+        "spread_x": 60,
         "spread_y": 10,
         "spacing_cm": 5,
         "sun": "partial",
@@ -594,7 +640,7 @@ PLANTS_V4 = [
         "flags": {},
         "days": (25, 35),
         "default_count": 12,
-        "roots": ("tuberosa", (10, 20), (5, 10), True),
+        "roots": ("pivotante", (10, 20), (5, 10), True),
         "sources": [SOURCES["uc_placer"]],
         "v4": {"sun": (4, 6, True)},
     },
@@ -606,8 +652,8 @@ PLANTS_V4 = [
         "family": "Amaranthaceae",
         "kind": "harvest",
         "height": 35,
-        "spread_x": 25,
-        "spread_y": 25,
+        "spread_x": 80,
+        "spread_y": 20,
         "spacing_cm": 10,
         "sun": "partial",
         "water": 5,
@@ -618,7 +664,7 @@ PLANTS_V4 = [
         "emoji": "🌱",
         "flags": {},
         "default_count": 8,
-        "roots": ("tuberosa", (20, 40), (10, 20), True),
+        "roots": ("pivotante", (20, 40), (10, 20), True),
         "sources": [SOURCES["uc_placer"], SOURCES["fao_salt"]],
         "v4": {"sun": (4, 6, True)},
     },
@@ -630,9 +676,9 @@ PLANTS_V4 = [
         "family": "Fabaceae",
         "kind": "harvest",
         "height": 120,
-        "spread_x": 30,
-        "spread_y": 30,
-        "spacing_cm": 8,
+        "spread_x": 100,
+        "spread_y": 20,
+        "spacing_cm": 5,
         "sun": "partial",
         "water": 5,
         "ph": (6.0, 7.5),
@@ -641,6 +687,7 @@ PLANTS_V4 = [
         "color": "#6FAF5A",
         "emoji": "🫛",
         "flags": {},
+        "default_count": 20,
         "roots": ("pivotante", (40, 80), (20, 40), True),
         "sources": [SOURCES["uc_placer"], SOURCES["iowa_shade"]],
         "v4": {"sun": (4, 6, True)},

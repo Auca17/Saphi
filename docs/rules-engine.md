@@ -32,12 +32,38 @@ Single-plant pass, then every unordered pair (i < j) in placement order.
 |---|---|---|---|---|---|---|---|
 | 1 | `invasive_ar` | Invasora en Argentina | crit | Documentado | `plant.invasive_ar` — **not** waived by pots | "El/La X se dispersa sola por semillas y rebrotes, y desplaza a las especies nativas. Mejor elegí una alternativa no invasora, como un ceibo." | — |
 | 2 | `alkaline_soil` | Suelo alcalino | warn | Estimado | `space.soil_ph` known, plant in ground, `ph_max < 6.6` (only acid-lovers) | "Tu suelo probable es alcalino (pH {soil}) y el/la X prefiere pH {min}–{max}. Ponel{o/a} en maceta con sustrato ácido." | the plant |
-| 3 | `crowding` | Muy juntas | crit | Medido | `gap < -2` (canopies overlap > 2 cm at maturity) | "El/La A y el/la B se pisan {n} cm cuando crecen del todo. Dales más espacio o achicá su tamaño." | — |
+| 3 | `crowding` | Muy juntas | crit | Medido | `gap < -2` (canopies overlap > 2 cm at maturity) | "El/La A y el/la B se pisan {n} cm cuando crecen del todo. Separalas un poco más: van a crecer hasta ese tamaño." (diverges from the prototype, see below) | — |
 | 4 | `invasive` | Invasora | crit | Documentado | either plant `invasive`, `gap < 60`, different species, invader not potted | "El/La X se expande con estolones bajo tierra y puede invadir el/la Y. Plantal{o/a} en maceta o detrás de una barrera de raíces." | the invader |
 | 5 | `competition` | Competencia | warn | Tradicional | either `allelopathic`, `gap < 30`, different species, neither potted | "El/La X frena el crecimiento de las plantas cercanas, como el/la Y. Dale su propio rincón o una maceta." | the allelopath |
 | 6 | `soil_ph` | pH del suelo | warn | Documentado | disjoint pH ranges, `gap < 80`, neither potted | "El/La A prefiere pH {min}–{max} y el/la B prefiere {min}–{max}. Necesitan tierras distintas, o una de las dos en maceta con su propia mezcla." | the smaller plant (tie → A) |
 | 7 | `good_neighbors` / `bad_neighbors` | Buenos/Malos vecinos | good / warn | from relation | pair in `relations`, `gap < 60` | the relation's `reason`, verbatim | — |
 | 8 | `shade` | Sombra | warn | Estimado | shaded plant needs `sun == "full"`, `T.h >= S.h * 1.5`, S is on the shadow side of T, lateral overlap `< T.sx/2 + S.sx/4`, edge distance `< shadow_len(T.h)` | "Al mediodía {hoy/en pleno invierno/en pleno verano}, el/la T ({h} cm) da {len} cm de sombra sobre el/la S, que necesita sol pleno. Corré una de las dos: las plantas altas van del lado {sur/norte}." | — |
+
+demo-v5 rules with no prototype counterpart (`NEW_KINDS` in
+`saphi_rules/tests/test_parity.py`; they must stay silent on the prototype's
+seeded spaces):
+
+| kind | type label | Severity | Confidence | Condition | Message (es-AR) |
+|---|---|---|---|---|---|
+| `undersized` | Va a crecer | warn | Medido | per plant, in the ground, drawn more than 2 cm under the catalog adult size on either side (a row: only its short side) | "Dibujaste el/la X más chic{o/a} de lo que va a crecer: de adult{o/a} ocupa unos {sx} × {sy} cm. Volvé a su tamaño adulto para ver si le alcanza el lugar." |
+| `row_crowded` | Fila apretada | warn | Medido | per plant with count > 1 and a catalog spacing: `count × spacing` > the long side + 2 cm | "Para {n} plantas de x hacen falta unos {need} cm de fila (una cada {spacing} cm) y dibujaste {long} cm. Alargá la fila o poné menos plantas." |
+| `toxic_overhang` | Cuidado al cosechar | warn | Documentado | pair overlapping > 2 cm, one plant `toxic_people`, at least twice as tall, over a different `harvest` plant | "El/La T tiene partes tóxicas y su copa queda sobre el/la C: hojas o frutos pueden caer y mezclarse con la cosecha. Revisá bien lo que juntás o corré el/la C fuera de la copa." |
+
+`undersized` and `row_crowded` are emitted right after rule 2 for each plant;
+`toxic_overhang` right after `soil_ph` for each pair. The walnut reach rule
+(`issues.allelopathy_reach`) now says it holds back growth, not that the food
+turns toxic, and adds "no uses hojas de nogal como mantillo".
+
+### Intentional divergences from the prototype
+
+The prototype is frozen. Where the engine deliberately says something else,
+the difference is listed in `INTENTIONAL_DIVERGENCES`
+(`saphi_rules/tests/test_parity.py`): each entry rewrites the expected
+prototype text, records why, and fails when no fixture uses it any more.
+
+| id | Why |
+|---|---|
+| `crowding-no-shrink` | "o achicá su tamaño" invited shrinking a plant until the warning went away, while the real plant keeps growing (demo-v5 S5 fix 1). |
 
 `gap` = `gapBetween`: center distance minus each ellipse's radius toward the
 other (`rAt`); negative = overlap.

@@ -67,6 +67,9 @@ class PlantSpec:
     # prototype's flat "allelopathic within 30 cm" rule.
     allelopathy_radius_cm: float | None = None
     allelopathy_sensitive: bool = False  # held back by those root chemicals
+    # demo-v5: some part is toxic to people if eaten (paraíso berries,
+    # Robinia seeds, stone-fruit kernels). Drives the toxic-overhang rule.
+    toxic_people: bool = False
 
 
 @dataclass(frozen=True)
