@@ -40,7 +40,8 @@ class TestForecastUrl:
         assert (
             "daily=temperature_2m_max,temperature_2m_min,precipitation_sum,"
             "precipitation_probability_max,wind_gusts_10m_max,"
-            "relative_humidity_2m_min,weather_code" in url
+            "relative_humidity_2m_min,weather_code,relative_humidity_2m_max,"
+            "et0_fao_evapotranspiration" in url
         )
         assert "timezone=America%2FArgentina%2FMendoza" in url
         assert "forecast_days=5" in url

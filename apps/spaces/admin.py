@@ -2,7 +2,7 @@
 
 from django.contrib import admin
 
-from .models import Placement, Space
+from .models import Placement, ShadeObject, Space
 
 
 class PlacementInline(admin.TabularInline):
@@ -12,12 +12,18 @@ class PlacementInline(admin.TabularInline):
     autocomplete_fields = ("plant",)
 
 
+class ShadeInline(admin.TabularInline):
+    model = ShadeObject
+    extra = 0
+    fields = ("kind", "x_cm", "y_cm", "width_cm", "length_cm", "from_hour", "to_hour", "blocks_pct")
+
+
 @admin.register(Space)
 class SpaceAdmin(admin.ModelAdmin):
     list_display = ("name", "kind", "user", "width_cm", "length_cm", "created_at")
     list_filter = ("kind",)
     search_fields = ("name", "user__email")
-    inlines = (PlacementInline,)
+    inlines = (PlacementInline, ShadeInline)
 
 
 @admin.register(Placement)

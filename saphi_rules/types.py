@@ -147,6 +147,56 @@ class Issue:
     fix: str | None = None  # placement id offered for the "ponela en maceta" fix
 
 
+OBSTACLE_KINDS = ("wall", "roof", "tree", "cloth")
+
+
+@dataclass(frozen=True)
+class Obstacle:
+    """A static shade the user draws on the plan (demo-v4 S7).
+
+    The rectangle (top-left corner + size, in cm) is the patch of ground it
+    keeps in shade, and `from_hour`-`to_hour` are the hours it blocks the
+    sun there (local clock, `to_hour` exclusive). `blocks_pct` is the share
+    of sunlight stopped: 100 for walls, roofs and trees; 35/50/65/80 for a
+    shade cloth, which is sold by the percentage it blocks.
+    """
+
+    id: str
+    kind: str  # OBSTACLE_KINDS
+    x_cm: float
+    y_cm: float
+    width_cm: float
+    length_cm: float
+    from_hour: int
+    to_hour: int
+    blocks_pct: int = 100
+
+    def covers(self, x: float, y: float) -> bool:
+        return (
+            self.x_cm <= x <= self.x_cm + self.width_cm
+            and self.y_cm <= y <= self.y_cm + self.length_cm
+        )
+
+
+@dataclass(frozen=True)
+class SunHours:
+    """Sun reaching one point over the season's day.
+
+    `light[k]` is the share of sun at hour `start + k` (1 = direct sun,
+    0.5 = under a 50 % cloth, 0 = full shade). `effective` is the founder's
+    rule, direct hours + cloth hours x pass-through: a conservative lower
+    bound, since leaves near light saturation lose less than the cloth cuts.
+    """
+
+    start: int
+    end: int
+    light: tuple[float, ...]
+    direct: int
+    under_cloth: int
+    effective: float
+    covered_by: tuple[str, ...]  # obstacles whose rectangle holds the point
+
+
 @dataclass(frozen=True)
 class Space:
     """A garden/harvest area (prototype `space`).
@@ -169,6 +219,7 @@ class Space:
     soil_ph: float | None = None  # known/likely pH; None -> unknown
     name: str = ""
     kind: str = "garden"
+    obstacles: tuple[Obstacle, ...] = ()  # hand-drawn shade (walls, cloth...)
 
 
 @dataclass(frozen=True)

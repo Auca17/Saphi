@@ -38,5 +38,7 @@ urlpatterns = [
         api.harvest_delete_view,
         name="api-harvest-delete",
     ),
+    path("api/espacios/<int:pk>/sombras/", api.shade_create_view, name="api-shade-create"),
+    path("api/espacios/<int:pk>/sombras/<int:sid>/", api.shade_view, name="api-shade"),
     path("api/espacios/<int:pk>/editar/", api.space_view, name="api-space-edit"),
 ]

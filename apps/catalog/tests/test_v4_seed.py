@@ -109,3 +109,35 @@ def test_seeded_walnut_warns_the_seeded_tomato():
         "El nogal suelta por las raíces una sustancia que frena al tomate. "
         "Plantalo a más de 9,5 m del tronco o en maceta."
     )
+
+
+def test_hand_drawn_shade_uses_the_catalog_sun_hours():
+    """The shade rule (PR #41) reads PlantSpec.sun_hours_min: menta is
+    'partial' (the enum fallback asks 3 h) but the catalog says it gets by
+    with 2 h, so 2 h of sun behind a wall is fine with the real data."""
+    from dataclasses import replace
+    from datetime import date
+
+    from saphi_rules import Obstacle
+    from saphi_rules.sun import daylight_window
+
+    mint = plant_spec(plant("menta"))
+    assert mint.sun == "partial" and mint.sun_hours_min == 2
+
+    def low_sun(spec):
+        base = Space(width_cm=400, length_cm=400, today=date(2026, 12, 10))
+        _start, end = daylight_window(base)
+        wall = Obstacle(
+            id="w", kind="wall", x_cm=0, y_cm=0, width_cm=400, length_cm=400,
+            from_hour=0, to_hour=end - 2,
+        )  # fmt: skip
+        space = replace(
+            base,
+            obstacles=(wall,),
+            placements=(Placement(id="m", plant=spec, x_cm=200, y_cm=200),),
+        )
+        return [i for i in compute_issues(space, []) if i.kind == "low_sun"]
+
+    assert low_sun(mint) == []
+    fallback = replace(mint, sun_hours_min=None, sun_hours_ideal=None)
+    assert [i.kind for i in low_sun(fallback)] == ["low_sun"]

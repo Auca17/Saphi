@@ -124,6 +124,43 @@ class Placement(models.Model):
         return bool(self.pot_diameter_cm)
 
 
+class ShadeObject(models.Model):
+    """A static shade the user draws on the plan (demo-v4 S7): a wall, a
+    roof or eave, a neighbour's tree, or a shade cloth.
+
+    The rectangle is the patch of ground it keeps in shade; the hours are
+    when it blocks the sun there (to_hour exclusive). A shade cloth stops
+    `blocks_pct` of the light — the figure it is sold by (35/50/65/80 %);
+    every other kind blocks it all. Scoped through ``space.user``.
+    """
+
+    class Kind(models.TextChoices):
+        WALL = "wall", _("Pared")
+        ROOF = "roof", _("Techo o alero")
+        TREE = "tree", _("Árbol del vecino")
+        CLOTH = "cloth", _("Media sombra")
+
+    CLOTH_PRESETS = (35, 50, 65, 80)
+
+    space = models.ForeignKey(Space, on_delete=models.CASCADE, related_name="shades")
+    kind = models.CharField(max_length=5, choices=Kind.choices)
+    x_cm = models.PositiveIntegerField()
+    y_cm = models.PositiveIntegerField()
+    width_cm = models.PositiveIntegerField()
+    length_cm = models.PositiveIntegerField()
+    from_hour = models.PositiveSmallIntegerField()
+    to_hour = models.PositiveSmallIntegerField()
+    blocks_pct = models.PositiveSmallIntegerField(default=100)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["id"]
+
+    def __str__(self):
+        return f"{self.get_kind_display()} en {self.space.name}"
+
+
 class HarvestEntry(models.Model):
     """One logged harvest on a placement (PRD CR-11, harvest milestone).
 

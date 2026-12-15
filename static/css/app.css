@@ -891,3 +891,69 @@ a.fday { transition: background-color .15s, transform .1s var(--ease); }
 .ph-help { margin-top: 12px; }
 .ph-help summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
 .ph-help ul { margin: 6px 0; padding-left: 20px; display: grid; gap: 6px; }
+
+/* Sandbox: hand-drawn shade (demo-v4 S7). A shade patch is cool ground,
+   never the amber/red hatch of a problem zone: walls and roofs a flat
+   wash, the neighbour's tree dappled, a shade cloth a fine mesh. */
+:root { --shd: #0B1A12; --shd-a: .13; --shd-edge: rgba(27,38,32,.45); --sun-c: #D99A2B; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-mode="day"]) { --shd: #000; --shd-a: .5; --shd-edge: rgba(230,238,232,.42); --sun-c: #E8BE62; }
+}
+:root[data-theme="dark"], :root[data-mode="night"] { --shd: #000; --shd-a: .5; --shd-edge: rgba(230,238,232,.42); --sun-c: #E8BE62; }
+:root[data-mode="day"] { --shd: #0B1A12; --shd-a: .13; --shd-edge: rgba(27,38,32,.45); --sun-c: #D99A2B; }
+
+.shd { cursor: grab; outline: none; }
+/* walls and roofs take a CSS wash; cloth and tree keep their pattern fill */
+.shd-body { stroke: var(--shd-edge); transition: fill-opacity .15s; }
+.shd-wall .shd-body, .shd-roof .shd-body { fill: var(--shd); fill-opacity: var(--shd-a); }
+.shd-roof .shd-body { fill-opacity: calc(var(--shd-a) * 1.6); }
+.shd-wash { fill: var(--shd); fill-opacity: var(--shd-a); }
+.shd-line { stroke: var(--shd-edge); fill: none; }
+.shd-gap { fill: var(--bed); fill-opacity: .55; }
+.shd.on .shd-body, .shd:focus-visible .shd-body { stroke: var(--ink); stroke-opacity: .9; }
+.shd.lift .shd-body { stroke: var(--ink); filter: drop-shadow(0 4px 6px rgba(0,0,0,.22)); }
+.shd.lift .shd-tag { opacity: 0; }
+.shd-tag { font-family: var(--f-body); font-weight: 600; fill: var(--ink-2); paint-order: stroke; stroke: var(--bed); stroke-linejoin: round; pointer-events: none; }
+.shd-grip { cursor: nwse-resize; }
+.shd-grip-dot { fill: var(--paper); stroke: var(--ink); }
+.stage svg.dragging .shd:not(.lift) { pointer-events: none; }
+
+/* "Ver sombras": sun hours under each shaded plant */
+.sun-tag { pointer-events: none; }
+.sun-tag rect { fill: var(--paper); stroke: var(--good); stroke-width: .8px; vector-effect: non-scaling-stroke; }
+.sun-tag text { font-family: var(--f-mono); font-weight: 600; fill: var(--good); }
+.sun-tag.low rect { stroke: var(--warn); }
+.sun-tag.low text { fill: var(--warn-ink); }
+
+/* sheet glyph for each kind of shade: a corner of sun, the rest in shade */
+.shd-swatch { --sw-shade: color-mix(in srgb, var(--shd) calc(var(--shd-a) * 180%), var(--bed)); width: 28px; height: 28px; border-radius: 8px; flex: none; border: 1px solid var(--shd-edge); background: linear-gradient(135deg, var(--sun-c) 0 34%, var(--sw-shade) 34%); }
+.shd-swatch.shd-roof { --sw-shade: color-mix(in srgb, var(--shd) calc(var(--shd-a) * 260%), var(--bed)); }
+.shd-swatch.shd-tree { border-radius: 50%; background: radial-gradient(circle at 62% 64%, var(--bed) 0 2px, transparent 2.5px), radial-gradient(circle at 80% 40%, var(--bed) 0 1.6px, transparent 2px), linear-gradient(135deg, var(--sun-c) 0 34%, var(--sw-shade) 34%); }
+.shd-swatch.shd-cloth { background: linear-gradient(var(--shd-edge) 1px, transparent 1px) 0 0 / 5px 5px, linear-gradient(90deg, var(--shd-edge) 1px, transparent 1px) 0 0 / 5px 5px, linear-gradient(135deg, var(--sun-c) 0 34%, color-mix(in srgb, var(--sun-c) 45%, var(--sw-shade)) 34%); }
+.sh-head .shd-swatch { margin-top: 4px; }
+.shd-kind, .shd-plant { width: 100%; text-align: left; min-height: 56px; }
+.shd-kind:hover, .shd-plant:hover { background: var(--line); }
+.shd-kind .grow, .shd-plant .grow { display: flex; flex-direction: column; gap: 2px; }
+.shd-kind .grow span, .shd-plant .grow span { font-size: 13px; color: var(--ink-2); }
+.shd-kind > .ic { color: var(--ink-3); }
+.shd-hours, .shd-pct { grid-template-columns: repeat(4, 1fr); }
+.shd-hours button, .shd-pct button { padding: 0 4px; font-size: 13px; line-height: 1.15; text-align: center; }
+.shd-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: center; }
+.shd-pick label { grid-column: 1 / -1; font-size: 13px; color: var(--ink-2); }
+.shd-pick select { height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--paper); padding: 0 10px; width: 100%; min-width: 0; }
+.shd-add { align-self: flex-start; gap: 6px; margin-top: 6px; }
+.sheet .hint { font-size: 13px; color: var(--ink-3); }
+.sheet .how-to { display: flex; }
+
+/* Plant sheet: the sun at this spot, hour by hour */
+.sun-here { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: var(--r-md); background: var(--line); }
+.sun-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.hour-strip { display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 2px; height: 16px; }
+.hour-strip i { border-radius: 3px; background: color-mix(in srgb, var(--shd) 30%, var(--bed)); }
+.hour-strip i.sun { background: var(--sun-c); }
+.hour-strip i.half { background: color-mix(in srgb, var(--sun-c) calc(var(--f) * 100%), color-mix(in srgb, var(--shd) 30%, var(--bed))); }
+.hour-axis { display: flex; justify-content: space-between; font-family: var(--f-mono); font-size: 11px; color: var(--ink-3); }
+.sun-need { font-size: 13px; color: var(--ink-2); }
+@media (prefers-reduced-motion: reduce) { .shd-body { transition: none; } }
+.shd-cta { flex: none; border-radius: var(--r-md); padding: 12px; }
+.ic.go { transform: rotate(-90deg); color: var(--ink-3); }
