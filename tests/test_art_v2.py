@@ -63,8 +63,9 @@ class TestPersonality:
 
     def test_accent_mirrors_the_catalog_swatch(self):
         from apps.catalog.seed_data import PLANTS
+        from apps.catalog.seed_data_ar import PLANTS_AR
 
-        by_sci = {p["scientific_name"]: p["color"] for p in PLANTS}
+        by_sci = {p["scientific_name"]: p["color"] for p in PLANTS + PLANTS_AR}
         for key in ALL:
             sp = get_species(key)
             assert sp.accent.upper() == by_sci[sp.sci].upper(), key

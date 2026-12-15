@@ -57,7 +57,7 @@ class TestPairSpec:
 
     def test_all_pair_specs(self):
         specs = all_pair_specs()
-        assert len(specs) == PairRelation.objects.count() == 6
+        assert len(specs) == PairRelation.objects.count() == 14
         pairs = {tuple(sorted((p.a_id, p.b_id))) for p in specs}
         assert ("albahaca", "tomate") in pairs
         assert ("frutilla", "zapallito") in pairs

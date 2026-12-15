@@ -4,7 +4,7 @@ import phonenumbers
 from django import template
 from django.utils.safestring import mark_safe
 
-from apps.waitlist.landing_art import beat_styles, roots_svg
+from apps.waitlist.landing_art import band_plants, beat_styles, roots_svg
 from saphi_art import TOP_D, top_marker_inner_svg
 
 register = template.Library()
@@ -59,3 +59,9 @@ def top_marker(species_key: str, x: float, y: float, d: float, cls: str = ""):
         f'<svg class="{cls}" x="{x - d / 2:g}" y="{y - d / 2:g}" width="{d:g}" height="{d:g}" '
         f'viewBox="0 0 {TOP_D} {TOP_D}" overflow="visible">{inner}</svg>'
     )
+
+
+@register.simple_tag
+def landing_band():
+    """The "Más plantas" band: real catalog species (see band_plants)."""
+    return band_plants()

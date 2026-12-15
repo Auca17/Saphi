@@ -32,16 +32,39 @@ EXPECTED_SCIENTIFIC_NAMES = {
     "Fragaria × ananassa",
 }
 
+# demo-v3 (S9): migration 0004, common in Cuyo/NOA gardens.
+EXPECTED_AR_NAMES = {
+    "Larrea divaricata",
+    "Bulnesia retama",
+    "Prosopis flexuosa",
+    "Geoffroea decorticans",
+    "Schinus areira",
+    "Ceiba speciosa",
+    "Leucostele terscheckii",
+    "Atriplex lampa",
+    "Glandularia perakii",
+    "Salvia gilliesii",
+    "Opuntia ficus-indica",
+    "Capsicum baccatum",
+    "Solanum melongena",
+    "Cucurbita maxima",
+    "Beta vulgaris var. cicla",
+    "Petroselinum crispum",
+    "Origanum vulgare",
+    "Thymus vulgaris",
+    "Allium schoenoprasum",
+}
+
 
 def plant(sci):
     return Plant.objects.get(scientific_name=sci)
 
 
 class TestPlantSeed:
-    def test_seeds_the_23_prototype_species(self):
-        assert Plant.objects.count() == 23
+    def test_seeds_the_23_prototype_species_plus_the_argentine_19(self):
+        assert Plant.objects.count() == 42
         assert set(Plant.objects.values_list("scientific_name", flat=True)) == (
-            EXPECTED_SCIENTIFIC_NAMES
+            EXPECTED_SCIENTIFIC_NAMES | EXPECTED_AR_NAMES
         )
 
     def test_single_prototype_values_become_min_max(self):
@@ -93,8 +116,8 @@ class TestPlantSeed:
 
 
 class TestRelationSeed:
-    def test_seeds_the_six_prototype_relations(self):
-        assert PairRelation.objects.count() == 6
+    def test_seeds_the_six_prototype_relations_plus_eight_argentine(self):
+        assert PairRelation.objects.count() == 14
 
     @pytest.mark.parametrize(
         ("a", "b", "kind", "confidence"),
@@ -115,3 +138,34 @@ class TestRelationSeed:
         assert pair.kind == kind
         assert pair.confidence == confidence
         assert pair.reason
+
+
+class TestArgentineSeed:
+    """Migration 0004: complete, sourced data for the new species."""
+
+    @pytest.mark.parametrize("sci", sorted(EXPECTED_AR_NAMES))
+    def test_complete_and_sourced(self, sci):
+        p = plant(sci)
+        assert p.family and p.name_en and p.slug
+        assert 0 < p.height_cm_min <= p.height_cm_max
+        assert 0 < p.spread_x_cm_min <= p.spread_x_cm_max
+        assert p.spacing_cm > 0 and 1 <= p.water <= 10
+        assert p.ph_min < p.ph_max
+        assert p.root_type and p.root_depth_cm_min and p.root_spread_cm_min
+        assert all(1 <= m <= 12 for m in p.sowing_months)
+        if p.days_to_harvest_min is not None:
+            assert p.days_to_harvest_min <= p.days_to_harvest_max
+        urls = p.sources["catalog"]
+        assert urls and all(u.startswith("https://") for u in urls)
+
+    def test_monte_natives_are_flagged_native(self):
+        for sci in ("Larrea divaricata", "Prosopis flexuosa", "Atriplex lampa"):
+            assert plant(sci).native is True
+        assert plant("Opuntia ficus-indica").native is False
+
+    def test_prototype_rows_are_untouched(self):
+        assert plant("Capsicum annuum").name == "Morrón"
+        assert plant("Capsicum annuum").sources == {
+            "catalog": "prototype/saphi-prototype.html (CATALOG)",
+            "roots": "Aproximado: referencias generales de horticultura, sin medición local.",
+        }
