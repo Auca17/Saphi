@@ -122,7 +122,8 @@ class TestToxicity:
     def test_stone_fruit_kernels(self):
         for slug in ("durazno", "damasco", "ciruelo"):
             p = plant(slug)
-            assert p.toxic_people and p.toxic_pets, slug
+            # demo-v5 S8: the fruit is food, so a note and no flag
+            assert not p.toxic_people and not p.toxic_pets, slug
             assert "carozo" in p.toxicity_note and "La fruta se come" in p.toxicity_note
 
     def test_fig_sap_is_a_note_not_a_poison_flag(self):
@@ -137,11 +138,11 @@ class TestToxicity:
             assert not p.toxic_people and not p.toxic_pets and not p.toxicity_note, slug
 
     def test_adapter_passes_toxic_people(self):
-        assert plant_spec(plant("durazno")).toxic_people
+        assert plant_spec(plant("acacia-blanca")).toxic_people
         assert not plant_spec(plant("lechuga")).toxic_people
 
-    def test_peach_over_lettuce_warns_through_the_real_catalog(self):
-        peach, lettuce = plant_spec(plant("durazno")), plant_spec(plant("lechuga"))
+    def test_robinia_over_lettuce_warns_through_the_real_catalog(self):
+        peach, lettuce = plant_spec(plant("acacia-blanca")), plant_spec(plant("lechuga"))
         s = Space(
             width_cm=1000,
             length_cm=1000,
