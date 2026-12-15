@@ -14,6 +14,7 @@ import pytest
 from saphi_art import get_species, plant_svg, species_keys
 from saphi_art.raster import iou, rasterize
 from saphi_art.species_v4 import TREES
+from saphi_art.topview import TOP_D, top_marker_inner_svg
 
 NEW_KEYS = (
     *TREES,
@@ -30,19 +31,39 @@ NEW_KEYS = (
 )
 
 
-# Known art gaps, kept explicit for the art polish task (T5): these reuse an
-# existing drawer in their own colors.
-SHARED_DRAWERS = {
-    frozenset(pair)
-    for pair in (
-        ("pisum-sativum", "phaseolus-vulgaris"),  # bean drawer in pea colors
-        ("cucumis-sativus", "cucurbita-pepo"),  # zapallito drawer in cucumber colors
-        ("spinacia-oleracea", "lactuca-sativa"),  # lettuce rosette drawer
-        ("eruca-vesicaria", "lactuca-sativa"),
-        ("spinacia-oleracea", "eruca-vesicaria"),
-        ("raphanus-sativus", "beta-vulgaris"),  # carrot frond fountain
-    )
-}
+# The art polish task (T5, S5) gave the six crops that borrowed a drawer
+# their own (spinach, rocket, radish, beet, pea, cucumber): no gaps left.
+SHARED_DRAWERS: set[frozenset] = set()
+
+# each formerly borrowed drawing against the one it borrowed, in both views
+FORMER_DONORS = (
+    ("pisum-sativum", "phaseolus-vulgaris"),
+    ("cucumis-sativus", "cucurbita-pepo"),
+    ("spinacia-oleracea", "lactuca-sativa"),
+    ("eruca-vesicaria", "lactuca-sativa"),
+    ("spinacia-oleracea", "eruca-vesicaria"),
+    ("raphanus-sativus", "beta-vulgaris"),
+    ("raphanus-sativus", "daucus-carota"),
+    ("beta-vulgaris", "daucus-carota"),
+)
+
+
+@pytest.mark.parametrize(("a", "b"), FORMER_DONORS, ids=lambda k: k)
+@pytest.mark.parametrize("stage", ["crecimiento", "flor", "fruto"])
+def test_former_borrowers_read_apart_from_the_side(a, b, stage):
+    score = iou(rasterize(plant_svg(a, stage)), rasterize(plant_svg(b, stage)))
+    assert score < 0.75, f"{a} vs {b} at {stage}: side IoU {score:.2f}"
+
+
+@pytest.mark.parametrize(("a", "b"), FORMER_DONORS, ids=lambda k: k)
+@pytest.mark.parametrize("stage", ["crecimiento", "flor", "fruto"])
+def test_former_borrowers_read_apart_from_above(a, b, stage):
+    def mask(k):
+        svg = f'<svg viewBox="0 0 {TOP_D} {TOP_D}">{top_marker_inner_svg(k, stage)}</svg>'
+        return rasterize(svg, width=48, height=48)
+
+    score = iou(mask(a), mask(b))
+    assert score < 0.5, f"{a} vs {b} at {stage}: top-view IoU {score:.2f}"
 
 
 def test_new_keys_are_catalog_species():
