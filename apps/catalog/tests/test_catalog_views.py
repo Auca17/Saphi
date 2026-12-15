@@ -1,5 +1,7 @@
 """Public read-only catalog: /catalogo/ with HTMX search and plant sheets."""
 
+import re
+
 import pytest
 from django.conf import settings
 
@@ -123,7 +125,9 @@ class TestPlantDetail:
     def test_ph_lives_only_inside_the_soil_row(self, client):
         html = client.get("/catalogo/lavanda/").content.decode()
         assert "6,5–8" in html
-        assert html.count("pH") == 1  # was twice: facts pill + soil row
+        # demo-v4: the "how do I check my pH" help block is separate guidance
+        facts = re.sub(r'<details class="ph-help.*?</details>', "", html, flags=re.S)
+        assert facts.count("pH") == 1  # was twice: facts pill + soil row
         assert 'href="/glosario/ph/"' in html
 
     def test_spacing_merged_into_how_much_room(self, client):

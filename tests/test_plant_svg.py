@@ -42,6 +42,7 @@ class TestContract:
             "mentha-spicata",
             "ocimum-basilicum",
             "phaseolus-vulgaris",
+            "pisum-sativum",  # demo-v4: the bean drawer (phaseolus) with pea colors
             "robinia-pseudoacacia",
             "salvia-leucantha",
             "salvia-rosmarinus",

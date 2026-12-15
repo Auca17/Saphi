@@ -69,6 +69,7 @@ class PlantAdmin(admin.ModelAdmin):
             {
                 "fields": (
                     ("sun", "water"),
+                    ("sun_hours_min", "sun_hours_ideal", "afternoon_shade_helps"),
                     ("ph_min", "ph_max"),
                     "sowing_months",
                     ("days_to_harvest_min", "days_to_harvest_max"),
@@ -83,6 +84,9 @@ class PlantAdmin(admin.ModelAdmin):
                     ("rarity", "color", "emoji"),
                     "traits",
                     ("invasive", "invasive_ar", "allelopathic", "pollinator", "native"),
+                    ("allelopathy_radius_cm", "allelopathy_sensitive", "keep_from_walls_cm"),
+                    ("toxic_people", "toxic_pets", "toxicity_note"),
+                    ("local_fit", "local_tips"),
                     "sources",
                 )
             },

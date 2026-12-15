@@ -1052,3 +1052,8 @@ DRAW_KEY = {
 DRAW_KEY_TIPS = {
     "allium-schoenoprasum": _ciboulette,
 }
+
+# demo-v4: the Mendoza trees, potato, blueberry and grapevine.
+from saphi_art.species_v4 import DRAW_KEY_V4  # noqa: E402
+
+DRAW_KEY.update(DRAW_KEY_V4)

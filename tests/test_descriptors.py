@@ -70,10 +70,38 @@ EXPECTED_KEYS_AR = {
 }
 EXPECTED_KEYS |= EXPECTED_KEYS_AR
 
+# demo-v4: Mendoza trees, part-sun crops, blueberry and grapevine.
+EXPECTED_KEYS_V4 = {
+    "juglans-regia",
+    "morus-alba",
+    "fraxinus-excelsior",
+    "platanus-x-hispanica",
+    "olea-europaea",
+    "jacaranda-mimosifolia",
+    "melia-azedarach",
+    "ficus-carica",
+    "punica-granatum",
+    "prunus-armeniaca",
+    "prunus-persica",
+    "prunus-domestica",
+    "cydonia-oblonga",
+    "solanum-tuberosum",
+    "spinacia-oleracea",
+    "eruca-vesicaria",
+    "raphanus-sativus",
+    "beta-vulgaris",
+    "pisum-sativum",
+    "allium-sativum",
+    "cucumis-sativus",
+    "vaccinium-corymbosum",
+    "vitis-vinifera",
+}
+EXPECTED_KEYS |= EXPECTED_KEYS_V4
 
-def test_catalog_has_42_species_keyed_by_scientific_slug():
+
+def test_catalog_has_65_species_keyed_by_scientific_slug():
     assert set(species_keys()) == EXPECTED_KEYS
-    assert len(species_keys()) == 42
+    assert len(species_keys()) == 65
 
 
 @pytest.mark.parametrize("key", sorted(EXPECTED_KEYS))

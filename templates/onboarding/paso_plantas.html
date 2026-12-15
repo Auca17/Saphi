@@ -18,6 +18,7 @@
     <span class="grow">
       <b>{{ s.plant.name }}</b>
       <small>{{ s.reason }}</small>
+      {% if s.plant.local_fit %}<small><a class="link" href="{% url "plant-detail" s.plant.slug %}">{% translate "Posible con condiciones: mirá la ficha" %}</a></small>{% endif %}
     </span>
   </label>
   {% endfor %}

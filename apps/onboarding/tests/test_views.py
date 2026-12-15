@@ -222,3 +222,26 @@ class TestCoachDismiss:
 
     def test_anonymous_cannot_dismiss(self, client):
         assert client.post("/guia/vista/").status_code == 302
+
+
+class TestV4Guidance:
+    """demo-v4 (S3, S9): the space step explains soil pH, and a suggestion
+    that needs care says so instead of promising an easy plant."""
+
+    def test_space_step_explains_how_to_check_ph(self, logged):
+        body = logged.get("/guia/espacio/").content.decode()
+        assert "¿Cómo sé el pH de mi suelo?" in body
+        assert "7,5 a 8,3" in body
+
+    def test_suggestion_with_conditions_says_so(self, logged, monkeypatch):
+        from apps.catalog.models import Plant
+        from apps.onboarding import views
+
+        frutilla = Plant.objects.get(slug="frutilla")
+        monkeypatch.setattr(
+            views.services, "suggest_compatible_plants", lambda *args, **kwargs: [frutilla]
+        )
+        logged.post("/guia/espacio/", {"type": "huerta", "preset": "0"})
+        body = logged.get("/guia/plantas/").content.decode()
+        assert "Posible con condiciones: mirá la ficha" in body
+        assert 'href="/catalogo/frutilla/"' in body

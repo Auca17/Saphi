@@ -177,6 +177,92 @@ class TestAllelopathy:
         assert kinds(compute_issues(s)) == []
 
 
+def _walnut(radius=1000):
+    return spec("walnut", name="Nogal", gender="m", allelopathic=True, allelopathy_radius_cm=radius)
+
+
+def _sensitive(pid="tomato"):
+    return spec(pid, allelopathy_sensitive=True)
+
+
+class TestAllelopathyRadius:
+    """demo-v4 (S2): a species with a known root-chemical reach (walnut
+    juglone) warns sensitive neighbours anywhere inside that reach, and
+    leaves tolerant ones alone."""
+
+    def _space(self, *placements, w=2400):
+        return space(w=w, length=w, placements=placements)
+
+    def test_walnut_warns_a_sensitive_tomato_inside_its_reach(self):
+        s = self._space(
+            placement("walnut", 1200, 1200, sx=600, sy=600, plant=_walnut()),
+            placement("tomato", 1700, 1200, plant=_sensitive()),
+        )
+        (i,) = compute_issues(s)
+        assert i.kind == "competition"
+        assert i.severity == "warn"
+        assert i.confidence == "Documentado"
+        assert i.placement_ids == ("walnut", "tomato")
+        assert i.fix == "tomato"
+        assert i.message_key == "issues.allelopathy_reach"
+        assert i.message == (
+            "El nogal suelta por las raíces una sustancia que frena al tomate. "
+            "Plantalo a más de 10 m del tronco o en maceta."
+        )
+
+    def test_reach_beyond_the_old_pair_pruning(self):
+        """9 m away is far outside the 80 cm pair reach used before: the
+        radius must widen the pruning or the pair is never checked."""
+        s = self._space(
+            placement("tomato", 300, 1200, plant=_sensitive()),
+            placement("walnut", 1200, 1200, sx=600, sy=600, plant=_walnut()),
+        )
+        (i,) = compute_issues(s)
+        assert i.placement_ids == ("tomato", "walnut")
+        assert i.message.startswith("El nogal suelta por las raíces")
+
+    def test_feminine_neighbour_and_decimal_reach(self):
+        s = self._space(
+            placement("walnut", 1200, 1200, sx=600, sy=600, plant=_walnut(750)),
+            placement("strawberry", 1600, 1200, plant=_sensitive("strawberry")),
+        )
+        (i,) = compute_issues(s)
+        assert i.message.endswith(
+            "frena a la strawberry. Plantala a más de 7,5 m del tronco o en maceta."
+        )
+
+    def test_tolerant_neighbour_is_not_warned(self):
+        s = self._space(
+            placement("walnut", 1200, 1200, sx=600, sy=600, plant=_walnut()),
+            # 10 cm edge gap: the old flat rule would warn any neighbour here
+            placement("carrot", 1530, 1200, sx=40, sy=40),
+        )
+        assert compute_issues(s) == []
+
+    def test_outside_the_reach_is_fine(self):
+        s = self._space(
+            placement("walnut", 1200, 1200, sx=600, sy=600, plant=_walnut(500)),
+            placement("tomato", 1800, 1200, plant=_sensitive()),
+        )
+        assert compute_issues(s) == []
+
+    def test_potted_neighbour_keeps_its_roots_apart(self):
+        s = self._space(
+            placement("walnut", 1200, 1200, sx=600, sy=600, plant=_walnut()),
+            placement("tomato", 1700, 1200, pot=40, plant=_sensitive()),
+        )
+        assert compute_issues(s) == []
+
+    def test_sensitive_plant_next_to_fennel_keeps_the_flat_rule(self):
+        """No radius on fennel: the prototype's 30 cm rule, unchanged."""
+        s = space(
+            placements=[placement("fennel", 0, 0), placement("tomato", 65, 0, plant=_sensitive())]
+        )
+        (i,) = compute_issues(s)
+        assert i.message_key == "issues.competition"
+        assert i.message.startswith("El hinojo frena el crecimiento")
+
+
 class TestSoilPhPair:
     def test_disjoint_ranges_close_by(self):
         # hydrangea 5.0–6.5 vs lavender 6.5–8.0 overlap at 6.5 -> not disjoint.

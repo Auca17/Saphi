@@ -6,6 +6,7 @@
     <h2>{{ plant.name }}
       {% if plant.native %}<span class="pill good">{% translate "Nativa" %}</span>{% endif %}
       {% if plant.invasive_ar %}<span class="pill crit">{% translate "Invasora" %}</span>{% endif %}
+      {% if plant.toxic_label %}<span class="pill crit">{{ plant.toxic_label }}</span>{% endif %}
     </h2>
     <p class="mono cat-size"><span class="nw">{{ plant.spread_x_cm_min|msize:plant.spread_x_cm_max }} de ancho</span> · <span class="nw">{{ plant.height_cm_min|msize:plant.height_cm_max }} de alto</span></p>
   </div>

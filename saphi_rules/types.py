@@ -60,6 +60,13 @@ class PlantSpec:
     allelopathic: bool = False
     pollinator: bool = False
     native: bool = False
+    # demo-v4, all optional so prototype-shaped specs keep their behavior.
+    sun_hours_min: float | None = None  # direct sun it needs to survive
+    sun_hours_ideal: float | None = None  # direct sun to grow and produce well
+    # Root chemicals reach this far from the trunk (walnut); None -> the
+    # prototype's flat "allelopathic within 30 cm" rule.
+    allelopathy_radius_cm: float | None = None
+    allelopathy_sensitive: bool = False  # held back by those root chemicals
 
 
 @dataclass(frozen=True)
