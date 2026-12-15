@@ -12,10 +12,12 @@ Recognizability is the contract: a beginner must never confuse species
 at a glance, so each growth form gets a different silhouette — rosettes
 (lettuce, strawberry), needle cushions (lavender), needle sprays
 (rosemary), creeping mats (mint), strap/blade fans (grasses, alliums,
-agapanthus), arching ribbon sprays under a tassel (corn), feathery fountains (carrot), radial tufts (sage,
-basil, fennel), sprawling lobed stars (squash), spiraling vines (beans,
-passionflower, tomato) and mounded crowns for trees and shrubs
-(round/spread/airy, with leaflets on the rim).
+agapanthus), arching ribbon sprays under a tassel (corn), feathery
+fountains (carrot), radial tufts (sage, basil, fennel), sprawling lobed
+stars (squash), spiraling vines (beans, passionflower, tomato) and
+mounded crowns for trees and shrubs (round/spread/airy, with leaflets
+on the rim; orchard vases open in the middle, olives in silver clumps,
+pepper trees fringed with hanging fronds).
 """
 
 import math
@@ -164,10 +166,20 @@ _TOP_PATHS = {
     # a fine frond: a midrib with four pairs of pinnae, drawn as a stroke
     "feathery": "M0 0V-18M0-3-3-6M0-3 3-6M0-7-3-10M0-7 3-10M0-11-2.4-14M0-11 2.4-14M0-14-1.8-17"
     "M0-14 1.8-17",
+    # a hanging pepper-tree frond: a midrib with three pairs of leaflets
+    "drape": "M0 0V-18M0-5-3-8M0-5 3-8M0-10-3-13M0-10 3-13M0-15-2-17M0-15 2-17",
 }
-_STROKED = {"feathery"}
+_STROKED = {"feathery", "drape"}
 _LEAF_LEN.update(
-    {"trifoliate": 9.6, "spoon": 14.6, "runcinate": 16, "chard": 17.6, "heart": 14, "pair": 6}
+    {
+        "drape": 18,
+        "trifoliate": 9.6,
+        "spoon": 14.6,
+        "runcinate": 16,
+        "chard": 17.6,
+        "heart": 14,
+        "pair": 6,
+    }
 )
 
 _PATH = re.compile(r'<path d="([^"]*)"([^>]*)/>')
@@ -263,6 +275,9 @@ def _accent_color(sp: Species, stage: str) -> str | None:
     return None
 
 
+# trees that bloom all over before their leaves (a violet jacaranda)
+_COVER_BLOOM = {"jacaranda-mimosifolia"}
+
 # flowers that read as open petals from above; the rest (spikes, umbels,
 # whorls, globes...) are clusters of small florets and stay dots
 _OPEN_FLOWERS = {"star", "cup", "trumpet", "complex", "pea"}
@@ -287,9 +302,10 @@ def _accents(sp: Species, stage: str) -> str:
             f'<circle cx="{N(_C - 2)}" cy="{N(_C - 2.2)}" r="1.6" fill="{_shade(color, 1.45)}"/>'
         )
     spots = []
-    for i in range(4):
-        a = math.radians(i * 90 + u(-28, 28))
-        rr = u(11, 17)
+    n_spots = 9 if stage == "flor" and sp.key in _COVER_BLOOM else 4
+    for i in range(n_spots):
+        a = math.radians(i * 360 / n_spots + u(-28, 28))
+        rr = u(11, 17) if n_spots == 4 else u(5, 20)
         spots.append((_C + rr * math.cos(a), _C + rr * math.sin(a), u(2.4, 3.1)))
     if fruit and sp.fruit_shape in ("elongated", "pod"):
         body = "".join(
@@ -489,7 +505,9 @@ def _canopy(sp: Species) -> str:
     the middle — a crown is highest, and lightest, at its center."""
     u = _rng(sp.key, "can")
     lite, deep = _shade(sp.leaf_color, 1.12), _shade(sp.leaf_color, 0.66)
-    n_lobes = {"round": 6, "spread": 7, "airy": 4}.get(sp.crown, 6)
+    n_lobes = {"round": 6, "spread": 7, "airy": 4, "vase": 7, "clumps": 4, "umbrella": 9}.get(
+        sp.crown, 6
+    )
     squish = "scale(1.7 .34)" if sp.crown == "spread" else ""
     lobes = []
     for i in range(n_lobes):
@@ -498,9 +516,23 @@ def _canopy(sp: Species) -> str:
             r, rr = u(11, 15), u(5, 7)
         elif sp.crown == "spread":
             r, rr = u(10, 14), u(11, 14)
+        elif sp.crown == "vase":
+            # pruned open-center (en vaso): foliage rides the scaffold limbs
+            r, rr = u(15.5, 17), u(7.5, 9)
+        elif sp.crown == "clumps":
+            # olive: separate silvery clumps with ground between them
+            r, rr = u(13, 15), u(8.5, 10)
+        elif sp.crown == "umbrella":
+            # flat parasol: many small scallops, a lacy rim
+            r, rr = u(14, 16), u(8, 10)
+        elif sp.crown == "weeping":
+            # pepper tree: a small crown the hanging fronds spill out of
+            r, rr = u(7, 9), u(8, 10)
         else:
             r, rr = u(11, 14), u(12, 15)
         lobes.append((_C + r * math.cos(a), _C + r * math.sin(a), rr))
+    if sp.crown == "umbrella":
+        lobes.append((_C, _C, 11))  # the parasol is closed in the middle
 
     def discs(pts, dx=0.0, dy=0.0, k=1.0):
         return "".join(
@@ -518,6 +550,12 @@ def _canopy(sp: Species) -> str:
     rim_n, rim_tip, rim_base = (
         (7, 27, 14) if sp.crown == "airy" else (9, 28, 13) if sp.crown == "round" else (9, 30, 14)
     )
+    if sp.crown == "weeping":
+        # pepper tree: a fringe of long hanging fronds all around
+        rim_shape, rim_n, rim_tip, rim_base = "drape", 7, 31, 10
+    elif sp.leaf_shape == "lobed":
+        # fig, plane: few big palmate leaves break the outline
+        rim_n = 6
     rim = _ring(
         sp, rim_n, rim_base, _leaf_size(sp, rim_tip, rim_base), "rim", shape=rim_shape, tone=0.86
     )
@@ -530,13 +568,47 @@ def _canopy(sp: Species) -> str:
         a = math.radians(i * 72 + u(-12, 12))
         r = u(6, 15)
         gaps.append((_C + r * math.cos(a), _C + r * math.sin(a), u(1.1, 1.8)))
-    body = (
-        f'<g fill="{deep}">{discs(lobes, 1.6, 2.2)}</g>'
-        + f'<g fill="{sp.leaf_color}">{discs(lobes)}</g>'
-        + rim
-        + f'<g fill="{deep}" opacity=".55">{discs(gaps)}</g>'
-        + f'<g fill="{lite}">{discs(top, -1.8, -2.2, 0.62)}{discs([crown_top])}</g>'
-    )
+    lit = f'<g fill="{lite}">{discs(top, -1.8, -2.2, 0.62)}{discs([crown_top])}</g>'
+    core = f'<g fill="{deep}" opacity=".55">{discs(gaps)}</g>'
+    if sp.crown in ("vase", "clumps"):
+        # the open middle shows the limbs: three or four scaffold branches
+        # forking from the trunk under the foliage ring (vase), or the
+        # twisted old wood between olive clumps
+        d = ""
+        for i in range(4 if sp.crown == "vase" else 3):
+            a = math.radians(i * (90 if sp.crown == "vase" else 120) + 45 + u(-10, 10))
+            ex, ey = _C + 15 * math.cos(a), _C + 15 * math.sin(a)
+            bx, by = _C + 8 * math.cos(a + 0.35), _C + 8 * math.sin(a + 0.35)
+            d += f"M{N(_C)} {N(_C)}Q{N(bx)} {N(by)} {N(ex)} {N(ey)}"
+        core = (
+            f'<path d="{d}" fill="none" stroke="#6A4129" stroke-width="2.2"'
+            ' stroke-linecap="round"/>' + _disc(_C, _C, 2.4, "#8A5B3B")
+        )
+        lit = f'<g fill="{lite}">{discs(top, -1.4, -1.8, 0.5)}</g>'
+        if sp.crown == "clumps":
+            # olive leaves flash silver underneath in the wind
+            silver = _shade(sp.leaf_color, 1.55)
+            flecks = []
+            for x, y, rr in lobes:
+                for _k in range(3):
+                    a = u(0, math.tau)
+                    flecks.append((x + rr * 0.55 * math.cos(a), y + rr * 0.55 * math.sin(a), 1))
+            lit += f'<g fill="{silver}">{discs(flecks)}</g>'
+        body = (
+            f'<g fill="{deep}">{discs(lobes, 1.6, 2.2)}</g>'
+            + rim
+            + f'<g fill="{sp.leaf_color}">{discs(lobes)}</g>'
+            + lit
+            + core
+        )
+    else:
+        body = (
+            f'<g fill="{deep}">{discs(lobes, 1.6, 2.2)}</g>'
+            + f'<g fill="{sp.leaf_color}">{discs(lobes)}</g>'
+            + rim
+            + core
+            + lit
+        )
     # a spread crown squashes the whole drawing — lobes, rim and core —
     # into a wide ellipse, not just the mound underneath
     return (

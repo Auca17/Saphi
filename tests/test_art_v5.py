@@ -75,3 +75,45 @@ class TestMaizeSideView:
         top_band = grid[:24]
         xs = [x for row in top_band for x, c in enumerate(row) if c == sp.flower_color]
         assert xs and max(xs) - min(xs) >= 14
+
+
+def _top_grid(key, stage="fruto"):
+    svg = f'<svg viewBox="0 0 {TOP_D} {TOP_D}">{top_marker_inner_svg(key, stage)}</svg>'
+    return color_grid(svg, width=64, height=64)
+
+
+SCAFFOLD = "#6A4129"
+
+
+class TestTreePlanSignatures:
+    """From above the trees used to be the same lumpy disc. Each crown
+    form now carries what a gardener sees looking down on it."""
+
+    @pytest.mark.parametrize("key", ["prunus-persica", "prunus-armeniaca", "olea-europaea"])
+    def test_open_crowns_show_their_limbs(self, key):
+        # orchard peaches and apricots are pruned open in the middle (en
+        # vaso); an olive's old wood shows between its clumps
+        middle = [row[18:46] for row in _top_grid(key)[18:46]]
+        assert count_color(middle, SCAFFOLD) >= 12
+
+    def test_closed_crowns_stay_closed(self):
+        middle = [row[18:46] for row in _top_grid("prunus-domestica")[18:46]]
+        assert count_color(middle, SCAFFOLD) == 0
+
+    def test_olive_flashes_silver(self):
+        silver = "#" + "".join(
+            f"{round(v + (255 - v) * 0.55):02X}"
+            for v in (
+                int(get_species("olea-europaea").leaf_color[i : i + 2], 16) for i in (1, 3, 5)
+            )
+        )
+        assert count_color(_top_grid("olea-europaea"), silver) >= 6
+
+    def test_pepper_tree_spills_hanging_fronds(self):
+        assert _ring_runs(_top("schinus-areira", size=96), 0.9) >= 5
+
+    def test_jacaranda_blooms_all_over(self):
+        sp = get_species("jacaranda-mimosifolia")
+        assert count_color(_top_grid(sp.key, "flor"), sp.flower_color) >= 1.6 * count_color(
+            _top_grid("melia-azedarach", "flor"), get_species("melia-azedarach").flower_color
+        )
