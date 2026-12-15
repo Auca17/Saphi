@@ -165,3 +165,25 @@ class TestGroupRoots:
             ("Romero", 1, [2]),
         ]
         assert rows[0]["pots"] == 1
+
+
+class TestShadeRect:
+    """Hand-drawn shade (S7): drag and resize keep the patch on the bed."""
+
+    S = {"x": 100, "y": 100, "w": 200, "l": 100}
+
+    def rect(self, dx, dy, mode, W=400, L=400, cell=10):
+        args = f"{json.dumps(self.S)}, {dx}, {dy}, {json.dumps(mode)}, {W}, {L}, {cell}"
+        return run(f"shadeRect({args})")
+
+    def test_move_snaps_to_the_grid(self):
+        assert self.rect(13, -27, "move") == {"x": 110, "y": 70, "w": 200, "l": 100}
+
+    def test_move_never_leaves_the_bed(self):
+        assert self.rect(900, 900, "move") == {"x": 200, "y": 300, "w": 200, "l": 100}
+        assert self.rect(-900, -900, "move") == {"x": 0, "y": 0, "w": 200, "l": 100}
+
+    def test_resize_keeps_the_corner_and_a_minimum_cell(self):
+        assert self.rect(-500, -500, "size") == {"x": 100, "y": 100, "w": 10, "l": 10}
+        assert self.rect(500, 500, "size") == {"x": 100, "y": 100, "w": 300, "l": 300}
+        assert self.rect(-500, 0, "size", cell=5)["w"] == 10  # server floor: 10 cm

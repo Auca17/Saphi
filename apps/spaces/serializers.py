@@ -7,6 +7,7 @@ SVG art strings are generated server-side by saphi_art — inner markup the
 client nests in a <svg viewBox="0 0 120 150">.
 """
 
+from django.db.models import prefetch_related_objects
 from django.utils import timezone
 
 from apps.catalog.glosslink import GlossLinker
@@ -24,9 +25,9 @@ from saphi_art.descriptors import STAGE_LABELS
 from saphi_art.render import H as ART_H
 from saphi_art.render import W as ART_W
 
-from .engine import compute_issues, stats_dict, sun_dict, to_rules_space
+from .engine import compute_issues, stats_dict, sun_dict, sun_hours_dict, to_rules_space
 from .growth import growth_stage
-from .models import HarvestEntry, Placement, Space
+from .models import HarvestEntry, Placement, ShadeObject, Space
 
 
 def space_dict(space: Space) -> dict:
@@ -89,6 +90,20 @@ def plant_dict(plant, *, marker: bool = True) -> dict:
     return d
 
 
+def shade_dict(sh: ShadeObject) -> dict:
+    return {
+        "id": sh.pk,
+        "kind": sh.kind,
+        "x": sh.x_cm,
+        "y": sh.y_cm,
+        "w": sh.width_cm,
+        "l": sh.length_cm,
+        "from": sh.from_hour,
+        "to": sh.to_hour,
+        "pct": sh.blocks_pct,
+    }
+
+
 def placement_dict(pl: Placement, *, today=None) -> dict:
     return {
         "uid": pl.pk,
@@ -110,6 +125,7 @@ def space_state(space: Space) -> dict:
     # One placements query (plants joined) feeds the engine, the issues and
     # the stats — without it each pass re-fetches and N+1s on plant.
     placements = space.placements.select_related("plant")
+    prefetch_related_objects([space], "shades")  # engine + payload share one read
     rs = to_rules_space(space, placements)
     issues = compute_issues(space, rs)
     today = timezone.localdate()
@@ -120,6 +136,8 @@ def space_state(space: Space) -> dict:
         "plants": [placement_dict(pl, today=today) for pl in placements],
         "issues": issues,
         "stats": stats_dict(space, issues, rs),
+        "shades": [shade_dict(sh) for sh in space.shades.all()],
+        "sun_hours": sun_hours_dict(rs),
     }
 
 
