@@ -7,8 +7,9 @@ assert verbatim):
                   for acid-loving plants in the ground)
   per pair (i<j): Muy juntas (crit, overlap > 2 cm) · Invasora (crit, a
                   runaway species near another, in ground) · Competencia
-                  (warn, allelopathy) · pH del suelo (warn, disjoint pH
-                  ranges) · Buenos/Malos vecinos (catalog pair relations)
+                  (warn, allelopathy: the plant's own root-chemical
+                  reach when known, else the prototype's 30 cm) · pH del
+                  suelo (warn, disjoint pH ranges) · Buenos/Malos vecinos (catalog pair relations)
                   · Sombra (warn, tall plant shading a full-sun one)
 
 A pot keeps roots and soil apart: root-level checks (spread, allelopathy,
@@ -144,7 +145,12 @@ def compute_issues(space: Space, relations: Iterable[PairSpec] = ()) -> list[Iss
     # further apart on either axis never changes the output.
     mds = [max(sxs[i], sys_[i]) for i in range(len(ps))]
     lens = [shadow_len(hs[i], space) for i in range(len(ps))]
-    reach = [max(80.0, lens[i]) + mds[i] for i in range(len(ps))]
+    # demo-v4: a known allelopathy radius is measured center to center, so
+    # it widens that plant's reach (None everywhere -> the prototype's).
+    reach = [
+        max(80.0, lens[i], ps[i].plant.allelopathy_radius_cm or 0.0) + mds[i]
+        for i in range(len(ps))
+    ]
 
     for i in range(len(ps)):
         reach_i = reach[i]
@@ -216,13 +222,18 @@ def compute_issues(space: Space, relations: Iterable[PairSpec] = ()) -> list[Iss
                             ),
                         )
                     )
-            if (
-                (c_a.allelopathic or c_b.allelopathic)
-                and gap < 30
-                and c_a.id != c_b.id
-                and not roots_apart
-            ):
-                al, other = (a, b) if c_a.allelopathic else (b, a)
+            # Species with a known reach use it and warn only sensitive
+            # neighbours; the flat 30 cm rule stays for the rest.
+            flat_a = c_a.allelopathic and c_a.allelopathy_radius_cm is None
+            flat_b = c_b.allelopathic and c_b.allelopathy_radius_cm is None
+            if c_a.id != c_b.id and not roots_apart:
+                for al, other in ((a, b), (b, a)):
+                    radius = al.plant.allelopathy_radius_cm
+                    if radius and other.plant.allelopathy_sensitive:
+                        if math.hypot(dx, dy) < radius:
+                            out.append(_allelopathy_reach(a, b, al, other, radius))
+            if (flat_a or flat_b) and gap < 30 and c_a.id != c_b.id and not roots_apart:
+                al, other = (a, b) if flat_a else (b, a)
                 out.append(
                     Issue(
                         kind="competition",
@@ -290,6 +301,35 @@ def compute_issues(space: Space, relations: Iterable[PairSpec] = ()) -> list[Iss
             _shade(space, i, j, south, d_sh_x, d_sh_y, side, ps, xs, ys, sxs, sys_, hs, out)
             _shade(space, j, i, south, d_sh_x, d_sh_y, side, ps, xs, ys, sxs, sys_, hs, out)
     return out
+
+
+def _allelopathy_reach(
+    a: Placement, b: Placement, al: Placement, other: Placement, radius: float
+) -> Issue:
+    """demo-v4: `al` releases root chemicals that hold back `other` within
+    `radius` cm of its trunk (walnut juglone on tomatoes). The fix pots the
+    sensitive plant, which keeps its roots and soil apart."""
+    to_other = f"al {other.plant.name.lower()}" if _art(other) == "el" else f"a {_the(other)}"
+    reach_m = dec(js_round(radius / 10) / 10)
+    return Issue(
+        kind="competition",
+        severity=SEVERITY_WARN,
+        placement_ids=(a.id, b.id),
+        confidence=CONF_DOCUMENTED,
+        type_label="Competencia",
+        message_key="issues.allelopathy_reach",
+        fix=other.id,
+        params={
+            "a": _The(al),
+            "b": to_other,
+            "reach_m": reach_m,
+            "accusative": f"Plantal{_gx(other)}",
+        },
+        message=(
+            f"{_The(al)} suelta por las raíces una sustancia que frena {to_other}. "
+            f"Plantal{_gx(other)} a más de {reach_m} m del tronco o en maceta."
+        ),
+    )
 
 
 def _shade(
