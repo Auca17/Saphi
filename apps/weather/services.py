@@ -223,7 +223,8 @@ def watering_note(forecast) -> dict:
     else:
         label = "Pierde mucha agua: revisá la tierra a la tarde"
         tip = (
-            "En verano la tierra de Mendoza suele perder 6 a 8 mm. Si está seca, regá al atardecer."
+            "En verano la tierra de Mendoza suele perder 6 a 8 mm. "
+            "Si está seca, regá temprano o al atardecer, nunca a la siesta."
         )
     return {"label": label, "tip": tip}
 
