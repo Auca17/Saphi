@@ -122,6 +122,50 @@ Verified with `DEBUG=False` + `collectstatic` on the dev server.
   re-render on drop is a possible follow-up.
 - Target was >= 55 fps median while dragging: met without code changes.
 
+## S6 — page weight pass (Dec 2026)
+
+Prod-mode server (`DEBUG=False`, `CompressedManifestStaticFilesStorage`,
+`collectstatic`), demo data from `dev_qa_seed`; Lighthouse 12 mobile
+(simulated slow 4G + 4x CPU). "KB" is every byte Lighthouse saw on a
+cold first visit; "HTML" is the gzip document.
+
+| page | score | LCP | CLS | requests | KB | HTML gzip |
+|---|---|---|---|---|---|---|
+| landing | 95 -> 96 | 2.72 -> 2.41 s | 0 | 17 -> 15 | 250 -> 218 | 61.7 (same) |
+| catalog | 96 -> 96 | 2.58 -> 2.56 s | 0 | 19 -> 18 | 254 -> 234 | 60.9 (same) |
+| plant sheet | 98 -> 99 | 2.26 -> 2.11 s | 0 | 17 -> 16 | 202 -> 174 | 12.5 (same) |
+| inicio | 99 -> 99 | 2.12 -> 1.98 s | 0 | 14 -> 13 | 176 -> 156 | 8.7 (same) |
+| jardin | 98 -> 99 | 2.27 -> 2.12 s | 0 | 17 -> 16 | 192 -> 172 | 5.6 (same) |
+| sandbox (garden) | 78 -> 96 | 2.87 -> 2.61 s | 0.327 -> 0 | 21 | 281 -> 272 | 49.5 -> 20.8 |
+| sandbox (harvest) | 78 -> 95 | 2.87 -> 2.88 s | 0.327 -> 0 | 21 | 295 -> 284 | 64.3 -> 19.5 |
+
+What changed:
+
+- Fonts: Figtree and Bricolage are variable fonts but each weight was a
+  byte-identical copy under its own URL, so pages fetched the same font
+  two or three times. One file per subset now (`tests/test_font_files.py`).
+- Sandbox: the page embedded the drawings of every species the space can
+  hold. Only placed species stay inline; the rest load after the page
+  from `/api/marcadores/<kind>/?v=<content hash>` (about 53 KB gzip,
+  cached for a year, so a cold visit still pays it once but every later
+  plan page does not) (`apps/spaces/tests/test_marker_payload.py`).
+- Inicio: the care pass re-read placements, shades, owner, glossary and
+  pair table per space; a user with both example spaces drops from 27 to
+  20 queries, the seeded demo from 35 to 28 (`test_inicio_with_spaces`).
+- Sandbox CLS: the coach overlay sat inside `.view`, whose entrance
+  transform made it the overlay's containing block (card jumped from the
+  top to the bottom of the screen); and the toolbar under the empty stage
+  jumped when the deferred module drew the plan
+  (`tests/test_coach_layout.py`).
+
+Still heavy, not changed here: inline plant art on the catalog list
+(about 54 KB gzip) and the landing (the roots drawing ships twice,
+narrow + wide, about 22 KB gzip); Bricolage at 77 KB (limiting its
+weight axis would save about 12 KB); HTML is gzip, not brotli (brotli
+would save 8-15 % but drops Django's gzip BREACH padding); the
+`gloss` template tag still builds one glossary linker per context
+(3 extra queries on inicio).
+
 ## Behavior pins
 
 - `uv run pytest`: 1890 passed (baseline 1870 + 20 new pins).
