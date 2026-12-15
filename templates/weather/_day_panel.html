@@ -8,7 +8,7 @@
     </div>
     {% if htmx %}
     <button class="icon-btn" type="button"
-            onclick="window.SaphiSheet && window.SaphiSheet.close()"
+            data-sheet-close
             aria-label="{% translate "Cerrar" %}">
       <svg class="ic"><use href="#i-x"/></svg>
     </button>

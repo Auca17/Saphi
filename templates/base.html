@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+{% comment %}HTMX re-stamps scripts in swapped fragments with the page CSP nonce.{% endcomment %}
+<meta name="htmx-config" content="{&quot;inlineScriptNonce&quot;: &quot;{{ csp_nonce }}&quot;}">
 <title>{% block title %}Saphi{% endblock %}</title>
 <meta name="description" content="{% translate "Saphi te ayuda a planificar tu jardín o huerta y cuidar tus plantas con el clima de Mendoza." %}">
 <link rel="manifest" href="/manifest.webmanifest">

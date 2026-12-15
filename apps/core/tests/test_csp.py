@@ -63,3 +63,27 @@ def test_templates_nonce_every_inline_script():
             if "nonce=" not in attrs:
                 offenders.append(f"{path.relative_to(ROOT)}: <script{attrs}>")
     assert offenders == []
+
+
+INLINE_HANDLER = re.compile(r"\son[a-z]+\s*=", re.IGNORECASE)
+
+
+def test_templates_have_no_inline_event_handlers():
+    """script-src with a nonce blocks onclick="..." attributes."""
+    offenders = [
+        str(path.relative_to(ROOT))
+        for path in TEMPLATES.rglob("*.html")
+        if INLINE_HANDLER.search(path.read_text(encoding="utf-8"))
+    ]
+    assert offenders == []
+
+
+def test_htmx_swapped_scripts_get_the_page_nonce(client):
+    """A fragment swapped in by HTMX carries its own request's nonce; htmx must
+    re-stamp it with the page nonce or the browser blocks it (signup form)."""
+    response = client.get("/")
+    nonce = _nonce(response["Content-Security-Policy"])
+    html = response.content.decode()
+    match = re.search(r'<meta name="htmx-config" content="([^"]*)"', html)
+    assert match, "base.html should configure htmx"
+    assert f"&quot;inlineScriptNonce&quot;: &quot;{nonce}&quot;" in match.group(1)
