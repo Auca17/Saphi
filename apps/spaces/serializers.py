@@ -26,7 +26,7 @@ from saphi_art.render import H as ART_H
 from saphi_art.render import W as ART_W
 
 from .engine import compute_issues, stats_dict, sun_dict, sun_hours_dict, to_rules_space
-from .growth import growth_stage
+from .growth import growth_outlook, growth_stage
 from .models import HarvestEntry, Placement, ShadeObject, Space
 
 
@@ -118,7 +118,17 @@ def placement_dict(pl: Placement, *, today=None) -> dict:
         "count": pl.count if pl.count is not None else pl.plant.default_count,
         "planted": pl.planted_at.isoformat() if pl.planted_at else None,
         "stage": growth_stage(pl.plant, pl.planted_at, today=today),
+        # demo-v5: share of the way to the adult footprint (0-1) for a dated,
+        # still-growing plant, so the plan can draw its size today inside it
+        "grow": _grow_now(pl, today),
     }
+
+
+def _grow_now(pl: Placement, today) -> float | None:
+    o = growth_outlook(pl.plant, pl.planted_at, today=today)
+    if not o or o["now"] is None or o["now"] >= 1:
+        return None
+    return round(o["now"], 2)
 
 
 def space_state(space: Space) -> dict:
@@ -155,6 +165,10 @@ def sheet_payload(pl: Placement) -> dict:
     species = get_species(key)
     plant = plant_dict(pl.plant, marker=False)
     linker = GlossLinker()
+    # demo-v5 (S5 fix 5): toxicity reaches the plan, not only the catalog
+    plant["toxic_label"] = str(pl.plant.toxic_label)
+    plant["toxicity_note"] = pl.plant.toxicity_note
+    outlook = growth_outlook(pl.plant, pl.planted_at)
     plant["facts_html"] = {
         "sun": str(linker.link(pl.plant.get_sun_display())),
         "ph": str(linker.link("pH")),
@@ -167,6 +181,7 @@ def sheet_payload(pl: Placement) -> dict:
         "stage_label": STAGE_LABELS[stage] if stage != "fruto" else species.final_stage_label,
         "art": plant_svg(key, stage, size=120),
         "strip": growth_strip_svg(key, current=stage),
+        "growth": outlook["label"] if outlook else None,
         # Latest first (model Meta ordering); only meaningful in harvest
         # spaces, where the sheet shows the log.
         "harvests": [harvest_dict(e) for e in pl.harvests.all()],

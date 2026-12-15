@@ -1011,3 +1011,11 @@ a.fday { transition: background-color .15s, transform .1s var(--ease); }
 :root[data-mode="day"] { --fp-soil: #7B5236; --fp-a: .13; --fp-edge-a: .62; --cast-a: .5; }
 .sbx .pl ellipse.body { fill: var(--fp-soil); fill-opacity: var(--fp-a); stroke-opacity: var(--fp-edge-a); }
 .pl-cast { opacity: var(--cast-a); pointer-events: none; }
+/* demo-v5: small plants on a big plan are pins (dot + true-size outline)
+   over an invisible tap target; a young plant shows its size today as a
+   dashed outline inside the adult footprint. */
+.sbx .pl ellipse.hit { fill: transparent; stroke: none; }
+.sbx .pl ellipse.true-size, .sbx .pl ellipse.grow-now { fill: none; pointer-events: none; }
+.sbx .pl ellipse.grow-now { fill: var(--fp-soil); fill-opacity: calc(var(--fp-a) * 1.6); stroke-opacity: .85; }
+.grow-line { display: flex; align-items: center; gap: 6px; margin: 8px 2px 0; font-size: 14px; }
+.issue.tox-note { margin-top: 8px; }

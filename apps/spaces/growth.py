@@ -13,8 +13,16 @@ here so it can be tuned later:
 - Other plants (ornamentals, perennials): fixed age thresholds — under
   15 days brote, under 60 crecimiento, under 180 flor, then fruto
   ("Madurez"). Bloom timing per species is out of scope.
+
+``growth_outlook`` (demo-v5, S3) answers the beginner's "it is small now,
+how big will it get and when?": the plan always draws the adult footprint,
+so the sheet says how long until the plant fills it and the plan draws a
+smaller "today" outline inside it. Adult is reached at the first harvest
+day (crops), after ``years_to_adult`` (trees) or at the same 180-day
+"madurez" threshold as above (other plants).
 """
 
+import math
 from datetime import date
 
 from django.utils import timezone
@@ -44,3 +52,51 @@ def growth_stage(plant: Plant, planted_at: date | None, today: date | None = Non
         if age < max_age:
             return stage
     return "fruto"
+
+
+# Same as the last perennial threshold: from here growth_stage says "madurez".
+_PERENNIAL_ADULT_DAYS = _PERENNIAL_STAGES[-1][0]
+
+
+def _left(n: int, one: str, many: str) -> str:
+    return f"~{n} {one if n == 1 else many}"
+
+
+def growth_outlook(plant: Plant, planted_at: date | None, today: date | None = None) -> dict | None:
+    """How far the plant is toward the adult size the plan draws.
+
+    Returns ``{"now": fraction or None, "label": plain Spanish}``, or None
+    when there is nothing honest to say (no date and no data). ``now`` is
+    the share of the time to adult already gone (0-1), None without a
+    sowing date.
+    """
+    g = "o" if plant.g == Plant.Gender.M else "a"
+    years = plant.years_to_adult
+    if years:
+        target_days = years * 365
+    elif plant.days_to_harvest_min:
+        target_days = plant.days_to_harvest_min
+    else:
+        target_days = None
+
+    if planted_at is None:
+        if years:
+            return {"now": None, "label": f"Tarda unos {years} años en llegar a este tamaño."}
+        if target_days:
+            return {
+                "now": None,
+                "label": (f"Llega a este tamaño unos {target_days} días después de sembrarl{g}."),
+            }
+        return None
+
+    target_days = target_days or _PERENNIAL_ADULT_DAYS
+    today = today or timezone.localdate()
+    age = max((today - planted_at).days, 0)
+    if age >= target_days:
+        return {"now": 1.0, "label": f"Ya está adult{g}"}
+    left_days = target_days - age
+    if years:
+        left = _left(math.ceil(left_days / 365), "año", "años")
+    else:
+        left = _left(left_days, "día", "días")
+    return {"now": age / target_days, "label": f"Hoy chic{g} → adult{g} en {left}"}

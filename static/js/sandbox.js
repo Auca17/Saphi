@@ -75,7 +75,9 @@ function rulerStep(pxPerCm, minGapPx) {
 }
 /* A plant is drawn at its real footprint, but never under minPx screen
    radius: a 30 cm lettuce in a 20 x 50 m patio must still be seen and
-   tapped. Returns the radius in cm. */
+   tapped. Returns the radius in cm. When it grows a footprint the plant is
+   drawn as a pin (dot + true-size outline) over an invisible tap target,
+   so small plants never look like they overlap when they don't (S2). */
 function markerRadius(spreadCm, pxPerCm, minPx = 9) {
   return Math.max(spreadCm / 2, minPx / pxPerCm);
 }
@@ -926,6 +928,7 @@ function sandboxSVG(scale) {
     // drawn footprint: the real one, grown to a visible minimum on huge
     // plans (S2) — labels, badges and rings all follow the drawn size
     const p = { ...real, sx: 2 * markerRadius(real.sx, scale), sy: 2 * markerRadius(real.sy, scale) };
+    const pin = p.sx > real.sx + 0.01 || p.sy > real.sy + 0.01;
     const c = cat(p);
     const flag = flags[p.uid];
     s += `<g class="pl${settling && settleUid === p.uid ? " settle" : ""}" data-uid="${p.uid}" transform="translate(${p.x} ${p.y})" tabindex="0" role="button" aria-label="${esc(c.name)}, ${real.sx} por ${real.sy} cm${p.pot ? `, en maceta de ${p.pot} cm` : ""}${flag ? ", necesita atención" : ""}"><g class="pl-b"${settling && settleUid === p.uid ? ` style="animation-delay:${(-settleAge).toFixed(0)}ms"` : ""}>`;
@@ -937,7 +940,12 @@ function sandboxSVG(scale) {
     }
     // the footprint (S5): worked soil the size of the grown plant, edged in
     // its color — the spacing still reads, without a colored sticker
-    s += `<ellipse class="body" rx="${p.sx / 2}" ry="${p.sy / 2}" stroke="${c.color}" stroke-width="${1.2 * px}"/>`;
+    if (pin) s += `<ellipse class="hit" rx="${p.sx / 2}" ry="${p.sy / 2}"/>`;
+    s += `<ellipse class="body" rx="${real.sx / 2}" ry="${real.sy / 2}" stroke="${c.color}" stroke-width="${1.2 * px}"/>`;
+    // still growing (S3): its size today, a dashed outline inside the adult
+    // footprint, with the drawing at that size too (pins stay a dot)
+    const k = real.grow != null && !pin ? Math.max(real.grow, 0.2) : 1;
+    if (k < 1) s += `<ellipse class="grow-now" rx="${(p.sx / 2) * k}" ry="${(p.sy / 2) * k}" stroke="${c.color}" stroke-width="${1.2 * px}" stroke-dasharray="${3 * px} ${2.5 * px}"/>`;
     if (selected === p.uid) s += `<ellipse class="sel-ring" rx="${p.sx / 2 + 5 * px}" ry="${p.sy / 2 + 5 * px}" stroke-width="${2 * px}"/>`;
     // the footprint pulses ONCE when a flag first appears — an expanding
     // ring, not a loop (emitted only for flags this session hasn't seen)
@@ -947,13 +955,19 @@ function sandboxSVG(scale) {
     }
     // top-down species drawing inscribed at ~70% of the footprint —
     // never a letter: a beginner must read the plant, not an initial
-    const mw = Math.min(p.sx, p.sy) * 0.7;
-    s += `<ellipse class="pl-cast" cx="${(mw * 0.05).toFixed(2)}" cy="${(mw * 0.09).toFixed(2)}" rx="${(mw * 0.52).toFixed(2)}" ry="${(mw * 0.48).toFixed(2)}" fill="url(#pl-cast)"/>`;
-    if (c.marker_top) {
+    const mw = Math.min(p.sx, p.sy) * 0.7 * k;
+    if (pin) {
+      // a map pin, not a footprint: the dot marks the spot, the outline on
+      // top is the plant's real size
+      s += `<circle class="pin" r="${4.5 * px}" fill="${c.color}" stroke="var(--paper)" stroke-width="${1.5 * px}"/>`;
+      s += `<ellipse class="true-size" rx="${real.sx / 2}" ry="${real.sy / 2}" stroke="${c.color}" stroke-width="${1.2 * px}"/>`;
+    } else if (c.marker_top) {
+      s += `<ellipse class="pl-cast" cx="${(mw * 0.05).toFixed(2)}" cy="${(mw * 0.09).toFixed(2)}" rx="${(mw * 0.52).toFixed(2)}" ry="${(mw * 0.48).toFixed(2)}" fill="url(#pl-cast)"/>`;
       const [tw, th] = c.top_viewbox;
       const acc = (c.marker_top.acc && (c.marker_top.acc[p.stage] || c.marker_top.acc.fruto)) || "";
       s += `<svg class="art" x="${-mw / 2}" y="${-mw / 2}" width="${mw}" height="${mw}" viewBox="0 0 ${tw} ${th}">${c.marker_top.base}${acc}</svg>`;
     } else {
+      s += `<ellipse class="pl-cast" cx="${(mw * 0.05).toFixed(2)}" cy="${(mw * 0.09).toFixed(2)}" rx="${(mw * 0.52).toFixed(2)}" ry="${(mw * 0.48).toFixed(2)}" fill="url(#pl-cast)"/>`;
       const r = Math.max(4.5 * px, Math.min(p.sx, p.sy) * 0.12);
       s += `<circle r="${r}" fill="${c.color}"/>`;
     }
@@ -1819,6 +1833,8 @@ async function openPlant(uid) {
     <div class="sh-head"><span class="swatch" style="--c:${c.color}"></span><div class="grow"><h2>${esc(c.name)}${p.count > 1 ? ` <span class="faint mono">×${p.count}</span>` : ""}</h2></div><button class="icon-btn" data-act="close" aria-label="Cerrar">${icon("x")}</button></div>
     ${sheetData ? `<div class="sheet-art">${sheetData.art}</div>` : ""}
     <div class="facts">${keyFactsHTML(sheetData?.plant || c, p)}</div>
+    ${sheetData && sheetData.growth ? `<p class="grow-line">${icon("sprout", "sm")}${esc(sheetData.growth)}</p>` : ""}
+    ${sheetData && sheetData.plant.toxicity_note ? `<div class="issue crit tox-note">${icon("alert")}<div class="grow"><b>${esc(sheetData.plant.toxic_label || "Cuidado")}</b><span>${esc(sheetData.plant.toxicity_note)}</span></div></div>` : ""}
     <div id="sun-here-box">${sunHereHTML(uid)}</div>
     ${sheetData ? `<div class="strip" role="img" aria-label="Etapa actual: ${esc(sheetData.stage_label)}">${sheetData.strip}</div>` : ""}
     <div class="issues" id="plant-issues" aria-label="Vecinos y suelo"></div>
