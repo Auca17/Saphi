@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+{% comment %}HTMX re-stamps scripts in swapped fragments with the page CSP nonce.{% endcomment %}
+<meta name="htmx-config" content="{&quot;inlineScriptNonce&quot;: &quot;{{ csp_nonce }}&quot;}">
 <title>{% block title %}Saphi{% endblock %}</title>
 <meta name="description" content="{% translate "Saphi te ayuda a planificar tu jardín o huerta y cuidar tus plantas con el clima de Mendoza." %}">
 <link rel="manifest" href="/manifest.webmanifest">
@@ -16,7 +18,7 @@ coach card alone measured CLS 0.084). Latin-ext subsets stay lazy.{% endcomment 
 <link rel="stylesheet" href="{% static 'css/tokens.css' %}">
 <link rel="stylesheet" href="{% static 'css/fonts.css' %}">
 <link rel="stylesheet" href="{% static 'css/app.css' %}">
-<script>
+<script nonce="{{ csp_nonce }}">
 /* Theme before first paint: ?theme= param, then the stored choice, then the
    page's fallback — the signed-in app opens dark (S5); public pages keep
    the local-time rule (07:00-19:00 = day). */
@@ -57,7 +59,7 @@ coach card alone measured CLS 0.084). Latin-ext subsets stay lazy.{% endcomment 
 {% comment %}One toast for every page (sandbox, Hoy, sheets): slides from the
 top, optional undo action, announced politely.{% endcomment %}
 <div class="toast" id="toast" role="status" aria-live="polite"><span id="toast-msg"></span><button type="button" id="toast-act" hidden>{% translate "Deshacer" %}</button></div>
-<script>
+<script nonce="{{ csp_nonce }}">
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("/sw.js");
 }
@@ -76,6 +78,9 @@ if ("serviceWorker" in navigator) {
 })();
 </script>
 {% block scripts %}{% endblock %}
+{% if not user.is_authenticated %}
+{% include "partials/clear_sw_caches.html" %}
+{% endif %}
 {% include "partials/install_prompt.html" %}
 </body>
 </html>

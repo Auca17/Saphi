@@ -3,7 +3,7 @@
    cached page so nothing tied to that session can be read by whoever uses
    the device next. The SW-side CLEAR_CACHES listener covers other tabs.
 {% endcomment %}
-<script>
+<script nonce="{{ csp_nonce }}">
 (function () {
   if ("caches" in window) {
     caches.keys().then(function (keys) {

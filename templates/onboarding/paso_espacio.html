@@ -43,7 +43,7 @@
 </div>
 {% endfor %}
 
-<script>
+<script nonce="{{ csp_nonce }}">
 /* Show only the preset group of the checked type; on a switch, re-check
    that group's first preset so the form always submits a preset. */
 (function () {

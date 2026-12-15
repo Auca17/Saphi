@@ -24,7 +24,7 @@ def logged_client(client, django_user_model):
 
 
 def theme_script(html: str) -> str:
-    m = re.search(r"<script>\s*/\* Theme before first paint[\s\S]*?</script>", html)
+    m = re.search(r"<script[^>]*>\s*/\* Theme before first paint[\s\S]*?</script>", html)
     assert m, "the pre-paint theme script is missing"
     return m.group(0)
 

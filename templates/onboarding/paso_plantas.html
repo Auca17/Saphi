@@ -23,7 +23,7 @@
   {% endfor %}
 </div>
 
-<script>
+<script nonce="{{ csp_nonce }}">
 /* Cap the pick at three: with three checked the rest go disabled. */
 (function () {
   var boxes = document.querySelectorAll('input[name="plants"]');

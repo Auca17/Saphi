@@ -272,6 +272,10 @@
 
   if (daySheet) {
     dayScrim.addEventListener("click", closeDaySheet);
+    /* Close buttons inside swapped panels: no inline onclick under CSP. */
+    daySheet.addEventListener("click", function (e) {
+      if (e.target.closest("[data-sheet-close]")) closeDaySheet();
+    });
     document.addEventListener("keydown", function (e) {
       if (e.key === "Escape") closeDaySheet();
     });
