@@ -18,12 +18,13 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 
 from apps.catalog.models import Plant
 
-from .engine import compute_issues, find_free_spot, stats_dict, to_rules_space
-from .models import HarvestEntry, Placement, Space
+from .engine import compute_issues, find_free_spot, stats_dict, sun_hours_dict, to_rules_space
+from .models import HarvestEntry, Placement, ShadeObject, Space
 from .serializers import (
     harvest_dict,
     placement_dict,
     roots_payload,
+    shade_dict,
     sheet_payload,
     space_dict,
     space_state,
@@ -73,7 +74,12 @@ def _refresh(space, extra=None):
     # mutation costs one placements query, not three.
     rs = to_rules_space(space)
     issues = compute_issues(space, rs)
-    out = {"ok": True, "issues": issues, "stats": stats_dict(space, issues, rs)}
+    out = {
+        "ok": True,
+        "issues": issues,
+        "stats": stats_dict(space, issues, rs),
+        "sun_hours": sun_hours_dict(rs),
+    }
     if extra:
         out.update(extra)
     return out
@@ -299,6 +305,98 @@ def placement_sheet_view(request, pk, pid):
     space = _space(request, pk)
     pl = get_object_or_404(space.placements.select_related("plant"), pk=pid)
     return JsonResponse(sheet_payload(pl))
+
+
+# --- hand-drawn shade (S7) ---------------------------------------------
+
+SHADE_MIN_CM = 10
+
+
+def _shade_fields(space, data, sh=None):
+    """Shared create/patch validation for shade objects. Returns the merged
+    values (model field names) and a per-field errors dict."""
+    cur = {
+        "kind": sh.kind if sh else None,
+        "x_cm": sh.x_cm if sh else None,
+        "y_cm": sh.y_cm if sh else None,
+        "width_cm": sh.width_cm if sh else None,
+        "length_cm": sh.length_cm if sh else None,
+        "from_hour": sh.from_hour if sh else None,
+        "to_hour": sh.to_hour if sh else None,
+        "blocks_pct": sh.blocks_pct if sh else None,
+    }
+    errors = {}
+    if "kind" in data or sh is None:
+        if data.get("kind") not in ShadeObject.Kind.values:
+            errors["kind"] = _("Elegí pared, techo, árbol o media sombra.")
+        else:
+            cur["kind"] = data["kind"]
+    for key, field, lo, hi in (
+        ("x", "x_cm", 0, space.width_cm - SHADE_MIN_CM),
+        ("y", "y_cm", 0, space.length_cm - SHADE_MIN_CM),
+        ("w", "width_cm", SHADE_MIN_CM, space.width_cm),
+        ("l", "length_cm", SHADE_MIN_CM, space.length_cm),
+        ("from", "from_hour", 0, 23),
+        ("to", "to_hour", 1, 24),
+    ):
+        if key not in data and sh is not None:
+            continue
+        v, err = _num(data, key, lo, hi, required=True)
+        if err:
+            errors[key] = err
+        else:
+            cur[field] = int(v)
+    if not errors:
+        if cur["x_cm"] + cur["width_cm"] > space.width_cm:
+            errors["x"] = _("La sombra se sale del espacio por el costado.")
+        if cur["y_cm"] + cur["length_cm"] > space.length_cm:
+            errors["y"] = _("La sombra se sale del espacio por abajo.")
+        if cur["from_hour"] >= cur["to_hour"]:
+            errors["to"] = _("La hora de fin tiene que ser después de la de inicio.")
+    if cur["kind"] == ShadeObject.Kind.CLOTH:
+        if "pct" in data or sh is None or sh.kind != ShadeObject.Kind.CLOTH:
+            pct = data.get("pct", 50)
+            if pct not in ShadeObject.CLOTH_PRESETS or isinstance(pct, bool):
+                errors["pct"] = _("La media sombra se vende de 35, 50, 65 u 80 %.")
+            else:
+                cur["blocks_pct"] = pct
+    elif cur["kind"] is not None:
+        cur["blocks_pct"] = 100  # walls, roofs and trees block the sun fully
+    return cur, errors
+
+
+@login_required
+@require_POST
+def shade_create_view(request, pk):
+    space = _space(request, pk)
+    data = _json(request)
+    if data is None:
+        return _bad(_("JSON inválido."))
+    vals, errors = _shade_fields(space, data)
+    if errors:
+        return JsonResponse({"error": _("Revisá los campos."), "fields": errors}, status=400)
+    sh = ShadeObject.objects.create(space=space, **vals)
+    return JsonResponse(_refresh(space, {"shade": shade_dict(sh)}), status=201)
+
+
+@login_required
+@require_http_methods(["PATCH", "DELETE"])
+def shade_view(request, pk, sid):
+    space = _space(request, pk)
+    sh = get_object_or_404(space.shades, pk=sid)
+    if request.method == "DELETE":
+        sh.delete()
+        return JsonResponse(_refresh(space))
+    data = _json(request)
+    if data is None:
+        return _bad(_("JSON inválido."))
+    vals, errors = _shade_fields(space, data, sh=sh)
+    if errors:
+        return JsonResponse({"error": _("Revisá los campos."), "fields": errors}, status=400)
+    for k, v in vals.items():
+        setattr(sh, k, v)
+    sh.save()
+    return JsonResponse(_refresh(space, {"shade": shade_dict(sh)}))
 
 
 # --- harvest log -------------------------------------------------------
