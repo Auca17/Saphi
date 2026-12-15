@@ -34,6 +34,9 @@ const BADGE_R = 8.5; // attention-badge radius incl. stroke, in screen px
 let resolvedUids = new Set(); // uids whose flag cleared on the last mutation
 let rootsData = null; // cached /raices/ payload
 let viewMode = "top"; // "top" | "roots"
+let shades = state.shades || []; // hand-drawn shade objects (S7)
+let sunHours = state.sun_hours || {}; // placement uid -> sun under those shades
+let selectedShade = null;
 
 const PREFS_KEY = `saphi-sandbox-${space.id}`;
 const prefs = Object.assign(
@@ -190,6 +193,17 @@ function groupRoots(items) {
   }
   return [...rows.values()];
 }
+/* Hand-drawn shade (S7): a dragged shade keeps its whole rectangle on the
+   bed and snaps to the grid; a resized one never drops under one cell
+   (10 cm minimum, the server's floor). mode: "move" | "size". */
+function shadeRect(s, dx, dy, mode, W, L, cell) {
+  const sn = (v) => Math.round(v / cell) * cell;
+  if (mode === "size") {
+    const min = Math.max(cell, 10);
+    return { x: s.x, y: s.y, w: clamp(sn(s.w + dx), min, W - s.x), l: clamp(sn(s.l + dy), min, L - s.y) };
+  }
+  return { x: clamp(sn(s.x + dx), 0, W - s.w), y: clamp(sn(s.y + dy), 0, L - s.l), w: s.w, l: s.l };
+}
 /* ---------- end pure layout helpers ---------- */
 
 /* ---------- sun ---------- */
@@ -227,6 +241,11 @@ function shadeFor(p, hour) {
 /* One plain sentence for the "Ver sombras" row in Detalles — the engine
    already knows who shades whom; a beginner needs words, not degrees. */
 function sunSentence() {
+  if (shades.length) {
+    const low = new Set(issues.filter((i) => i.kind === "low_sun").map((i) => i.a)).size;
+    const n = shades.length;
+    return `Dibujaste ${n} ${n === 1 ? "sombra" : "sombras"}. ${low ? `${low === 1 ? "Una planta recibe" : `${low} plantas reciben`} menos sol del que necesita${low === 1 ? "" : "n"}.` : "Las plantas que quedan debajo reciben el sol que necesitan."}`;
+  }
   const shade = issues.find((i) => i.kind === "shade");
   const when = state.sun.season_label === "hoy" ? "de hoy" : state.sun.season_label;
   if (shade) {
@@ -237,6 +256,96 @@ function sunSentence() {
   return `Al mediodía ${when}, el sol pega del ${side === "sur" ? "norte" : "sur"}: las plantas altas dan sombra hacia el ${side}.`;
 }
 let seenPairs = new Set(); // "a:b:sev" keys — pair lines draw once per session
+
+/* ---------- hand-drawn shade (S7) ---------- */
+/* Static things that keep part of the plan in shade for some hours: a
+   wall, a roof, the neighbour's tree, or a shade cloth that lets part of
+   the sun through. The rectangle is the patch of ground in shade; the
+   server turns it into effective sun hours per plant ("Poco sol"). */
+const SHADE_KINDS = {
+  wall: { name: "Pared", the: "la pared", hint: "Una pared o medianera que tapa el sol unas horas del día.", hours: [16, 20] },
+  roof: { name: "Techo o alero", the: "el techo", hint: "Debajo no llega el sol directo en todo el día.", hours: [0, 24] },
+  tree: { name: "Árbol del vecino", the: "el árbol del vecino", hint: "Su copa le da sombra a una parte de tu espacio.", hours: [16, 20] },
+  cloth: { name: "Media sombra", the: "la media sombra", hint: "Una malla o lona que frena una parte del sol y deja pasar el resto.", hours: [0, 24] },
+};
+// "Todo el día" is stored as 0-24 so it covers any season's daylight
+const HOUR_PRESETS = [["Mañana", 7, 12], ["Siesta", 12, 16], ["Tarde", 16, 20], ["Todo el día", 0, 24]];
+const CLOTH_PCTS = [35, 50, 65, 80]; // sold by the % of sun they block
+const shadeById = (id) => shades.find((s) => s.id === id);
+const allDay = (s) => s.from <= 0 && s.to >= 24;
+// "from sunrise" / "until dark" read as words, never "0 h" or "24 h"
+const shadeHours = (s) => (allDay(s) ? "todo el día"
+  : s.from <= 0 ? `hasta las ${s.to} h` : s.to >= 24 ? `desde las ${s.from} h` : `de ${s.from} a ${s.to} h`);
+const shortHours = (s) => (allDay(s) ? "todo el día"
+  : s.from <= 0 ? `hasta las ${s.to} h` : s.to >= 24 ? `desde las ${s.from} h` : `${s.from}–${s.to} h`);
+const shadeTag = (s) => `${SHADE_KINDS[s.kind].name}${s.kind === "cloth" ? ` ${s.pct} %` : ""} · ${shortHours(s)}`;
+const fmtH = (v) => dec(Math.round(v * 2) / 2); // hours to the nearest half
+
+function shadeDefs(px) {
+  // solid shade: a flat cool wash; roof: denser; tree: dappled; cloth: mesh
+  const m = 7 * px;
+  return `<pattern id="shd-mesh" width="${m}" height="${m}" patternUnits="userSpaceOnUse"><rect width="${m}" height="${m}" class="shd-wash" opacity=".45"/><path d="M0 0H${m}M0 0V${m}" class="shd-line" stroke-width="${0.9 * px}"/></pattern>`
+    + `<pattern id="shd-dapple" width="${14 * px}" height="${14 * px}" patternUnits="userSpaceOnUse"><rect width="${14 * px}" height="${14 * px}" class="shd-wash"/><circle cx="${4 * px}" cy="${4 * px}" r="${2.2 * px}" class="shd-gap"/><circle cx="${11 * px}" cy="${10 * px}" r="${1.6 * px}" class="shd-gap"/></pattern>`;
+}
+
+function shadeObjectsSVG(px, scale) {
+  let s = `<g class="shd-layer">`;
+  for (const sh of shades) {
+    const on = selectedShade === sh.id;
+    const k = SHADE_KINDS[sh.kind];
+    const rx = sh.kind === "tree" ? Math.min(sh.w, sh.l) * 0.3 : 4 * px;
+    const fill = sh.kind === "cloth" ? "url(#shd-mesh)" : sh.kind === "tree" ? "url(#shd-dapple)" : "";
+    s += `<g class="shd shd-${sh.kind}${on ? " on" : ""}" data-sid="${sh.id}" tabindex="0" role="button" aria-label="${esc(k.name)}${sh.kind === "cloth" ? ` de ${sh.pct} %` : ""}, tapa el sol ${shadeHours(sh)}. Enter para editarla, flechas para moverla">`;
+    s += `<rect class="shd-body" x="${sh.x}" y="${sh.y}" width="${sh.w}" height="${sh.l}" rx="${rx}"${fill ? ` fill="${fill}"` : ""} stroke-width="${(on ? 2 : 1.2) * px}"${on ? "" : ` stroke-dasharray="${5 * px} ${3 * px}"`}/>`;
+    // the tag names it in words; on a narrow patch only the kind fits
+    const full = shadeTag(sh), short = k.name;
+    const room = sh.w * scale - 12;
+    const tag = full.length * 5.6 <= room ? full : short.length * 5.6 <= room ? short : "";
+    if (tag && sh.l * scale >= 22) s += `<text class="shd-tag" x="${sh.x + 6 * px}" y="${sh.y + 14 * px}" font-size="${10 * px}" stroke-width="${3 * px}">${esc(tag)}</text>`;
+    s += `</g>`;
+  }
+  return s + `</g>`;
+}
+/* Resize grip of the selected shade, drawn above the plants so a plant
+   on the corner never hides it; finger-sized hit area around the dot. */
+function shadeGripSVG(px) {
+  const sh = selectedShade != null ? shadeById(selectedShade) : null;
+  if (!sh) return "";
+  return `<g class="shd-grip" data-sid="${sh.id}" transform="translate(${sh.x + sh.w} ${sh.y + sh.l})"><circle r="${22 * px}" fill="transparent"/><circle r="${7 * px}" class="shd-grip-dot" stroke-width="${1.6 * px}"/></g>`;
+}
+
+/* "Ver sombras" on: each plant under a shade shows its sun hours. */
+function sunHourTags(px) {
+  let s = "";
+  for (const p of space.plants) {
+    const h = sunHours[p.uid];
+    if (!h || !h.covered) continue;
+    const ok = h.effective >= h.min;
+    const t = `${fmtH(h.effective)} h de sol`;
+    const w = (t.length * 5.4 + 12) * px, y = p.y + Math.max(p.sy / 2, 9 * px) + 4 * px;
+    s += `<g class="sun-tag ${ok ? "ok" : "low"}" transform="translate(${p.x - w / 2} ${y})"><rect width="${w}" height="${15 * px}" rx="${7.5 * px}"/><text x="${w / 2}" y="${10.8 * px}" font-size="${9.5 * px}" text-anchor="middle">${t}</text></g>`;
+  }
+  return s;
+}
+
+/* Sun at this spot, hour by hour: a strip a beginner reads at a glance. */
+function sunHereHTML(uid) {
+  const h = sunHours[uid];
+  if (!h) return "";
+  const ok = h.effective >= h.min;
+  const shadeH = h.light.filter((f) => f === 0).length;
+  const cells = h.light.map((f, i) => `<i class="${f >= 1 ? "sun" : f > 0 ? "half" : "none"}" style="--f:${f}" title="${h.start + i} h"></i>`).join("");
+  const parts = [`${h.direct} h de sol directo`];
+  if (h.under_cloth) parts.push(`${h.under_cloth} h bajo media sombra`);
+  if (shadeH) parts.push(`${shadeH} h a la sombra`);
+  const mid = Math.round((h.start + h.end) / 2);
+  return `<div class="sun-here">
+    <div class="sun-head"><b>Sol acá: unas ${fmtH(h.effective)} h</b><span class="pill ${ok ? "good" : "warn"}">${ok ? "Le alcanza" : "Le falta sol"}</span></div>
+    <div class="hour-strip" role="img" aria-label="De ${h.start} a ${h.end} h: ${parts.join(", ")}" style="--n:${h.light.length}">${cells}</div>
+    <div class="hour-axis" aria-hidden="true"><span>${h.start} h</span><span>${mid} h</span><span>${h.end} h</span></div>
+    <p class="sun-need">Necesita ${h.min === h.ideal ? `${fmtH(h.min)} h` : `entre ${fmtH(h.min)} y ${fmtH(h.ideal)} h`} de sol. ${parts.join(" · ")}.</p>
+  </div>`;
+}
 
 const potGlyph = () => `<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="flex:none"><circle cx="8" cy="8" r="6.5" fill="var(--pot-soil)" stroke="var(--pot)" stroke-width="2"/></svg>`;
 
@@ -279,6 +388,11 @@ function applyResponse(res) {
     );
   }
   if (res.stats) stats = res.stats;
+  if (res.sun_hours) sunHours = res.sun_hours;
+  if (res.shade) {
+    const i = shades.findIndex((x) => x.id === res.shade.id);
+    if (i >= 0) shades[i] = res.shade; else shades.push(res.shade);
+  }
   if (res.space) Object.assign(space, res.space);
   if (res.placement) {
     const i = space.plants.findIndex((p) => p.uid === res.placement.uid);
@@ -339,6 +453,34 @@ async function undo() {
       } catch (e) { restore(e); }
     });
     toast("Planta recuperada");
+  } else if (h.t === "shade-patch") {
+    const sh = shadeById(h.id); if (!sh) return;
+    const after = { ...sh };
+    await fail(async () => {
+      try {
+        Object.assign(sh, h.before);
+        applyResponse(await api(`/sombras/${h.id}/`, "PATCH", h.before));
+      } catch (e) { Object.assign(sh, after); restore(e); }
+    });
+    toast("Cambio deshecho");
+  } else if (h.t === "shade-created") {
+    await fail(async () => {
+      try {
+        applyResponse(await api(`/sombras/${h.id}/`, "DELETE"));
+        shades = shades.filter((x) => x.id !== h.id);
+        if (selectedShade === h.id) { selectedShade = null; closeSheet(true); }
+        drawSpace({ keepSheet: true });
+      } catch (e) { restore(e); }
+    });
+    toast("Sombra quitada");
+  } else if (h.t === "shade-removed") {
+    const d = h.data;
+    await fail(async () => {
+      try {
+        applyResponse(await api(`/sombras/`, "POST", { kind: d.kind, x: d.x, y: d.y, w: d.w, l: d.l, from: d.from, to: d.to, pct: d.pct }));
+      } catch (e) { restore(e); }
+    });
+    toast("Sombra recuperada");
   }
 }
 function updateUndoBtn() { const b = $("#undo-btn"); if (b) b.disabled = !history.length; }
@@ -403,6 +545,7 @@ function sandboxSVG(scale) {
     s += `<pattern id="iz-${k}" width="${8 * px}" height="${8 * px}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="${8 * px}" height="${8 * px}" fill="${col}" fill-opacity=".10"/><path d="M0 0V${8 * px}" stroke="${col}" stroke-opacity=".55" stroke-width="${2.2 * px}"/></pattern>`;
   }
   s += issueZoneClips();
+  s += shadeDefs(px);
   s += `</defs>`;
   const rr = 8 * px;
   s += `<rect x="0" y="0" width="${W}" height="${L}" rx="${rr}" fill="var(--bed)"/>`;
@@ -420,6 +563,8 @@ function sandboxSVG(scale) {
   s += `<g transform="translate(${W - 14 * px} ${14 * px}) rotate(${northRot})" opacity=".8"><circle r="${9 * px}" fill="var(--glass-strong)" stroke="var(--bed-edge)" stroke-width="${px}"/><path d="M0 ${-5 * px} L${3.2 * px} ${3 * px} L0 ${1.5 * px} L${-3.2 * px} ${3 * px}Z" fill="var(--soil)"/></g>`;
   s += `<text class="ruler" x="${W - 14 * px}" y="${34 * px}" font-size="${fs}" text-anchor="middle">N</text>`;
 
+  // hand-drawn shade sits on the ground, under every plant (S7)
+  s += shadeObjectsSVG(px, scale);
   if (prefs.showShadows) {
     s += `<g class="shade-layer" opacity=".9">`;
     for (const p of space.plants) s += shadeFor(p, sunHour);
@@ -567,6 +712,8 @@ function sandboxSVG(scale) {
     }
   }
   s += `</g>`;
+  if (prefs.showShadows) s += `<g class="sun-tags">${sunHourTags(px)}</g>`;
+  s += shadeGripSVG(px);
   return s + `</svg>`;
 }
 
@@ -809,6 +956,7 @@ function drawSpace(o = {}) {
   // Re-rendering the stage drops a focused plant — restore it afterwards so
   // keyboard users can keep moving it (arrows) after each redraw.
   const focusUid = document.activeElement?.closest?.(".pl, .rt")?.dataset.uid;
+  const focusSid = document.activeElement?.closest?.(".shd")?.dataset.sid;
   let render;
   if (viewMode === "roots") { render = drawRoots(); }
   else {
@@ -819,6 +967,7 @@ function drawSpace(o = {}) {
     bindSandbox(stage.querySelector("svg"));
   }
   if (focusUid) stage.querySelector(`.pl[data-uid="${focusUid}"], .rt[data-uid="${focusUid}"]`)?.focus();
+  if (focusSid) stage.querySelector(`.shd[data-sid="${focusSid}"]`)?.focus();
   drawInfo();
   const rb = $("#roots-btn");
   if (rb) {
@@ -1062,6 +1211,77 @@ function bindSandbox(svg) {
     });
     const again = document.querySelector(`.pl[data-uid="${p.uid}"]`); if (again) again.focus();
   });
+  // hand-drawn shade (S7): drag the patch to move it, the corner grip to
+  // resize it, tap it to edit its hours. Plants sit on top and win the tap;
+  // with a plant waiting to be placed (desktop), the click places the plant.
+  let sdrag = null;
+  svg.addEventListener("pointerdown", (e) => {
+    if (e.target.closest(".pl") || sel()) return;
+    const hit = e.target.closest(".shd-grip, .shd"); if (!hit) return;
+    const sh = shadeById(+hit.dataset.sid); if (!sh) return;
+    const g = svg.querySelector(`.shd[data-sid="${sh.id}"]`); if (!g) return;
+    const at = toCm(e);
+    sdrag = { g, sh, mode: hit.classList.contains("shd-grip") ? "size" : "move", ax: at.x, ay: at.y, cx: e.clientX, cy: e.clientY, moved: false, r: null };
+    g.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  });
+  svg.addEventListener("pointermove", (e) => {
+    if (!sdrag) return;
+    if (!sdrag.moved && Math.hypot(e.clientX - sdrag.cx, e.clientY - sdrag.cy) < 4) return;
+    if (!sdrag.moved) { sdrag.moved = true; svg.classList.add("dragging"); sdrag.g.classList.add("lift"); }
+    const at = toCm(e);
+    const r = shadeRect(sdrag.sh, at.x - sdrag.ax, at.y - sdrag.ay, sdrag.mode, space.w, space.l, space.cell);
+    sdrag.r = r;
+    const body = sdrag.g.querySelector(".shd-body");
+    body.setAttribute("x", r.x); body.setAttribute("y", r.y);
+    body.setAttribute("width", r.w); body.setAttribute("height", r.l);
+    svg.querySelector(".shd-grip")?.setAttribute("transform", `translate(${r.x + r.w} ${r.y + r.l})`);
+  });
+  const shadeEnd = () => {
+    if (!sdrag) return;
+    const d = sdrag; sdrag = null;
+    svg.classList.remove("dragging");
+    d.g.classList.remove("lift");
+    if (!d.moved) { openShade(d.sh.id); return; }
+    const r = d.r;
+    if (!r || (r.x === d.sh.x && r.y === d.sh.y && r.w === d.sh.w && r.l === d.sh.l)) { drawSpace({ keepSheet: true }); return; }
+    saveShade(d.sh, d.mode === "size" ? { w: r.w, l: r.l } : { x: r.x, y: r.y });
+  };
+  svg.addEventListener("pointerup", shadeEnd);
+  svg.addEventListener("pointercancel", shadeEnd);
+  svg.addEventListener("keydown", (e) => {
+    const g = e.target.closest(".shd"); if (!g) return;
+    const sh = shadeById(+g.dataset.sid); if (!sh) return;
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openShade(sh.id); return; }
+    const mv = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (!mv) return;
+    e.preventDefault();
+    const r = shadeRect(sh, mv[0] * space.cell, mv[1] * space.cell, "move", space.w, space.l, space.cell);
+    if (r.x !== sh.x || r.y !== sh.y) saveShade(sh, { x: r.x, y: r.y });
+  });
+}
+
+/* One shade edit: optimistic redraw, undo entry, PATCH; a lost signal
+   rolls the shade back so the plan never shows what the server lost. */
+function saveShade(sh, patch) {
+  if (offline()) { blockEdit(); return; }
+  const before = { x: sh.x, y: sh.y, w: sh.w, l: sh.l, from: sh.from, to: sh.to, pct: sh.pct };
+  history.push({ t: "shade-patch", id: sh.id, before });
+  updateUndoBtn();
+  Object.assign(sh, patch);
+  drawSpace({ keepSheet: true });
+  fail(async () => {
+    try {
+      applyResponse(await api(`/sombras/${sh.id}/`, "PATCH", patch));
+      refreshShadeSheet(sh);
+      if (selected != null) refreshPlantIssues();
+    } catch (e) {
+      Object.assign(sh, before);
+      history.pop();
+      updateUndoBtn();
+      throw e;
+    }
+  });
 }
 
 /* ---------- sheet ---------- */
@@ -1242,6 +1462,7 @@ function harvestSection(uid, sheetData) {
 /* ---------- plant sheet ---------- */
 async function openPlant(uid) {
   selected = uid;
+  selectedShade = null;
   drawSpace({ keepSheet: true });
   const p = plantByUid(uid); if (!p) return;
   const c = cat(p);
@@ -1252,6 +1473,7 @@ async function openPlant(uid) {
     <div class="sh-head"><span class="swatch" style="--c:${c.color}"></span><div class="grow"><h2>${esc(c.name)}${p.count > 1 ? ` <span class="faint mono">×${p.count}</span>` : ""}</h2></div><button class="icon-btn" data-act="close" aria-label="Cerrar">${icon("x")}</button></div>
     ${sheetData ? `<div class="sheet-art">${sheetData.art}</div>` : ""}
     <div class="facts">${keyFactsHTML(sheetData?.plant || c, p)}</div>
+    <div id="sun-here-box">${sunHereHTML(uid)}</div>
     ${sheetData ? `<div class="strip" role="img" aria-label="Etapa actual: ${esc(sheetData.stage_label)}">${sheetData.strip}</div>` : ""}
     <div class="issues" id="plant-issues" aria-label="Vecinos y suelo"></div>
     <div class="section">
@@ -1280,6 +1502,7 @@ async function openPlant(uid) {
 }
 function refreshPlantIssues() {
   const box = $("#plant-issues"); if (!box || selected == null) return;
+  const sun = $("#sun-here-box"); if (sun) sun.innerHTML = sunHereHTML(selected);
   const mine = issues.filter((i) => i.a === selected || i.b === selected);
   box.innerHTML = mine.length ? mine.map((i) => issueHTML(i, false)).join("") : `<div class="issue good">${icon("check")}<div class="grow"><b>Sin conflictos</b><span>Esta planta tiene lugar, luz y tierra compatible a su alrededor.</span></div></div>`;
 }
@@ -1313,6 +1536,7 @@ function openCatalog() {
   openSheet(`
     <div class="sh-head"><div class="grow"><h2>Agregar una planta</h2><p class="muted">En ${esc(space.name)}. Los tamaños son de planta adulta.</p></div><button class="icon-btn" data-act="close" aria-label="Cerrar">${icon("x")}</button></div>
     <label class="search">${icon("search", "sm")}<input id="cat-search" type="search" placeholder="Buscá ${space.kind === "garden" ? "ornamentales" : "cultivos"}" aria-label="Buscar plantas" autocomplete="off"></label>
+    <button class="row shd-kind shd-cta glass" data-act="shade-new"><span class="shd-swatch shd-wall" aria-hidden="true"></span><span class="grow"><b>Agregar una sombra</b><span>¿Una pared, un techo, el árbol del vecino o una media sombra le tapan el sol?</span></span>${icon("chev", "sm go")}</button>
     <div class="panel" id="cat-list" style="padding:0">${list("")}</div>`);
   $("#cat-search").addEventListener("input", (e) => { $("#cat-list").innerHTML = list(e.target.value.trim()); });
 }
@@ -1323,8 +1547,102 @@ function openIssues() {
   openSheet(`
     <div class="sh-head"><div class="grow"><h2>${probs.length ? `${probs.length} para revisar en ${esc(space.name)}` : "Todo en orden"}</h2><p class="muted">Espacio, sombra, suelo y plantas invasoras.</p></div><button class="icon-btn" data-act="close" aria-label="Cerrar">${icon("x")}</button></div>
     <div class="issues">${probs.sort((a, b) => (a.sev === "crit" ? 0 : 1) - (b.sev === "crit" ? 0 : 1)).map((i) => issueHTML(i, true)).join("") || `<div class="issue good">${icon("check")}<div class="grow"><b>Nada para arreglar</b><span>Cada planta tiene lugar, luz y tierra compatible.</span></div></div>`}</div>
-    ${goods.length ? `<div class="section"><h2>Buenas parejas</h2><div class="issues">${goods.map((i) => issueHTML(i, false)).join("")}</div></div>` : ""}
+    ${goods.some((i) => i.a !== i.b) ? `<div class="section"><h2>Buenas parejas</h2><div class="issues">${goods.filter((i) => i.a !== i.b).map((i) => issueHTML(i, false)).join("")}</div></div>` : ""}
+    ${goods.some((i) => i.a === i.b) ? `<div class="section"><h2>Sombra que ayuda</h2><div class="issues">${goods.filter((i) => i.a === i.b).map((i) => issueHTML(i, true)).join("")}</div></div>` : ""}
     <p class="faint" style="font-size:12px">Medido: calculado con el tamaño de las plantas. Documentado: respaldado por fuentes de horticultura. Tradicional: consejo común de jardinería, con menos evidencia. Estimado: calculado con la altura de la planta y la dirección del sol, o con datos de suelo de ejemplo.</p>`);
+}
+
+/* ---------- shade sheets (S7) ---------- */
+const shadeSummary = (sh) => (sh.kind === "cloth"
+  ? `Frena el ${sh.pct} % del sol ${shadeHours(sh)}`
+  : `Tapa el sol ${shadeHours(sh)}`);
+const under = (sh) => space.plants.filter((p) => p.x >= sh.x && p.x <= sh.x + sh.w && p.y >= sh.y && p.y <= sh.y + sh.l);
+
+function shadePlantsHTML(sh) {
+  const list = under(sh);
+  if (!list.length) return `<p class="muted shd-empty">Ninguna planta queda debajo por ahora.</p>`;
+  return `<div class="panel glass" style="padding:0 6px">${list.map((p) => {
+    const h = sunHours[p.uid];
+    const ok = h ? h.effective >= h.min : true;
+    const line = h ? `Unas ${fmtH(h.effective)} h de sol · necesita ${fmtH(h.min)}` : "Calculando el sol…";
+    return `<button class="row shd-plant" data-act="jump" data-uid="${p.uid}"><span class="swatch" style="--c:${cat(p).color}"></span><span class="grow"><b>${esc(cat(p).name)}</b><span>${line}</span></span><span class="pill ${ok ? "good" : "warn"}">${ok ? "Le alcanza" : "Le falta sol"}</span></button>`;
+  }).join("")}</div>`;
+}
+
+function hourOptions(cur, first, last, edge) {
+  const opts = [];
+  if (edge === "from") opts.push(`<option value="0"${cur <= 0 ? " selected" : ""}>Al amanecer</option>`);
+  for (let h = first; h <= last; h++) opts.push(`<option value="${h}"${h === cur ? " selected" : ""}>${h} h</option>`);
+  if (edge === "to") opts.push(`<option value="24"${cur >= 24 ? " selected" : ""}>Al anochecer</option>`);
+  return opts.join("");
+}
+
+function openShade(id) {
+  const sh = shadeById(id); if (!sh) return;
+  selectedShade = id; selected = null;
+  if (viewMode !== "top") viewMode = "top";
+  drawSpace({ keepSheet: true });
+  const k = SHADE_KINDS[sh.kind];
+  openSheet(`
+    <div class="sh-head"><span class="shd-swatch shd-${sh.kind}" aria-hidden="true"></span><div class="grow"><h2>${k.name}</h2><p class="muted" id="shd-sum">${shadeSummary(sh)}</p></div><button class="icon-btn" data-act="close" aria-label="Cerrar">${icon("x")}</button></div>
+    <div class="section">
+      <h2>¿Cuándo tapa el sol?</h2>
+      <div class="seg glass shd-hours" role="group" aria-label="Cuándo tapa el sol">
+        ${HOUR_PRESETS.map(([l, a, b]) => `<button data-act="shade-hours" data-sid="${id}" data-from="${a}" data-to="${b}" aria-pressed="${a === sh.from && b === sh.to}">${l}</button>`).join("")}
+      </div>
+      <div class="shd-pick">
+        <label for="shd-from">O más exacto</label>
+        <select id="shd-from" data-sid="${id}" aria-label="Desde qué hora tapa el sol">${hourOptions(sh.from, 5, 21, "from")}</select>
+        <select id="shd-to" data-sid="${id}" aria-label="Hasta qué hora tapa el sol">${hourOptions(sh.to, 6, 22, "to")}</select>
+      </div>
+      <p class="err" id="shd-err" hidden></p>
+      <p class="hint">Alcanza con un más o menos: mirá a qué hora llega la sombra y a qué hora se va.</p>
+    </div>
+    ${sh.kind === "cloth" ? `<div class="section">
+      <h2>¿Cuánto sol frena?</h2>
+      <div class="seg glass shd-pct" role="group" aria-label="Cuánto sol frena la media sombra">
+        ${CLOTH_PCTS.map((v) => `<button data-act="shade-pct" data-sid="${id}" data-v="${v}" aria-pressed="${sh.pct === v}">${v} %</button>`).join("")}
+      </div>
+      <p class="hint" id="shd-pct-hint">${pctHint(sh.pct)}</p>
+    </div>` : ""}
+    <div class="section"><h2>Plantas debajo</h2><div id="shade-plants">${shadePlantsHTML(sh)}</div></div>
+    <p class="how-to">${icon("info", "sm")}<span>Arrastrala en el plano para ubicarla donde cae la sombra. Tirá del punto de la esquina para agrandarla o achicarla.</span></p>
+    <div class="actions">
+      <button class="btn icon danger" data-act="shade-remove" data-sid="${id}" aria-label="Quitar ${k.the}">${icon("trash")}</button>
+      <button class="btn primary" data-act="close">Listo</button>
+    </div>`, () => { selectedShade = null; drawSpace({ keepSheet: true }); });
+}
+const pctHint = (pct) => `Frena el ${pct} % del sol y deja pasar el otro ${100 - pct} %. Las mallas se venden por el porcentaje que frenan: para tomates alcanza con 35 %, para lechugas 50 %.`;
+
+/* After an edit, refresh the open shade sheet in place (keeps focus). */
+function refreshShadeSheet(sh) {
+  if (selectedShade !== sh.id || !$("#shade-plants")) return;
+  $("#shade-plants").innerHTML = shadePlantsHTML(sh);
+  $("#shd-sum").textContent = shadeSummary(sh);
+  sheetBody.querySelectorAll('[data-act="shade-hours"]').forEach((b) => b.setAttribute("aria-pressed", +b.dataset.from === sh.from && +b.dataset.to === sh.to));
+  sheetBody.querySelectorAll('[data-act="shade-pct"]').forEach((b) => b.setAttribute("aria-pressed", +b.dataset.v === sh.pct));
+  const f = $("#shd-from"), t = $("#shd-to");
+  if (f) f.value = String(sh.from <= 0 ? 0 : sh.from);
+  if (t) t.value = String(sh.to >= 24 ? 24 : sh.to);
+  const ph = $("#shd-pct-hint"); if (ph) ph.textContent = pctHint(sh.pct);
+  const err = $("#shd-err"); if (err) err.hidden = true;
+}
+
+function openShadeKinds() {
+  openSheet(`
+    <div class="sh-head"><div class="grow"><h2>Agregar una sombra</h2><p class="muted">¿Qué le hace sombra a ${esc(space.name)}? Después la ubicás y le cambiás el tamaño en el plano.</p></div><button class="icon-btn" data-act="close" aria-label="Cerrar">${icon("x")}</button></div>
+    <div class="panel glass" style="padding:0 6px">
+      ${Object.entries(SHADE_KINDS).map(([kind, k]) => `<button class="row shd-kind" data-act="shade-add" data-kind="${kind}"><span class="shd-swatch shd-${kind}" aria-hidden="true"></span><span class="grow"><b>${k.name}</b><span>${k.hint}</span></span>${icon("plus", "sm")}</button>`).join("")}
+    </div>
+    <p class="faint" style="font-size:12px">Las sombras quedan fijas en el plano. Saphi suma las horas de sol que le llegan a cada planta y te avisa si no le alcanzan.</p>`);
+}
+
+/* A new shade starts centred, at about half the bed, snapped to the grid. */
+function newShadeRect() {
+  const c = space.cell, sn = (v) => Math.round(v / c) * c;
+  const w = clamp(sn(space.w * 0.45), Math.max(c, 10), space.w);
+  const l = clamp(sn(space.l * 0.35), Math.max(c, 10), space.l);
+  return { x: clamp(sn((space.w - w) / 2), 0, space.w - w), y: clamp(sn((space.l - l) / 2), 0, space.l - l), w, l };
 }
 
 /* ---------- details sheet ---------- */
@@ -1387,6 +1705,8 @@ function openDetails() {
       <button class="disc-btn" data-act="disc-toggle" aria-expanded="false" aria-controls="sun-body">Ver sombras${icon("chev", "sm")}</button>
       <div class="disc-body" id="sun-body"><div>
         <p style="font-size:14px">${sunSentence()}</p>
+        ${shades.length ? `<div class="panel glass" style="padding:0 6px">${shades.map((sh) => `<button class="row shd-kind" data-act="shade-open" data-sid="${sh.id}"><span class="shd-swatch shd-${sh.kind}" aria-hidden="true"></span><span class="grow"><b>${SHADE_KINDS[sh.kind].name}</b><span>${shadeSummary(sh)}</span></span>${icon("chev", "sm go")}</button>`).join("")}</div>` : `<p class="muted" style="font-size:13px">Paredes, techos, árboles del vecino o una media sombra: dibujalos para saber cuánto sol le llega a cada planta.</p>`}
+        <button class="chip shd-add" data-act="shade-new">${icon("plus", "sm")}Agregar una sombra</button>
         <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px">
           <span>Sombras del mediodía</span>
           <button class="switch" role="switch" aria-checked="${prefs.showShadows}" data-act="shadows" aria-label="Ver sombras del mediodía"></button>
@@ -1448,7 +1768,7 @@ const plantIn = (uid) => {
 };
 
 /* data-act values that write to the server — all blocked while offline. */
-const MUTATING = new Set(["place", "irrigation", "pot-on", "pot-mode", "dup", "remove"]);
+const MUTATING = new Set(["place", "irrigation", "pot-on", "pot-mode", "dup", "remove", "shade-add", "shade-hours", "shade-pct", "shade-remove"]);
 
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-act]"); if (!b) return;
@@ -1474,6 +1794,44 @@ document.addEventListener("click", (e) => {
       break;
     }
     case "issues": openIssues(); break;
+    case "shade-new": openShadeKinds(); break;
+    case "shade-open": openShade(+b.dataset.sid); break;
+    case "shade-add": {
+      const kind = b.dataset.kind, k = SHADE_KINDS[kind];
+      if (!k) break;
+      fail(async () => {
+        const res = await api(`/sombras/`, "POST", { kind, ...newShadeRect(), from: k.hours[0], to: k.hours[1], ...(kind === "cloth" ? { pct: 50 } : {}) });
+        viewMode = "top";
+        applyResponse(res);
+        history.push({ t: "shade-created", id: res.shade.id }); updateUndoBtn();
+        closeSheet(true);
+        openShade(res.shade.id);
+        toast(`${k.name} en el plano. Arrastrala hasta donde cae la sombra.`);
+      });
+      break;
+    }
+    case "shade-hours": {
+      const sh = shadeById(+b.dataset.sid);
+      if (sh) saveShade(sh, { from: +b.dataset.from, to: +b.dataset.to });
+      break;
+    }
+    case "shade-pct": {
+      const sh = shadeById(+b.dataset.sid);
+      if (sh && sh.pct !== +b.dataset.v) saveShade(sh, { pct: +b.dataset.v });
+      break;
+    }
+    case "shade-remove": {
+      const sh = shadeById(+b.dataset.sid); if (!sh) break;
+      fail(async () => {
+        history.push({ t: "shade-removed", data: { ...sh } }); updateUndoBtn();
+        applyResponse(await api(`/sombras/${sh.id}/`, "DELETE"));
+        shades = shades.filter((x) => x.id !== sh.id);
+        selectedShade = null;
+        closeSheet(true); drawSpace();
+        toast(`Quitaste ${SHADE_KINDS[sh.kind].the}`, () => { undo(); });
+      });
+      break;
+    }
     case "details": openDetails(); break;
     case "irrigation":
       fail(async () => {
@@ -1593,6 +1951,21 @@ document.addEventListener("click", (e) => {
       break;
     }
   }
+});
+
+/* Exact hours for a shade: both selects send one PATCH; an impossible
+   range ("from 18 to 9") is caught here with the same words as the API. */
+document.addEventListener("change", (e) => {
+  const t = e.target;
+  if (t.id !== "shd-from" && t.id !== "shd-to") return;
+  const sh = shadeById(+t.dataset.sid); if (!sh) return;
+  const from = +$("#shd-from").value, to = +$("#shd-to").value;
+  if (from >= to) {
+    const err = $("#shd-err");
+    if (err) { err.textContent = "La hora de fin tiene que ser después de la de inicio."; err.hidden = false; }
+    return;
+  }
+  saveShade(sh, { from, to });
 });
 
 /* ---------- init ---------- */
