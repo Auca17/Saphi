@@ -47,6 +47,20 @@ ZONE_COORDS = {
 }
 
 
+def zone_latitude(zone: str | None) -> float | None:
+    """Latitude for shade checks, or None to keep the rules-engine default.
+
+    Reuses ``ZONE_COORDS``. Unknown zones and ``otra`` stay on the Mendoza
+    default (the engine's ``MENDOZA_LATITUDE``), same as a user with no zone.
+    """
+    if not zone or zone == Zone.OTRA:
+        return None
+    coords = ZONE_COORDS.get(zone)
+    if coords is None:
+        return None
+    return coords[0]
+
+
 def zones_in_use() -> list[Zone]:
     """Zones that actually need a forecast: user zones + waitlist signup zones.
 

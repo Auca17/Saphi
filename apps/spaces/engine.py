@@ -14,6 +14,7 @@ from django.utils import timezone
 import saphi_rules as rules
 from apps.catalog.glosslink import GlossLinker
 from apps.catalog.rules_adapter import all_pair_specs, plant_spec
+from apps.weather.services import zone_latitude
 
 from .models import Placement, Space
 
@@ -54,7 +55,15 @@ def to_rules_space(space: Space, placements=None) -> rules.Space:
         name=space.name,
         kind=space.kind,
         today=timezone.localdate(),
+        **_latitude_kw(space),
     )
+
+
+def _latitude_kw(space: Space) -> dict:
+    """Pass the zone latitude only when it differs from the engine default."""
+    zone = getattr(getattr(space, "user", None), "zone", None)
+    latitude = zone_latitude(zone)
+    return {"latitude": latitude} if latitude is not None else {}
 
 
 def issue_dict(it: rules.Issue, linker: GlossLinker | None = None) -> dict:
