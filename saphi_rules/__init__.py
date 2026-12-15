@@ -11,6 +11,8 @@ Public API:
     gap_between(a, b) / r_at(...) / snap / clamp
     noon_elevation(space) / shadow_len(h, space) / season_label(space)
     hemisphere(space) / effective_latitude(space) / season_date(space)
+    daylight_window(space) / is_summer(space) / sun_needs(plant)
+    sun_hours_at(space, x, y) -> SunHours   (hand-drawn shade, S7)
 """
 
 from saphi_rules.geometry import (
@@ -24,12 +26,16 @@ from saphi_rules.geometry import (
 )
 from saphi_rules.issues import compute_issues
 from saphi_rules.sun import (
+    daylight_window,
     effective_latitude,
     hemisphere,
+    is_summer,
     noon_elevation,
     season_date,
     season_label,
     shadow_len,
+    sun_hours_at,
+    sun_needs,
 )
 from saphi_rules.types import (
     CONF_DOCUMENTED,
@@ -37,6 +43,7 @@ from saphi_rules.types import (
     CONF_MEASURED,
     CONF_TRADITIONAL,
     MENDOZA_LATITUDE,
+    OBSTACLE_KINDS,
     SEASON_SUMMER,
     SEASON_TODAY,
     SEASON_WINTER,
@@ -47,10 +54,12 @@ from saphi_rules.types import (
     FreeSoil,
     FreeSpot,
     Issue,
+    Obstacle,
     PairSpec,
     Placement,
     PlantSpec,
     Space,
+    SunHours,
 )
 
 __all__ = [
@@ -59,6 +68,7 @@ __all__ = [
     "CONF_MEASURED",
     "CONF_TRADITIONAL",
     "MENDOZA_LATITUDE",
+    "OBSTACLE_KINDS",
     "SEASON_SUMMER",
     "SEASON_TODAY",
     "SEASON_WINTER",
@@ -69,22 +79,28 @@ __all__ = [
     "FreeSoil",
     "FreeSpot",
     "Issue",
+    "Obstacle",
     "PairSpec",
     "Placement",
     "PlantSpec",
     "Space",
+    "SunHours",
     "clamp",
     "compute_issues",
+    "daylight_window",
     "effective_latitude",
     "find_free_spot",
     "free_soil",
     "gap_between",
     "gap_between_ax",
     "hemisphere",
+    "is_summer",
     "noon_elevation",
     "r_at",
     "season_date",
     "season_label",
     "shadow_len",
     "snap",
+    "sun_hours_at",
+    "sun_needs",
 ]

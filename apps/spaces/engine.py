@@ -16,7 +16,7 @@ from apps.catalog.glosslink import GlossLinker
 from apps.catalog.rules_adapter import all_pair_specs, plant_spec
 from apps.weather.services import zone_latitude
 
-from .models import Placement, Space
+from .models import Placement, ShadeObject, Space
 
 # Likely soil pH in Mendoza (see models.MENDOZA_SOIL_PH) — duplicated here so
 # issue parity with the prototype is explicit in one place.
@@ -37,12 +37,27 @@ def to_rules_placement(pl: Placement) -> rules.Placement:
     )
 
 
+def to_rules_obstacle(sh: ShadeObject) -> rules.Obstacle:
+    return rules.Obstacle(
+        id=str(sh.pk),
+        kind=sh.kind,
+        x_cm=sh.x_cm,
+        y_cm=sh.y_cm,
+        width_cm=sh.width_cm,
+        length_cm=sh.length_cm,
+        from_hour=sh.from_hour,
+        to_hour=sh.to_hour,
+        blocks_pct=sh.blocks_pct,
+    )
+
+
 def to_rules_space(space: Space, placements=None) -> rules.Space:
     # select_related: every consumer reads pl.plant, so fetching placements
     # without the join costs one lazy query per row (N+1). Callers that
     # already hold placement rows can pass them in to skip the query.
     if placements is None:
         placements = space.placements.select_related("plant")
+    # .all() reuses a prefetch_related("shades") cache when a caller has one
     return rules.Space(
         width_cm=space.width_cm,
         length_cm=space.length_cm,
@@ -55,6 +70,7 @@ def to_rules_space(space: Space, placements=None) -> rules.Space:
         name=space.name,
         kind=space.kind,
         today=timezone.localdate(),
+        obstacles=tuple(to_rules_obstacle(sh) for sh in space.shades.all()),
         **_latitude_kw(space),
     )
 
@@ -144,3 +160,29 @@ def sun_dict(space: Space, rs: rules.Space | None = None) -> dict:
         "latitude": rules.effective_latitude(rs),
         "day_of_year": rules.season_date(rs).timetuple().tm_yday,
     }
+
+
+def sun_hours_dict(rs: rules.Space) -> dict:
+    """Per-placement sun under hand-drawn shade, keyed by placement pk.
+
+    Empty when the space has no shade objects: the plan then assumes open
+    sky, and the client shows no hours it cannot back up.
+    """
+    if not rs.obstacles:
+        return {}
+    out = {}
+    for p in rs.placements:
+        sh = rules.sun_hours_at(rs, p.x_cm, p.y_cm)
+        need_min, need_ideal = rules.sun_needs(p.plant)
+        out[p.id] = {
+            "start": sh.start,
+            "end": sh.end,
+            "light": list(sh.light),
+            "direct": sh.direct,
+            "under_cloth": sh.under_cloth,
+            "effective": sh.effective,
+            "min": need_min,
+            "ideal": need_ideal,
+            "covered": bool(sh.covered_by),
+        }
+    return out
