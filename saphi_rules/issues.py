@@ -10,6 +10,9 @@ assert verbatim):
                   (warn, allelopathy) · pH del suelo (warn, disjoint pH
                   ranges) · Buenos/Malos vecinos (catalog pair relations)
                   · Sombra (warn, tall plant shading a full-sun one)
+  hand-drawn shade (S7, only when the space has obstacles):
+                  Poco sol (warn; crit under half the hours it needs)
+                  · Sombra que ayuda (good, shade cloth in summer)
 
 A pot keeps roots and soil apart: root-level checks (spread, allelopathy,
 soil pH) are skipped when either plant is potted, while crowding, shade and
@@ -24,7 +27,14 @@ from collections.abc import Iterable
 
 from saphi_rules._js import dec, js_round, js_str
 from saphi_rules.geometry import gap_between_ax, r_at
-from saphi_rules.sun import hemisphere, season_label, shadow_len
+from saphi_rules.sun import (
+    hemisphere,
+    is_summer,
+    season_label,
+    shadow_len,
+    sun_hours_at,
+    sun_needs,
+)
 from saphi_rules.types import (
     CONF_DOCUMENTED,
     CONF_ESTIMATED,
@@ -289,6 +299,99 @@ def compute_issues(space: Space, relations: Iterable[PairSpec] = ()) -> list[Iss
                 )
             _shade(space, i, j, south, d_sh_x, d_sh_y, side, ps, xs, ys, sxs, sys_, hs, out)
             _shade(space, j, i, south, d_sh_x, d_sh_y, side, ps, xs, ys, sxs, sys_, hs, out)
+    if space.obstacles:
+        out.extend(_obstacle_issues(space))
+    return out
+
+
+def _hours(v: float) -> str:
+    """Hours to the nearest half, Spanish decimals: 5.4 -> "5,5", 4.0 -> "4"."""
+    return dec(js_round(v * 2) / 2)
+
+
+# How to get a plant out from under each kind of shade (gender suffix slot).
+_MOVE_OUT = {
+    "wall": "Movel{g} fuera de la sombra de la pared, a un lugar con más sol.",
+    "tree": "Movel{g} fuera de la sombra del árbol del vecino, a un lugar con más sol.",
+    "roof": "Sacal{g} de abajo del techo, a un lugar con más sol.",
+    "cloth": "Probá con una malla más liviana (35 %) o movel{g} a un lugar con más sol.",
+}
+_CLOTH_OFF_SEASON = (
+    "Fuera del verano la media sombra le quita demasiada luz: sacala hasta que "
+    "vuelva el calor o movel{g} a un lugar con más sol."
+)
+
+
+def _obstacle_issues(space: Space) -> list[Issue]:
+    """Per plant under hand-drawn shade: too little sun, or a shade cloth
+    that helps through the summer heat (a plus in Cuyo, not only a loss)."""
+    out: list[Issue] = []
+    summer = is_summer(space)
+    by_id = {o.id: o for o in space.obstacles}
+    for p in space.placements:
+        sh = sun_hours_at(space, p.x_cm, p.y_cm)
+        if not sh.covered_by:
+            continue
+        need_min, _ideal = sun_needs(p.plant)
+        eff = sh.effective
+        over = [by_id[i] for i in sh.covered_by]
+        if eff < need_min:
+            # the shade that takes the most sun names the fix
+            def lost(o, start=sh.start, end=sh.end):
+                hours = max(0, min(o.to_hour, end) - max(o.from_hour, start))
+                return hours * o.blocks_pct
+
+            worst = max(over, key=lost)
+            if worst.kind == "cloth" and not summer:
+                tail = _CLOTH_OFF_SEASON.format(g=_gx(p))
+            else:
+                tail = _MOVE_OUT.get(worst.kind, _MOVE_OUT["wall"]).format(g=_gx(p))
+            msg = (
+                f"{_The(p)} necesita {_hours(need_min)} h de sol y acá le llegan "
+                f"unas {_hours(eff)}. {tail}"
+            )
+            out.append(
+                Issue(
+                    kind="low_sun",
+                    severity=SEVERITY_CRIT if eff < need_min / 2 else SEVERITY_WARN,
+                    placement_ids=(p.id, p.id),
+                    confidence=CONF_ESTIMATED,
+                    type_label="Poco sol",
+                    message_key="issues.low_sun",
+                    params={
+                        "plant": _The(p),
+                        "min_h": _hours(need_min),
+                        "effective_h": _hours(eff),
+                        "shade_kind": worst.kind,
+                    },
+                    message=msg,
+                )
+            )
+            continue
+        cloth_pcts = [o.blocks_pct for o in over if o.kind == "cloth"]
+        if (
+            summer
+            and sh.under_cloth
+            and cloth_pcts
+            and (p.plant.sun != "full" or max(cloth_pcts) <= 50)
+        ):
+            msg = (
+                f"{_The(p)} está bajo la media sombra: en verano l{_gx(p)} protege del "
+                f"sol más fuerte y le siguen llegando unas {_hours(eff)} h de sol, "
+                "le alcanza."
+            )
+            out.append(
+                Issue(
+                    kind="shade_helps",
+                    severity=SEVERITY_GOOD,
+                    placement_ids=(p.id, p.id),
+                    confidence=CONF_ESTIMATED,
+                    type_label="Sombra que ayuda",
+                    message_key="issues.shade_helps",
+                    params={"plant": _The(p), "effective_h": _hours(eff)},
+                    message=msg,
+                )
+            )
     return out
 
 
