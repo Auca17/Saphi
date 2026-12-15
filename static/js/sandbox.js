@@ -1850,7 +1850,7 @@ async function openPlant(uid) {
     ${sheetData ? `<div class="sheet-art">${sheetData.art}</div>` : ""}
     <div class="facts">${keyFactsHTML(sheetData?.plant || c, p)}</div>
     ${sheetData && sheetData.growth ? `<p class="grow-line">${icon("sprout", "sm")}${esc(sheetData.growth)}</p>` : ""}
-    ${sheetData && sheetData.plant.toxicity_note ? `<div class="issue crit tox-note">${icon("alert")}<div class="grow"><b>${esc(sheetData.plant.toxic_label || "Cuidado")}</b><span>${esc(sheetData.plant.toxicity_note)}</span></div></div>` : ""}
+    ${sheetData && sheetData.plant.toxicity_note ? `<div class="issue ${sheetData.plant.toxic_label ? "crit" : "warn"} tox-note">${icon("alert")}<div class="grow"><b>${esc(sheetData.plant.toxic_label || "Qué parte es tóxica")}</b><span>${esc(sheetData.plant.toxicity_note)}</span></div></div>` : ""}
     <div id="sun-here-box">${sunHereHTML(uid)}</div>
     ${sheetData ? `<div class="strip" role="img" aria-label="Etapa actual: ${esc(sheetData.stage_label)}">${sheetData.strip}</div>` : ""}
     <div class="issues" id="plant-issues" aria-label="Vecinos y suelo"></div>

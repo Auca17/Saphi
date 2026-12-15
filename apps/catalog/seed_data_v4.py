@@ -134,7 +134,6 @@ EXTRA = {
     },
     "Solanum lycopersicum": {
         "sun": (6, 8, True),
-        "pets": True,
         "note": SOLANINE_NOTE,
         "sensitive": True,
     },
@@ -175,7 +174,6 @@ EXTRA = {
     "Capsicum baccatum": {"sun": (6, 8, True), "sensitive": True},
     "Solanum melongena": {
         "sun": (6, 8, True),
-        "pets": True,
         "note": SOLANINE_NOTE,
         "sensitive": True,
     },
@@ -469,8 +467,6 @@ PLANTS_V4 = [
         ("fao_salt", "mapa_chlorosis"),
         {
             "sun": (8, 10, True),
-            "people": True,
-            "pets": True,
             "note": KERNEL_NOTE,
             "toxicity_src": KERNEL_SRC,
         },
@@ -492,8 +488,6 @@ PLANTS_V4 = [
         ("fao_salt", "mapa_chlorosis"),
         {
             "sun": (8, 10, True),
-            "people": True,
-            "pets": True,
             "note": KERNEL_NOTE,
             "toxicity_src": KERNEL_SRC,
         },
@@ -516,8 +510,6 @@ PLANTS_V4 = [
         ("fao_salt",),
         {
             "sun": (6, 8, False),
-            "people": True,
-            "pets": True,
             "note": KERNEL_NOTE,
             "toxicity_src": KERNEL_SRC,
         },
@@ -566,7 +558,6 @@ PLANTS_V4 = [
         "sources": [SOURCES["uc_placer"], SOURCES["fao_salt"]],
         "v4": {
             "sun": (6, 8, True),
-            "pets": True,
             "note": "Las hojas, los tallos y las papas verdes caen mal si se comen.",
             "sensitive": True,
         },

@@ -118,7 +118,8 @@ class TestPayloads:
         sp = _space(auth.user)
         pl = Placement.objects.create(space=sp, plant=plant("durazno"), x_cm=200, y_cm=300)
         data = auth.get(reverse("api-placement-sheet", args=[sp.pk, pl.pk])).json()
-        assert data["plant"]["toxic_label"] == "Tóxica para chicos y mascotas"
+        # demo-v5 S8: a fruit tree names its toxic part without the label
+        assert data["plant"]["toxic_label"] == ""
         assert "carozo" in data["plant"]["toxicity_note"]
 
     def test_safe_plant_sheet_has_no_toxicity(self, auth):
@@ -127,11 +128,10 @@ class TestPayloads:
         data = auth.get(reverse("api-placement-sheet", args=[sp.pk, pl.pk])).json()
         assert data["plant"]["toxic_label"] == "" and data["plant"]["toxicity_note"] == ""
 
-    def test_toxic_overhang_reaches_the_plan(self, auth):
+    def test_fruit_tree_over_a_crop_does_not_cry_toxic(self, auth):
+        # demo-v5 S8: a peach is food; only labelled toxic trees warn
         sp = _space(auth.user)
         Placement.objects.create(space=sp, plant=plant("durazno"), x_cm=200, y_cm=300)
         Placement.objects.create(space=sp, plant=plant("lechuga"), x_cm=260, y_cm=300)
         data = auth.get(reverse("api-space", args=[sp.pk])).json()
-        (it,) = [i for i in data["issues"] if i["kind"] == "toxic_overhang"]
-        assert it["type"] == "Cuidado al cosechar"
-        assert "mezclarse con la cosecha" in it["text"]
+        assert not [i for i in data["issues"] if i["kind"] == "toxic_overhang"]

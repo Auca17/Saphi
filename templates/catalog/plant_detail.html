@@ -64,9 +64,11 @@
     <h2>{% translate "Ojo con" %}</h2>
     <div class="issues">
       {% if plant.toxicity_note %}
-      <div class="issue crit">
+      {% comment %}A plant we eat names its toxic part calmly (warn), without
+         the red "Tóxica" label that ornamentals carry.{% endcomment %}
+      <div class="issue {% if plant.toxic_label %}crit{% else %}warn{% endif %}">
         <svg class="ic" aria-hidden="true"><use href="#i-alert"/></svg>
-        {% translate "Cuidado" as careful %}<div class="grow"><b>{{ plant.toxic_label|default:careful }}</b> <span>{{ plant.toxicity_note }}</span></div>
+        {% translate "Qué parte es tóxica" as part %}<div class="grow"><b>{{ plant.toxic_label|default:part }}</b> <span>{{ plant.toxicity_note }}</span></div>
       </div>
       {% endif %}
       {% for note in root_notes %}

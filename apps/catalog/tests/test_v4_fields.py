@@ -57,10 +57,16 @@ class TestToxicity:
         assert a.toxic_people and a.toxic_pets
         assert a.toxicity_note
 
-    def test_hydrangea_and_tomato_leaves_are_for_pets(self):
-        for slug in ("hortensia", "tomate", "berenjena"):
+    def test_hydrangea_is_for_pets(self):
+        p = plant("hortensia")
+        assert p.toxic_pets and not p.toxic_people
+        assert p.toxicity_note
+
+    def test_tomato_and_eggplant_leaves_are_a_note(self):
+        # demo-v5 S8: plants we eat name the toxic part without a flag
+        for slug in ("tomate", "berenjena"):
             p = plant(slug)
-            assert p.toxic_pets and not p.toxic_people, slug
+            assert not p.toxic_pets and not p.toxic_people, slug
             assert p.toxicity_note, slug
 
     def test_plain_food_plants_are_not_flagged(self):

@@ -48,10 +48,12 @@ class TestToxicity:
         assert "Tóxica para chicos y mascotas" in html
         assert "Los frutos (bolitas amarillas) son tóxicos" in html
 
-    def test_tomato_leaves_warn_for_pets_only(self, client):
+    def test_tomato_leaves_get_a_note_not_a_label(self, client):
+        # demo-v5 S8: plants we eat name the toxic part without the label
         html = sheet(client, "tomate")
-        assert "Tóxica para mascotas" in html
-        assert "chicos" not in html
+        assert "Tóxica" not in html
+        assert "Qué parte es tóxica" in html
+        assert "Las hojas y los tallos (no el fruto maduro)" in html
 
     def test_catalog_card_shows_the_warning(self, client):
         html = client.get("/catalogo/", {"q": "paraíso"}).content.decode()
