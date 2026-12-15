@@ -204,7 +204,16 @@ def sun_hours_at(space: Space, x: float, y: float) -> SunHours:
     a shade cloth over the point lets its pass-through share in."""
     start, end = daylight_window(space)
     solids = [o for o in space.obstacles if o.solid and o.height_cm > 0]
-    cloths = [o for o in space.obstacles if not o.solid and o.covers(x, y)]
+    # A solid object with no height but its own hours is an S7-style static
+    # patch (the ground it shades, those hours): kept so older callers that
+    # build Obstacles that way still read the same. It blocks like a cloth
+    # of its blocks_pct (100 for solid kinds).
+    legacy = [
+        o
+        for o in space.obstacles
+        if o.solid and o.height_cm <= 0 and (o.from_hour, o.to_hour) != (0, 24)
+    ]
+    cloths = [o for o in (*legacy, *(o for o in space.obstacles if not o.solid)) if o.covers(x, y)]
     lost: dict[str, float] = {}
     light = []
     blocker: list[str | None] = []

@@ -148,6 +148,15 @@ class TestShadowMovesWithTheSun:
         # low winter sun slips under the eave
         assert sun_hours_at(shaded_space([], [roof], today=WINTER_DAY), 300, 300).effective == 10
 
+    def test_a_heightless_wall_with_hours_is_a_static_patch(self):
+        # S7-style obstacle (no height, its own hours): still read as before
+        old = Obstacle(
+            id="w0", kind="wall", x_cm=0, y_cm=0, width_cm=200, length_cm=200,
+            from_hour=0, to_hour=19,
+        )  # fmt: skip
+        h = sun_hours_at(shaded_space([], [old]), 100, 100)
+        assert h.effective == 2 and h.covered_by == ("w0",)
+
     def test_no_height_no_shadow(self):
         h = sun_hours_at(shaded_space([], [wall(height=0)], today=WINTER_DAY), 300, 330)
         assert h.effective == 10
