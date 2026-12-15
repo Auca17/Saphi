@@ -187,6 +187,7 @@ def roots_payload(space: Space) -> dict:
                 "root_depth_cm": pl.plant.root_depth_cm_max or 40,
                 "root_spread_cm": pl.plant.root_spread_cm_max or 40,
                 "root_type": pl.plant.get_root_type_display(),
+                "root_kind": pl.plant.root_type,  # drawing style (S4)
                 "frag": frag,
                 "color": pl.plant.color,
                 "h": pl.h,

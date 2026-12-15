@@ -18,6 +18,7 @@ from .miniplan import mini_plan_svg
 from .models import CareTaskState, Space
 from .serializers import space_state
 from .timeline import harvest_summary, timeline_rows
+from .validation import HINT_DEPTH, HINT_SIDE, space_form
 
 _KIND_META = {
     Space.Kind.GARDEN: {"nav": "jardin", "title": _("Jardín"), "example": GARDEN_NAME},
@@ -25,11 +26,13 @@ _KIND_META = {
 }
 
 
-def space_list(request, kind):
+def space_list(request, kind, form=None, status=200):
     """Render one tab's space list; called from apps.core's jardin/cosecha.
 
     The Cosecha tab also renders the harvest timeline and the per-space
-    'Cosechas' season summary for every harvest space (PRD CR-11)."""
+    'Cosechas' season summary for every harvest space (PRD CR-11).
+    `form` carries a rejected 'Otro espacio' post back into the page
+    (values + per-field errors) so the problem shows inline."""
     meta = _KIND_META[kind]
     spaces = list(
         request.user.spaces.filter(kind=kind)
@@ -59,7 +62,11 @@ def space_list(request, kind):
             "timelines": timelines,
             "today": timezone.localdate(),
             "example_name": meta["example"],
+            "form": form or {"values": {}, "errors": {}},
+            "hint_side": HINT_SIDE,
+            "hint_depth": HINT_DEPTH,
         },
+        status=status,
     )
 
 
@@ -118,25 +125,14 @@ def space_create(request):
     kind = request.POST.get("kind")
     if kind not in _KIND_META:
         return HttpResponseBadRequest("kind")
-    name = request.POST.get("name", "").strip()[:60]
-    try:
-        width_cm = round(float(request.POST.get("w_m", "").replace(",", ".")) * 100)
-        length_cm = round(float(request.POST.get("l_m", "").replace(",", ".")) * 100)
-    except ValueError:
-        return HttpResponseBadRequest("dimensions")
-    if not name or not (30 <= width_cm <= 10000) or not (30 <= length_cm <= 10000):
-        return HttpResponseBadRequest("invalid space")
-    depth = request.POST.get("depth_cm", "").strip()
-    orientation = request.POST.get("orientation")
-    space = Space.objects.create(
-        user=request.user,
-        kind=kind,
-        name=name,
-        width_cm=width_cm,
-        length_cm=length_cm,
-        depth_cm=int(depth) if depth and depth.isdigit() and int(depth) <= 300 else None,
-        orientation_deg=int(orientation) if orientation and orientation.isdigit() else 0,
-    )
+    values, errors = space_form(request.POST)
+    if errors:
+        # Same page, same form, open, with the message under each bad
+        # field — never a bare 400 body (S1).
+        return space_list(
+            request, kind, form={"values": request.POST, "errors": errors}, status=400
+        )
+    space = Space.objects.create(user=request.user, kind=kind, **values)
     return redirect("sandbox", pk=space.pk)
 
 

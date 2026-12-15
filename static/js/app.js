@@ -481,6 +481,100 @@
     onScroll();
   });
 
+  /* --- Theme toggle (S5) ---------------------------------------------- */
+  // Perfil > Apariencia: flips data-mode live (body/glass ease over .6 s)
+  // and stores the choice under the same key base.html reads pre-paint.
+
+  document.addEventListener("DOMContentLoaded", function () {
+    var box = document.getElementById("theme-setting");
+    if (!box) return;
+    var root = document.documentElement;
+    function sync() {
+      box.querySelectorAll("[data-mode-set]").forEach(function (b) {
+        b.setAttribute("aria-pressed", String(b.dataset.modeSet === root.dataset.mode));
+      });
+    }
+    box.hidden = false;
+    sync();
+    box.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-mode-set]");
+      if (!b) return;
+      root.dataset.mode = b.dataset.modeSet;
+      try { localStorage.setItem("saphi-mode", b.dataset.modeSet); } catch (err) { /* private mode: this page only */ }
+      sync();
+    });
+  });
+
+  /* --- Inline form check (S1) ----------------------------------------- */
+  // Forms marked data-validate check their [data-msg] inputs before they
+  // leave the page: the message lands under the field (warn-tinted), the
+  // first bad field takes focus. The server re-checks and re-renders the
+  // same markup, so the no-JS path looks identical. Delegated on document
+  // so JS-rendered forms (the sandbox Detalles sheet) get it too.
+
+  var MSG_NUMBER = "Escribí un número, por ejemplo 3,5.";
+
+  function fieldError(inp, msg) {
+    var field = inp.closest(".field");
+    var err = document.getElementById(inp.id + "-err");
+    if (field) field.classList.toggle("invalid", !!msg);
+    if (msg) {
+      inp.setAttribute("aria-invalid", "true");
+      if (err) inp.setAttribute("aria-describedby", err.id);
+    } else {
+      inp.removeAttribute("aria-invalid");
+      inp.removeAttribute("aria-describedby");
+    }
+    if (err) { err.textContent = msg || ""; err.hidden = !msg; }
+  }
+  window.SaphiFieldError = fieldError;
+
+  function fieldCheck(inp) {
+    var v = inp.value.trim();
+    var msg = "";
+    if (!v) {
+      if (inp.required) msg = inp.dataset.msg;
+    } else if (inp.dataset.min != null) {
+      var n = Number(v.replace(",", "."));
+      if (!isFinite(n) || (inp.hasAttribute("data-int") && !/^\d+$/.test(v))) msg = MSG_NUMBER;
+      else if (n < +inp.dataset.min || n > +inp.dataset.max) msg = inp.dataset.msg;
+    }
+    fieldError(inp, msg);
+    return !msg;
+  }
+
+  function nudge(el) {
+    if (reduced || !el) return;
+    el.classList.remove("nudge");
+    void el.offsetWidth; // restart the one-shot shake
+    el.classList.add("nudge");
+  }
+
+  document.addEventListener("submit", function (e) {
+    var form = e.target;
+    if (!form.matches || !form.matches("form[data-validate]")) return;
+    var first = null;
+    form.querySelectorAll("[data-msg]").forEach(function (inp) {
+      if (!fieldCheck(inp) && !first) first = inp;
+    });
+    if (!first) return;
+    e.preventDefault();
+    var box = first.closest("details");
+    if (box) box.open = true;
+    first.focus();
+    nudge(first.closest(".field"));
+  });
+  // Fixing a flagged field clears its message as you type; leaving a
+  // filled field checks it right away.
+  document.addEventListener("input", function (e) {
+    var inp = e.target;
+    if (inp.matches && inp.matches("form[data-validate] [data-msg]") && inp.getAttribute("aria-invalid")) fieldCheck(inp);
+  });
+  document.addEventListener("focusout", function (e) {
+    var inp = e.target;
+    if (inp.matches && inp.matches("form[data-validate] [data-msg]") && inp.value.trim()) fieldCheck(inp);
+  });
+
   /* --- Tour: word-by-word blur-in, slide direction -------------------- */
 
   document.addEventListener("DOMContentLoaded", function () {
