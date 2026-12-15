@@ -453,8 +453,6 @@ _PAPA_FACE = (
     (-2, 26, 10),
     (12, 24, 35),
     (24, 14, 70),
-    (-8, 12, -20),
-    (8, 12, 25),
 )
 
 
@@ -486,7 +484,7 @@ def _papa(sp, p, stage, out, cls, rng):
         tips.append((x, y, a))
         # one compound leaf per stem: terminal leaflet plus two pairs
         specs.append((x, y, a, 10 * sc, 6.4 * sc))
-        for t, ln_ in ((0.8, 7.5), (0.6, 6.5)):
+        for t, ln_ in ((0.74, 7.5),):
             mx, my = CX + (x - CX) * t, SY + (y - SY) * t - 4 * sc * t
             specs += [(mx, my, a - 70, ln_ * sc, 4.4 * sc), (mx, my, a + 70, ln_ * sc, 4.4 * sc)]
     out.line(p.stem, stems, 1.5)
@@ -498,7 +496,7 @@ def _papa(sp, p, stage, out, cls, rng):
     heads = Ink()
     if stage == "flor":
         for x, y, _a in tips[1:-1:2]:
-            for dx, dy in ((-3.4, -6), (3, -7.4), (0, -10.6)):
+            for dx, dy in ((-3, -6.4), (2.6, -9)):
                 _star(heads, p.fl, p.fl_d, x + dx, y + dy, 3.1, ang=rng(0, 70), inner=0.5)
                 heads.dots("#E8C43A", [(x + dx, y + dy)], 0.9)
     elif ripe:
