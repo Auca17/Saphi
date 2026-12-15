@@ -19,11 +19,12 @@ passionflower, tomato) and mounded crowns for trees and shrubs
 """
 
 import math
+import re
 import zlib
 from functools import cache
 
 from saphi_art.descriptors import STAGES, Species, get_species
-from saphi_art.parts import N, leaf
+from saphi_art.parts import LEAF_PATHS, N, leaf
 
 TOP_D = 64  # viewBox is 0 0 64 64, plant centered on 32,32
 _C = TOP_D / 2
@@ -63,16 +64,135 @@ def _resolve(shape: str) -> str:
     return {"pinnate": "feathery"}.get(shape, shape)
 
 
-def _tleaf(sp: Species, shape: str, x: float, y: float, ang: float, s: float) -> str:
-    if shape == "trifoliate":
-        tr = f'transform="translate({N(x)} {N(y)})rotate({N(ang)})scale({N(s)})"'
-        return (
-            f'<g fill="{sp.leaf_color}" {tr}>'
-            '<circle cx="-2.8" cy="-4.4" r="2.8"/>'
-            '<circle cx="2.8" cy="-4.4" r="2.8"/>'
-            '<circle cy="-6.6" r="3"/></g>'
-        )
-    return leaf(_resolve(shape), sp.leaf_color, x, y, ang, s)
+_TOK = re.compile(r"[A-Za-z]|-?\d*\.?\d+")
+_PAIRS = {"M": 1, "L": 1, "Q": 2, "C": 3}
+
+
+def _bake(d: str, x: float, y: float, ang: float, s: float) -> str:
+    """A local leaf path (absolute M/L/Q/C/H/V/Z) with its
+    translate-rotate-scale baked into the coordinates, written with
+    relative segments (``l``/``q``/``c``): one short ``d`` per leaf instead
+    of the full shape plus a transform attribute, so a ring of leaves
+    merges into a single ``<path>`` (see ``_merge``)."""
+    ca, sa = math.cos(math.radians(ang)) * s, math.sin(math.radians(ang)) * s
+    out: list[str] = []
+    cmd, nums = "M", []
+    cur = (0.0, 0.0)  # current point in the leaf's local frame
+    last = start = (0.0, 0.0)  # rounded absolute pen position, subpath start
+
+    def ab(px: float, py: float) -> tuple[float, float]:
+        return float(N(x + px * ca - py * sa)), float(N(y + px * sa + py * ca))
+
+    def seg(c: str, pts: list[tuple[float, float]]) -> None:
+        nonlocal last, start
+        absolute = [ab(*q) for q in pts]
+        if c == "M":
+            out.append(f"M{N(absolute[0][0])} {N(absolute[0][1])}")
+            last = start = absolute[0]
+            return
+        rel = " ".join(f"{N(px - last[0])} {N(py - last[1])}" for px, py in absolute)
+        out.append(c.lower() + rel)
+        last = absolute[-1]
+
+    def flush() -> None:
+        nonlocal cur
+        if cmd in ("H", "V"):
+            for v in nums:
+                cur = (v, cur[1]) if cmd == "H" else (cur[0], v)
+                seg("L", [cur])
+            return
+        k = _PAIRS.get(cmd, 1)
+        for i in range(0, len(nums) - 2 * k + 1, 2 * k):
+            pts = [(nums[i + j], nums[i + j + 1]) for j in range(0, 2 * k, 2)]
+            seg("L" if cmd == "M" and i else cmd, pts)
+            cur = pts[-1]
+
+    for tok in _TOK.findall(d):
+        if tok.isalpha():
+            if nums:
+                flush()
+            if tok in "Zz":
+                out.append("z")
+                last = start
+            cmd, nums = tok.upper(), []
+        else:
+            nums.append(float(tok))
+    if nums:
+        flush()
+    # "0.4" -> ".4" and " -" -> "-": the shortest path text SVG accepts
+    return _LEAD0.sub(".", "".join(out)).replace(" -", "-")
+
+
+_LEAD0 = re.compile(r"(?<![\d.])0\.")
+
+
+def _edge(color: str) -> str:
+    """Leaf outline: the leaf's own color in shadow, so overlapping leaves
+    read as layers instead of one flat blot."""
+    return _shade(color, 0.62)
+
+
+def _tleaf(
+    sp: Species, shape: str, x: float, y: float, ang: float, s: float, color: str | None = None
+) -> str:
+    c = color or sp.leaf_color
+    shape = _resolve(shape)
+    path = _TOP_PATHS.get(shape) or LEAF_PATHS.get(shape)
+    if path is None:
+        return leaf(shape, c, x, y, ang, s)
+    d = _bake(path, x, y, ang, s)
+    if shape in _STROKED:
+        # one width per ring (rounded) so a ring still merges into one path
+        return f'<path d="{d}" fill="none" stroke="{c}" stroke-width="{N(round(s * 4.5) / 5)}"/>'
+    return f'<path d="{d}" fill="{c}" stroke="{_edge(c)}" stroke-width=".5"/>'
+
+
+# top-view-only outlines: a clover for trifoliate leaves; a spoon on its
+# stalk (spinach); a deeply cut, ladder-like leaf (rocket); a broad leaf
+# with a long stalk (beet); a heart with pointed lobes (cucumber); a pair
+# of round leaflets (pea)
+_TOP_PATHS = {
+    "trifoliate": "M0 0Q-6-2-5.4-5.6Q-3.6-8-1-6Q-1.6-9.6 0-9.6Q1.6-9.6 1-6Q3.6-8 5.4-5.6Q6-2 0 0Z",
+    "spoon": "M-.6 0L-.7-5Q-5-6-4.6-10.6Q-3.6-14.6 0-14.6Q3.6-14.6 4.6-10.6Q5-6 .7-5L.6 0Z",
+    "runcinate": "M-.6 0L-.9-3-2.8-2.8-1.5-5.2-3.5-5.8-1.9-8.4-3.4-9.8-1.9-12.4Q-1.5-15.6 0-16"
+    "Q1.5-15.6 1.9-12.4L3.4-9.8 1.9-8.4 3.5-5.8 1.5-5.2 2.8-2.8.9-3 .6 0Z",
+    "chard": "M-.7 0L-.8-6Q-5.4-7-5.4-12Q-4.8-17 0-17.6Q4.8-17 5.4-12Q5.4-7 .8-6L.7 0Z",
+    "heart": "M0 0Q-3-1-6.4-2.4L-4.6-5.4-7.2-8.6-3.6-9Q-2.4-12.6 0-14Q2.4-12.6 3.6-9"
+    "L7.2-8.6 4.6-5.4 6.4-2.4Q3-1 0 0Z",
+    "pair": "M0 0Q-4.6-.6-5-3.6Q-4.6-6.6-1.4-5.4L-.4-2.6ZM0 0Q4.6-.6 5-3.6Q4.6-6.6 1.4-5.4L.4-2.6Z",
+    # a fine frond: a midrib with four pairs of pinnae, drawn as a stroke
+    "feathery": "M0 0V-18M0-3-3-6M0-3 3-6M0-7-3-10M0-7 3-10M0-11-2.4-14M0-11 2.4-14M0-14-1.8-17"
+    "M0-14 1.8-17",
+}
+_STROKED = {"feathery"}
+_LEAF_LEN.update(
+    {"trifoliate": 9.6, "spoon": 14.6, "runcinate": 16, "chard": 17.6, "heart": 14, "pair": 6}
+)
+
+_PATH = re.compile(r'<path d="([^"]*)"([^>]*)/>')
+
+
+def _merge(svg: str) -> str:
+    """Join consecutive ``<path>`` elements that share every attribute but
+    ``d`` (same fill, stroke...) into one element: same pixels, a fraction
+    of the markup."""
+    out: list[str] = []
+    last_attrs = None
+    pos = 0
+    for m in _PATH.finditer(svg):
+        if m.start() != pos:  # something else sits between: no merge across it
+            out.append(svg[pos : m.start()])
+            last_attrs = None
+        d, attrs = m.group(1), m.group(2)
+        if attrs == last_attrs:
+            prev = out.pop()
+            out.append(prev[: prev.index('"', 9)] + d + prev[prev.index('"', 9) :])
+        else:
+            out.append(m.group(0))
+            last_attrs = attrs
+        pos = m.end()
+    out.append(svg[pos:])
+    return "".join(out)
 
 
 def _rng(key: str, salt: str):
@@ -107,16 +227,21 @@ def _ring(
     shape: str | None = None,
     a0: float = 0.0,
     arc: float = 360.0,
+    tone: float = 1.0,
 ) -> str:
-    """Leaves radiating outward, bases at ``base_r`` from center."""
+    """Leaves radiating outward, bases at ``base_r`` from center.
+
+    ``tone`` shades the ring: outer rings sit lower and darker, inner rings
+    catch more light — the plant reads as a mound, not a flat stamp."""
     u = _rng(sp.key, salt)
     sh = shape or sp.leaf_shape
+    color = _shade(sp.leaf_color, tone) if tone != 1.0 else sp.leaf_color
     out = []
     for i in range(n):
         a = a0 + i * arc / n + u(-13, 13)
         rad = math.radians(a)
         x, y = _C + base_r * math.cos(rad), _C + base_r * math.sin(rad)
-        out.append(_tleaf(sp, sh, x, y, a + 90 + u(-9, 9), size * u(0.85, 1.12)))
+        out.append(_tleaf(sp, sh, x, y, a + 90 + u(-9, 9), size * u(0.85, 1.12), color))
     return "".join(out)
 
 
@@ -137,22 +262,76 @@ def _accent_color(sp: Species, stage: str) -> str | None:
     return None
 
 
+# flowers that read as open petals from above; the rest (spikes, umbels,
+# whorls, globes...) are clusters of small florets and stay dots
+_OPEN_FLOWERS = {"star", "cup", "trumpet", "complex", "pea"}
+
+
 def _accents(sp: Species, stage: str) -> str:
-    """Small fruit/flower spots scattered on the canopy."""
+    """Seasonal accents on the canopy: open flowers while flowering (tiny
+    spikes and umbels stay dots), fruit with a glint at harvest, and the
+    shoulder of a root crop peeking out of the soil at its center."""
     color = _accent_color(sp, stage)
     if color is None:
         return ""
     u = _rng(sp.key, f"acc:{stage}")
-    n = 4
-    dots = []
-    for i in range(n):
-        a = math.radians(i * 360 / n + u(-28, 28))
-        r = u(11, 17)
-        dots.append(
-            f'<circle cx="{N(_C + r * math.cos(a))}" cy="{N(_C + r * math.sin(a))}"'
-            f' r="{N(u(2.4, 3.1))}"/>'
+    fruit = stage == "fruto" and sp.fruit_shape in _FRUITY
+    if fruit and sp.fruit_shape in ("root-shoulder", "bulb-shoulder"):
+        r = 6.2
+        return (
+            f'<circle cx="{N(_C)}" cy="{N(_C)}" r="{N(r)}" fill="{color}"'
+            f' stroke="{_shade(color, 0.6)}" stroke-width=".8"/>'
+            f'<circle cx="{N(_C - 2)}" cy="{N(_C - 2.2)}" r="1.6" fill="{_shade(color, 1.45)}"/>'
         )
-    return f'<g fill="{color}">{"".join(dots)}</g>'
+    spots = []
+    for i in range(4):
+        a = math.radians(i * 90 + u(-28, 28))
+        rr = u(11, 17)
+        spots.append((_C + rr * math.cos(a), _C + rr * math.sin(a), u(2.4, 3.1)))
+    if fruit and sp.fruit_shape in ("elongated", "pod"):
+        body = "".join(
+            f'<ellipse cx="{N(x)}" cy="{N(y)}" rx="{N(r * 1.7)}" ry="{N(r * 0.62)}"'
+            f' transform="rotate({N(u(0, 180))} {N(x)} {N(y)})"/>'
+            for x, y, r in spots
+        )
+        return f'<g fill="{color}" stroke="{_shade(color, 0.6)}" stroke-width=".6">{body}</g>'
+    if fruit:
+        body = "".join(f'<circle cx="{N(x)}" cy="{N(y)}" r="{N(r)}"/>' for x, y, r in spots)
+        glint = "".join(
+            f'<circle cx="{N(x - r * 0.35)}" cy="{N(y - r * 0.38)}" r="{N(r * 0.34)}"/>'
+            for x, y, r in spots[:2]
+        )
+        return (
+            f'<g fill="{color}" stroke="{_shade(color, 0.6)}" stroke-width=".6">{body}</g>'
+            f'<g fill="{_shade(color, 1.5)}">{glint}</g>'
+        )
+    if sp.flower_shape in ("mophead", "globe"):
+        # round heads of tiny florets: a pom-pom with a lit side
+        heads = "".join(f'<circle cx="{N(x)}" cy="{N(y)}" r="{N(r)}"/>' for x, y, r in spots)
+        lit = "".join(
+            f'<circle cx="{N(x - r * 0.3)}" cy="{N(y - r * 0.3)}" r="{N(r * 0.45)}"/>'
+            for x, y, r in spots
+        )
+        return f'<g fill="{_shade(color, 0.8)}">{heads}</g><g fill="{_shade(color, 1.3)}">{lit}</g>'
+    if sp.flower_shape not in _OPEN_FLOWERS:
+        dots = "".join(
+            f'<circle cx="{N(x + dx)}" cy="{N(y + dy)}" r="{N(r * 0.55)}"/>'
+            for x, y, r in spots
+            for dx, dy in ((0, 0), (1.9, 1.4))
+        )
+        return f'<g fill="{color}">{dots}</g>'
+    # an open flower: a ring of five round petals (a dashed, round-capped
+    # stroke) around a warm eye — a few bytes per flower
+    rr = sum(r for _, _, r in spots) / len(spots) * 0.62
+    circ = 2 * math.pi * rr
+    ring = "".join(f'<circle cx="{N(x)}" cy="{N(y)}" r="{N(rr)}"/>' for x, y, _ in spots)
+    eye = "#8A5A10" if color.upper() in ("#F2D84A", "#E8C43A", "#F2C14E") else "#E8C43A"
+    centers = "".join(f'<circle cx="{N(x)}" cy="{N(y)}" r="{N(rr * 0.55)}"/>' for x, y, _ in spots)
+    return (
+        f'<g fill="none" stroke="{color}" stroke-width="{N(rr * 1.5)}" stroke-linecap="round"'
+        f' stroke-dasharray="{N(circ / 5 * 0.3)} {N(circ / 5 * 0.7)}">{ring}</g>'
+        f'<g fill="{eye}">{centers}</g>'
+    )
 
 
 def _rosette(sp: Species) -> str:
@@ -166,7 +345,7 @@ def _rosette(sp: Species) -> str:
 def _cushion(sp: Species) -> str:
     """Low dense mound of fine needles (lavender): a solid-textured dome."""
     dark = _shade(sp.leaf_color, 0.82)
-    dome = f'<circle cx="{N(_C)}" cy="{N(_C)}" r="17" fill="{dark}"/>'
+    dome = f'<circle cx="{N(_C)}" cy="{N(_C)}" r="15" fill="{dark}"/>'
     outer = _ring(sp, 11, 14, _leaf_size(sp, 29, 14), "c1")
     mid = _ring(sp, 7, 8, _leaf_size(sp, 22, 8), "c2", a0=16)
     inner = _ring(sp, 4, 3, _leaf_size(sp, 14, 3), "c3", a0=40)
@@ -277,21 +456,36 @@ def _vine(sp: Species) -> str:
     """Climbing/sprawling habit: leaves scattered along an opening spiral."""
     u = _rng(sp.key, "vine")
     out = []
-    n = 8
+    n = 10 if sp.leaf_shape == "lobed" else 12
     for i in range(n):
         a = i * 137.5  # golden angle keeps the spiral organic
-        r = 4 + i * 3.1
+        r = 4 + i * 1.8
         rad = math.radians(a)
         x, y = _C + r * math.cos(rad), _C + r * math.sin(rad)
-        size = (0.9 + i * 0.09) * 15 / _LEAF_LEN.get(_resolve(sp.leaf_shape), 14)
-        out.append(_tleaf(sp, sp.leaf_shape, x, y, a + 90 + u(-25, 25), size * u(0.9, 1.1)))
+        # leaves grow along the spiral but their tips stay inside the box
+        size = min(0.8 + i * 0.05, (30 - r) / 9) * 13 / _LEAF_LEN.get(_resolve(sp.leaf_shape), 14)
+        tone = 0.82 + i * 0.035
+        out.append(
+            _tleaf(
+                sp,
+                sp.leaf_shape,
+                x,
+                y,
+                a + 90 + u(-25, 25),
+                size * u(0.9, 1.1),
+                _shade(sp.leaf_color, tone),
+            )
+        )
     return "".join(out)
 
 
 def _canopy(sp: Species) -> str:
-    """Mounded crown (trees, shrubs, veg bushes): lobed disc + rim leaflets."""
+    """Mounded crown (trees, shrubs, veg bushes) seen from above, lit from
+    the upper left: a shadowed underside, the crown's lobes, a few sunlit
+    clumps on top and the rim leaves breaking its outline. No dark hole in
+    the middle — a crown is highest, and lightest, at its center."""
     u = _rng(sp.key, "can")
-    lite, deep = _shade(sp.leaf_color, 1.14), _shade(sp.leaf_color, 0.76)
+    lite, deep = _shade(sp.leaf_color, 1.12), _shade(sp.leaf_color, 0.66)
     n_lobes = {"round": 6, "spread": 7, "airy": 4}.get(sp.crown, 6)
     squish = "scale(1.7 .34)" if sp.crown == "spread" else ""
     lobes = []
@@ -303,9 +497,13 @@ def _canopy(sp: Species) -> str:
             r, rr = u(10, 14), u(11, 14)
         else:
             r, rr = u(11, 14), u(12, 15)
-        lobes.append(
-            f'<circle cx="{N(_C + r * math.cos(a))}" cy="{N(_C + r * math.sin(a))}" r="{N(rr)}"/>'
+        lobes.append((_C + r * math.cos(a), _C + r * math.sin(a), rr))
+
+    def discs(pts, dx=0.0, dy=0.0, k=1.0):
+        return "".join(
+            f'<circle cx="{N(x + dx)}" cy="{N(y + dy)}" r="{N(rr * k)}"/>' for x, y, rr in pts
         )
+
     if sp.leaf_shape == "trifoliate":
         rim_shape = "trifoliate"
     elif sp.leaf_shape == "pinnate":
@@ -317,9 +515,25 @@ def _canopy(sp: Species) -> str:
     rim_n, rim_tip, rim_base = (
         (7, 27, 14) if sp.crown == "airy" else (9, 28, 13) if sp.crown == "round" else (9, 30, 14)
     )
-    rim = _ring(sp, rim_n, rim_base, _leaf_size(sp, rim_tip, rim_base), "rim", shape=rim_shape)
-    core = f'<circle cx="{N(_C)}" cy="{N(_C)}" r="{N(u(9, 11))}" fill="{deep}"/>'
-    body = f'<g fill="{lite}">{"".join(lobes)}</g>' + rim + core
+    rim = _ring(
+        sp, rim_n, rim_base, _leaf_size(sp, rim_tip, rim_base), "rim", shape=rim_shape, tone=0.86
+    )
+    # sunlit clumps: the lobes facing the light, pulled up-left and smaller
+    top = [(x, y, rr) for x, y, rr in lobes if (x - _C) + (y - _C) < 4]
+    crown_top = (_C - 2.5, _C - 3, {"airy": 5, "spread": 8}.get(sp.crown, 8))
+    # crown texture: small shadowed gaps between the leaf clumps
+    gaps = []
+    for i in range(5):
+        a = math.radians(i * 72 + u(-12, 12))
+        r = u(6, 15)
+        gaps.append((_C + r * math.cos(a), _C + r * math.sin(a), u(1.1, 1.8)))
+    body = (
+        f'<g fill="{deep}">{discs(lobes, 1.6, 2.2)}</g>'
+        + f'<g fill="{sp.leaf_color}">{discs(lobes)}</g>'
+        + rim
+        + f'<g fill="{deep}" opacity=".55">{discs(gaps)}</g>'
+        + f'<g fill="{lite}">{discs(top, -1.8, -2.2, 0.62)}{discs([crown_top])}</g>'
+    )
     # a spread crown squashes the whole drawing — lobes, rim and core —
     # into a wide ellipse, not just the mound underneath
     return (
@@ -458,6 +672,140 @@ def _sprigs(sp: Species) -> str:
     return _dotmat(sp, 24, 3.6, 25) + _disc(_C, _C, 3, _shade(sp.leaf_color, 0.6))
 
 
+# --- demo-v4: own plan symbols for the crops that borrowed a drawer ---------
+
+
+def _spoons(sp: Species) -> str:
+    """Spinach: a tight rosette of dark, glossy spoon leaves on short
+    stalks — broad blades with clear gaps, unlike lettuce's ruffled ball."""
+    outer = _ring(sp, 5, 4, _leaf_size(sp, 30, 4, "spoon"), "sp1", shape="spoon", tone=0.86)
+    inner = _ring(sp, 3, 2, _leaf_size(sp, 15, 2, "spoon"), "sp2", shape="spoon", a0=36, tone=1.18)
+    return outer + inner
+
+
+def _rocket(sp: Species) -> str:
+    """Rocket: a loose, uneven rosette of deeply cut ladder-like leaves."""
+    u = _rng(sp.key, "rkt")
+    out = []
+    for i in range(6):
+        a = i * 60 + 30 + u(-14, 14)
+        reach = u(24, 31)
+        size = _leaf_size(sp, reach, 3, "runcinate")
+        x, y = _C + 3 * math.cos(math.radians(a)), _C + 3 * math.sin(math.radians(a))
+        tone = 0.88 if i % 2 else 1.08
+        out.append(_tleaf(sp, "runcinate", x, y, a + 90, size, _shade(sp.leaf_color, tone)))
+    return "".join(out)
+
+
+def _radish(sp: Species) -> str:
+    """Radish: a small upright fountain of rough leaves; at harvest the
+    pink shoulder shows in the middle (see _accents)."""
+    outer = _ring(sp, 6, 5, _leaf_size(sp, 26, 5, "ovate-serrate"), "rd", shape="ovate-serrate")
+    inner = _ring(sp, 3, 3, _leaf_size(sp, 16, 3, "ovate-serrate"), "rd2", shape="ovate-serrate",
+                  a0=60, tone=1.15)  # fmt: skip
+    return outer + inner
+
+
+def _beet(sp: Species) -> str:
+    """Beet: broad glossy leaves on crimson stalks, the red veins radiating
+    from the crown — the color tells it from every other root crop."""
+    u = _rng(sp.key, "bt")
+    leaves, veins = [], ""
+    for i in range(7):
+        a = i * 360 / 7 + u(-12, 12)
+        reach = u(27, 31)
+        rad = math.radians(a)
+        leaves.append(
+            _tleaf(
+                sp,
+                "chard",
+                _C,
+                _C,
+                a + 90,
+                _leaf_size(sp, reach, 0, "chard"),
+                _shade(sp.leaf_color, 0.9 if i % 2 else 1.1),
+            )  # fmt: skip
+        )
+        vx, vy = _C + reach * 0.86 * math.cos(rad), _C + reach * 0.86 * math.sin(rad)
+        veins += f"M{N(_C)} {N(_C)}L{N(vx)} {N(vy)}"
+    return "".join(leaves) + (
+        f'<path d="{veins.replace(" -", "-")}" stroke="{sp.fruit_color}" stroke-width="1.3"'
+        ' stroke-linecap="round"/>'
+    )
+
+
+def _peas(sp: Species) -> str:
+    """Pea: a row climbing its netting — the string runs across the plot,
+    paired round leaflets hug it and curly tendrils reach out."""
+    u = _rng(sp.key, "pea")
+    net = (
+        '<path d="M5 40L59 24" stroke="#A8774F" stroke-width="1.2"/>'
+        '<path d="M5 44L59 28" stroke="#A8774F" stroke-width=".6" stroke-dasharray="1.5 2"/>'
+    )
+    out = []
+    curls = ""
+    for i in range(7):
+        t = (i + 0.5) / 7
+        x, y = 5 + 54 * t, 40 - 16 * t
+        side = 1 if i % 2 else -1
+        ang = -16 + (0 if side > 0 else 180) + u(-20, 20)
+        tone = 0.88 if i % 2 else 1.08
+        out.append(_tleaf(sp, "pair", x, y, ang, u(2.1, 2.6), _shade(sp.leaf_color, tone)))
+        cx, cy = x + side * 9 * 0.27, y + side * 9
+        curls += f"M{N(x)} {N(y)}Q{N(cx + 4)} {N(cy)} {N(cx)} {N(cy + side * 3)}q-2-1-1-3"
+    return (
+        net
+        + "".join(out)
+        + (
+            f'<path d="{curls.replace(" -", "-")}" fill="none"'
+            f' stroke="{_shade(sp.leaf_color, 0.8)}" stroke-width=".8"/>'
+        )
+    )
+
+
+def _cucumber(sp: Species) -> str:
+    """Cucumber: two runners crossing the plot with pointed heart leaves
+    along them and tendrils at the tips (the squashes fan out from one
+    point instead)."""
+    u = _rng(sp.key, "cuc")
+    stem = _shade(sp.leaf_color, 0.7)
+    runs = (
+        "M32 34Q20 24 6 30",
+        "M32 34Q44 44 58 36",
+    )
+    out = [
+        f'<path d="{"".join(runs)}M6 30q-3-3 0-5M58 36q3 3 0 5" fill="none" stroke="{stem}"'
+        ' stroke-width="1.3"/>'
+    ]
+    spots = (
+        (22, 27, -120),
+        (12, 29, -70),
+        (40, 40, 60),
+        (51, 38, 110),
+        (30, 33, 10),
+        (33, 36, 190),
+    )
+    for i, (x, y, a) in enumerate(spots):
+        tone = 0.86 if i % 2 else 1.08
+        out.append(
+            _tleaf(sp, "heart", x, y, a + u(-10, 10), u(1.2, 1.45), _shade(sp.leaf_color, tone))
+        )
+    return "".join(out)
+
+
+def _staked(sp: Species) -> str:
+    """Tomato: compound leaves reaching out from its stake in two tiers —
+    long ones underneath, shorter lit ones on top — an open star, never the
+    round mound of a pepper."""
+    outer = _ring(sp, 5, 4, (31 - 4) / 21, "tm1", shape="compound", tone=0.84)
+    inner = _ring(sp, 3, 3, (19 - 3) / 21, "tm2", shape="compound", a0=36, tone=1.12)
+    stake = (
+        f'<circle cx="{N(_C)}" cy="{N(_C)}" r="2.2" fill="#A8774F"'
+        ' stroke="#6A4129" stroke-width=".6"/>'
+    )
+    return outer + inner + stake
+
+
 # species whose plan symbol is chosen by name rather than by habit rules
 _TOP_KIND = {
     "leucostele-terscheckii": "column",
@@ -472,6 +820,13 @@ _TOP_KIND = {
     "prosopis-flexuosa": "fronds",
     "salvia-gilliesii": "sprigs",
     "allium-schoenoprasum": "fan",
+    "solanum-lycopersicum": "staked",
+    "spinacia-oleracea": "spoons",
+    "eruca-vesicaria": "rocket",
+    "raphanus-sativus": "radish",
+    "beta-vulgaris": "beet",
+    "pisum-sativum": "peas",
+    "cucumis-sativus": "cucumber",
 }
 
 
@@ -521,6 +876,13 @@ _DRAWERS = {
     "runner": _runner,
     "dotmat": _dotmat,
     "sprigs": _sprigs,
+    "staked": _staked,
+    "spoons": _spoons,
+    "rocket": _rocket,
+    "radish": _radish,
+    "beet": _beet,
+    "peas": _peas,
+    "cucumber": _cucumber,
     "spikes": lambda sp: (
         _ring(sp, 6, 4, 1.85, "spk", shape="lanceolate")
         + _disc(_C, _C, 3, _shade(sp.leaf_color, 0.7))
@@ -538,7 +900,7 @@ def top_marker_inner_svg(species_key: str, stage: str = "fruto") -> str:
     sp = get_species(species_key)
     if stage not in STAGES:
         stage = "fruto"
-    return _DRAWERS[_kind(sp)](sp) + _accents(sp, stage)
+    return _merge(_DRAWERS[_kind(sp)](sp) + _accents(sp, stage))
 
 
 @cache
@@ -547,7 +909,7 @@ def top_marker_parts(species_key: str) -> dict:
     fragment per growth stage, so the client can swap the accent without
     shipping four full markers per species."""
     sp = get_species(species_key)
-    body = _DRAWERS[_kind(sp)](sp)
+    body = _merge(_DRAWERS[_kind(sp)](sp))
     return {
         "base": body,
         "acc": {stage: _accents(sp, stage) for stage in STAGES},
