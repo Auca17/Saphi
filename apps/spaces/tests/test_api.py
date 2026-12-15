@@ -108,8 +108,9 @@ class TestSpaceState:
         assert data["plants"][0]["pid"] == "lavanda"
         assert {"issues", "stats", "catalog", "sun"} <= set(data)
         assert all(p["kind"] == "garden" for p in data["catalog"])
-        assert "<g" in data["catalog"][0]["marker"]  # inner SVG, no wrapper
-        assert "<svg" not in data["catalog"][0]["marker"]
+        lavanda = next(c for c in data["catalog"] if c["slug"] == "lavanda")  # placed: inline art
+        assert "<g" in lavanda["marker"]  # inner SVG, no wrapper
+        assert "<svg" not in lavanda["marker"]
 
     def test_seeded_example_issues_match_engine(self, auth, user):
         space = seed_example(user, "garden")

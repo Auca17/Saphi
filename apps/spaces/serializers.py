@@ -7,7 +7,12 @@ SVG art strings are generated server-side by saphi_art — inner markup the
 client nests in a <svg viewBox="0 0 120 150">.
 """
 
+import hashlib
+import json
+from functools import lru_cache
+
 from django.db.models import prefetch_related_objects
+from django.urls import reverse
 from django.utils import timezone
 
 from apps.catalog.glosslink import GlossLinker
@@ -121,6 +126,30 @@ def placement_dict(pl: Placement, *, today=None) -> dict:
     }
 
 
+@lru_cache(maxsize=8)
+def _marker_set(entries: tuple[tuple[str, str], ...]) -> tuple[str, str]:
+    body = json.dumps(
+        {
+            slug: {"marker": plant_inner_svg(key, "fruto"), "marker_top": top_marker_parts(key)}
+            for slug, key in entries
+        },
+        ensure_ascii=False,
+        separators=(",", ":"),
+    )
+    return body, hashlib.sha256(body.encode()).hexdigest()[:12]
+
+
+def marker_set(kind: str, plants=None) -> tuple[str, str]:
+    """(JSON body, version) of every drawing a space of `kind` can place.
+
+    The art is procedural and fixed per deploy, so the body is built once
+    per catalog shape; the version changes whenever a drawing does, which
+    lets the URL be cached for a year (S6: the page no longer embeds it).
+    """
+    plants = plants if plants is not None else Plant.objects.filter(kind=kind)
+    return _marker_set(tuple(sorted((p.slug, p.art_key) for p in plants)))
+
+
 def space_state(space: Space) -> dict:
     """Full sandbox state: embedded in the page and re-fetched on changes."""
     # One placements query (plants joined) feeds the engine, the issues and
@@ -130,10 +159,16 @@ def space_state(space: Space) -> dict:
     rs = to_rules_space(space, placements)
     issues = compute_issues(space, rs)
     today = timezone.localdate()
+    catalog = list(Plant.objects.filter(kind=space.kind))
+    placed = {pl.plant.slug for pl in placements}
     return {
         "space": space_dict(space),
         "sun": sun_dict(space, rs),
-        "catalog": [plant_dict(p) for p in Plant.objects.filter(kind=space.kind)],
+        # Drawings inline only for species on the plan; the rest load after
+        # the page from markers_url (S6: they were most of the page weight).
+        "catalog": [plant_dict(p, marker=p.slug in placed) for p in catalog],
+        "markers_url": reverse("api-markers", args=[space.kind])
+        + f"?v={marker_set(space.kind, catalog)[1]}",
         "plants": [placement_dict(pl, today=today) for pl in placements],
         "issues": issues,
         "stats": stats_dict(space, issues, rs),

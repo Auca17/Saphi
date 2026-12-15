@@ -15,6 +15,7 @@ urlpatterns = [
     ),
     path("espacios/tareas/<str:key>/hecha/", views.task_done, name="task-done"),
     path("espacios/tareas/<str:key>/posponer/", views.task_snooze, name="task-snooze"),
+    path("api/marcadores/<str:kind>/", api.markers_view, name="api-markers"),
     path("api/espacios/<int:pk>/", api.space_state_view, name="api-space"),
     path("api/espacios/<int:pk>/raices/", api.roots_view, name="api-space-roots"),
     path("api/espacios/<int:pk>/plantas/", api.placement_create_view, name="api-placement-create"),
