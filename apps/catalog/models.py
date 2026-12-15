@@ -176,6 +176,17 @@ class Plant(models.Model):
         return float(self.ph_max) < self.ACID_SOIL_PH_MAX
 
     @property
+    def toxic_label(self):
+        """Plain warning for cards and sheets, or "" when it is safe."""
+        if self.toxic_people and self.toxic_pets:
+            return _("Tóxica para chicos y mascotas")
+        if self.toxic_people:
+            return _("Tóxica para chicos")
+        if self.toxic_pets:
+            return _("Tóxica para mascotas")
+        return ""
+
+    @property
     def flags(self):
         return {
             "invasive": self.invasive,

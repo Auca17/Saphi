@@ -885,3 +885,9 @@ a.fday { transition: background-color .15s, transform .1s var(--ease); }
 .humidity .ic { flex: none; color: var(--sky, var(--leaf)); margin-top: 2px; }
 .humidity .grow { display: flex; flex-direction: column; gap: 4px; }
 .humidity span { font-size: 14px; color: var(--ink-2); }
+
+/* demo-v4: "¿Se puede en Mendoza?" steps and the soil-pH help */
+.local-tips { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 6px; }
+.ph-help { margin-top: 12px; }
+.ph-help summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
+.ph-help ul { margin: 6px 0; padding-left: 20px; display: grid; gap: 6px; }
