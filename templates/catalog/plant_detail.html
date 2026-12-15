@@ -66,7 +66,7 @@
       {% if plant.toxicity_note %}
       <div class="issue crit">
         <svg class="ic" aria-hidden="true"><use href="#i-alert"/></svg>
-        <div class="grow"><b>{{ plant.toxic_label }}</b> <span>{{ plant.toxicity_note }}</span></div>
+        {% translate "Cuidado" as careful %}<div class="grow"><b>{{ plant.toxic_label|default:careful }}</b> <span>{{ plant.toxicity_note }}</span></div>
       </div>
       {% endif %}
       {% for note in root_notes %}

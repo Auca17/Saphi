@@ -51,6 +51,7 @@ def plant_spec(plant: Plant) -> PlantSpec:
         sun_hours_ideal=plant.sun_hours_ideal,
         allelopathy_radius_cm=plant.allelopathy_radius_cm,
         allelopathy_sensitive=plant.allelopathy_sensitive,
+        toxic_people=plant.toxic_people,
     )
 
 
