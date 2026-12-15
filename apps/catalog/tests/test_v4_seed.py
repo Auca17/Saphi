@@ -106,8 +106,9 @@ def test_seeded_walnut_warns_the_seeded_tomato():
     issues = [i for i in compute_issues(space, all_pair_specs()) if i.kind == "competition"]
     assert [i.placement_ids for i in issues] == [("n", "t")]
     assert issues[0].message == (
-        "El nogal suelta por las raíces una sustancia que frena al tomate. "
-        "Plantalo a más de 9,5 m del tronco o en maceta."
+        "El nogal suelta por las raíces una sustancia que frena el crecimiento del "
+        "tomate (no lo vuelve tóxico para comer). Plantalo a más de 9,5 m del tronco "
+        "o en maceta, y no uses hojas de nogal como mantillo."
     )
 
 

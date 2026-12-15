@@ -77,12 +77,15 @@ def _v4_notes(plant):
         )
         roots.append(
             _(
-                "Sus raíces sueltan una sustancia que frena a plantas cercanas como "
-                "%(names)s. Ponelas a más de %(reach)s m del tronco o en maceta."
+                "Sus raíces sueltan una sustancia que frena el crecimiento de plantas "
+                "cercanas como %(names)s (no las vuelve tóxicas para comer). Ponelas a "
+                "más de %(reach)s m del tronco o en maceta, y no uses hojas de %(self)s "
+                "como mantillo."
             )
             % {
                 "names": ", ".join(n.lower() for n in names),
                 "reach": _meters(plant.allelopathy_radius_cm),
+                "self": plant.name.lower(),
             }
         )
     if plant.allelopathy_sensitive:

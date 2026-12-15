@@ -63,10 +63,16 @@ class TestToxicity:
 class TestRoots:
     def test_walnut_names_the_plants_it_holds_back(self, client):
         html = sheet(client, "nogal")
-        assert "Sus raíces sueltan una sustancia que frena a plantas cercanas como" in html
+        assert "Sus raíces sueltan una sustancia que frena el crecimiento de plantas" in html
         for name in ("tomate", "papa", "frutilla"):
             assert name in html
         assert "a más de 9,5 m del tronco o en maceta" in html
+
+    def test_walnut_hurts_growth_not_the_food(self, client):
+        """demo-v5 (S4): juglone means less yield, not poisoned food."""
+        html = sheet(client, "nogal")
+        assert "no las vuelve tóxicas para comer" in html
+        assert "no uses hojas de nogal como" in html
 
     def test_sensitive_plant_says_to_keep_away_from_a_walnut(self, client):
         html = sheet(client, "tomate")

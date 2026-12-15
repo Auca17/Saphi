@@ -104,3 +104,14 @@ def seeded_space(request, catalog):
     plants, relations = catalog
     space, expected = load_space_fixture(request.param, plants)
     return request.param, space, relations, expected
+
+
+@pytest.fixture(scope="session")
+def all_fixture_texts():
+    """Every expected issue text across the seeded fixtures."""
+    texts = []
+    for s in SPACE_IDS:
+        for season in SEASONS:
+            data = json.loads((FIXTURES / f"{s}_{season}.json").read_text(encoding="utf-8"))
+            texts.extend(i["text"] for i in data["expected"]["issues"])
+    return texts
