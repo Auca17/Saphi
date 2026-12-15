@@ -136,6 +136,11 @@ class Plant(models.Model):
     keep_from_walls_cm = models.PositiveSmallIntegerField(
         _("distancia a paredes y caños (cm)"), null=True, blank=True
     )
+    # demo-v5: trees take years to reach the adult canopy the plan draws.
+    # Null for crops (days_to_harvest says it) and plants without data.
+    years_to_adult = models.PositiveSmallIntegerField(
+        _("años hasta el tamaño adulto"), null=True, blank=True
+    )
 
     # "Can I grow this here?" Empty means nothing special; CONDITIONS shows
     # `local_tips` as the steps that make it work in Mendoza.
