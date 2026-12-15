@@ -28,6 +28,9 @@ DAILY_PARAMS = (
     "relative_humidity_2m_min,weather_code,relative_humidity_2m_max,"
     "et0_fao_evapotranspiration"
 )
+# Open-Meteo has no daily dew point (checked 2026-12-15). The hourly series
+# is reduced to one minimum per day in parse_daily.
+HOURLY_PARAMS = "dew_point_2m"
 TIMEZONE = "America/Argentina/Mendoza"
 FORECAST_DAYS = 5
 TIMEOUT_SECONDS = 15
@@ -90,6 +93,7 @@ def forecast_url(zone: Zone) -> str:
             "latitude": lat,
             "longitude": lon,
             "daily": DAILY_PARAMS,
+            "hourly": HOURLY_PARAMS,
             "timezone": TIMEZONE,
             "forecast_days": FORECAST_DAYS,
         },
@@ -125,6 +129,21 @@ def refresh_zone(zone: Zone) -> int:
     return upsert_days(zone, parse_daily(payload))
 
 
+def _dew_point_mins(payload: dict, dates: list) -> list:
+    """Lowest hourly dew point for each daily date, or None when absent."""
+    hourly = payload.get("hourly") or {}
+    times = hourly.get("time") or []
+    points = hourly.get("dew_point_2m") or []
+    lowest: dict[str, float] = {}
+    for stamp, value in zip(times, points, strict=False):
+        if value is None or not stamp:
+            continue
+        day = stamp[:10]
+        current = lowest.get(day)
+        lowest[day] = value if current is None else min(current, value)
+    return [lowest.get(day) for day in dates]
+
+
 def parse_daily(payload: dict) -> list[dict]:
     """Turn the Open-Meteo `daily` block into per-day field dicts."""
     daily = payload["daily"]
@@ -133,6 +152,7 @@ def parse_daily(payload: dict) -> list[dict]:
     # Older cached payloads and fixtures may lack these: keep None.
     humidity_max = daily.get("relative_humidity_2m_max") or [None] * n
     et0 = daily.get("et0_fao_evapotranspiration") or [None] * n
+    dew_mins = _dew_point_mins(payload, daily["time"])
     days = []
     for i, day in enumerate(daily["time"]):
         days.append(
@@ -146,6 +166,7 @@ def parse_daily(payload: dict) -> list[dict]:
                 "humidity_min_pct": daily["relative_humidity_2m_min"][i],
                 "humidity_max_pct": humidity_max[i],
                 "et0_mm": et0[i],
+                "dew_point_min_c": dew_mins[i],
                 "weather_code": daily["weather_code"][i],
             }
         )
@@ -237,7 +258,24 @@ def user_plant_traits(user) -> list:
 
 HAIL_CODES = {96, 99}  # WMO thunderstorm with hail
 # Display order: most destructive first (the strip shows alerts[0]).
-ALERT_SEVERITY = ("granizo", "zonda", "helada", "lluvia", "calor")
+ALERT_SEVERITY = ("granizo", "zonda", "helada", "helada_negra", "lluvia", "calor")
+# Shelter minimum at or below this can still mean a ground frost in Mendoza.
+BLACK_FROST_MIN_C = 4
+# Dew point at or below this: the air is too dry for frost to settle on the
+# leaves. A humid night just above 2 °C keeps its dew point near the air
+# temperature (above this line) and must not fire.
+BLACK_FROST_DEW_C = -2
+
+
+def _black_frost(d) -> bool:
+    """Cold and dry enough for helada negra. Missing dew point never qualifies."""
+    dew = getattr(d, "dew_point_min_c", None)
+    return (
+        d.temperature_min_c is not None
+        and d.temperature_min_c <= BLACK_FROST_MIN_C
+        and dew is not None
+        and dew <= BLACK_FROST_DEW_C
+    )
 
 
 def alerts_for_day(d) -> list[str]:
@@ -247,6 +285,8 @@ def alerts_for_day(d) -> list[str]:
         found.add("granizo")
     if d.temperature_min_c is not None and d.temperature_min_c <= 2:
         found.add("helada")
+    if _black_frost(d):
+        found.add("helada_negra")
     # Zonda heuristic (docs/weather.md): hot + gusty + very dry.
     zonda = (
         (d.temperature_max_c or 0) >= 32
@@ -276,6 +316,10 @@ ALERT_WHY = {
         "Está en ámbar porque la mínima baja a 2 °C o menos, y las plantas "
         "sensibles al frío pueden morir en una noche."
     ),
+    "helada_negra": (
+        "Está en ámbar porque la noche va a ser fría y el aire está muy seco. "
+        "Puede congelar las plantas sin que se vea escarcha: es la helada negra."
+    ),
     "lluvia": (
         "Está en ámbar porque se esperan más de 20 mm de lluvia: los frutos "
         "bajos se pueden pudrir y las macetas, inundar."
@@ -299,6 +343,10 @@ ALERT_GENERIC = {
         "A la tarde cubrí las plantas sensibles con una tela o cartón y acercá "
         "las macetas a una pared."
     ),
+    "helada_negra": (
+        "Al atardecer cubrí las plantas sensibles y regá la tierra a la tarde: "
+        "la tierra húmeda guarda el calor."
+    ),
     "lluvia": ("Fijate que las macetas drenen bien y levantá los frutos que tocan el suelo."),
     "calor": ("Regá temprano o al atardecer y dales media sombra a las plantas de hoja."),
 }
@@ -306,6 +354,7 @@ ALERT_LABELS = {
     "granizo": "Granizo",
     "zonda": "Zonda",
     "helada": "Helada",
+    "helada_negra": "Helada negra",
     "lluvia": "Lluvia",
     "calor": "Calor",
 }
@@ -313,6 +362,7 @@ ALERT_ICONS = {
     "granizo": "wx-hail",
     "zonda": "wx-zonda",
     "helada": "wx-frost",
+    "helada_negra": "wx-frost",
     "lluvia": "wx-rain",
     "calor": "wx-heat",
 }
@@ -339,6 +389,7 @@ ALERT_SUMMARY = {
     "granizo": "Posible tormenta con granizo",
     "zonda": "Viento Zonda: caliente y muy seco",
     "helada": "Soleado, noche muy fría",
+    "helada_negra": "Noche fría y seca, sin escarcha",
     "lluvia": "Lluvia fuerte",
     "calor": "Calor fuerte",
 }
@@ -577,6 +628,25 @@ def precautions(days, plants) -> list[Precaution]:
                     title=f"Tapá las plantas sensibles {_night_of(frost_i, d.date)}",
                     text=f"Se esperan {d.temperature_min_c:g} °C. Cubrilas con tela "
                     f"antiheladas antes de que baje el sol.",
+                    pids=tuple(sorted(tender)),
+                )
+            )
+    dry_i = find(_black_frost)
+    if dry_i is not None:
+        d = days[dry_i]
+        tender = _plants_with(plants, "frostTender")
+        if tender:
+            out.append(
+                Precaution(
+                    key=f"helada-negra-{d.date:%Y-%m-%d}",
+                    date=d.date,
+                    kind="helada-negra",
+                    short="Cubrí y regá antes de la noche seca",
+                    title=f"Cubrí las plantas sensibles {_night_of(dry_i, d.date)}",
+                    text=(
+                        "Al atardecer cubrí las plantas sensibles y regá la tierra a la tarde: "
+                        "la tierra húmeda guarda el calor."
+                    ),
                     pids=tuple(sorted(tender)),
                 )
             )

@@ -34,7 +34,8 @@ uv run python manage.py fetch_forecast
 Requests `OPEN_METEO_URL` with exactly the BUILD.md `daily=` params
 (`temperature_2m_max/min`, `precipitation_sum`, `precipitation_probability_max`,
 `wind_gusts_10m_max`, `relative_humidity_2m_min`, `weather_code`,
-`relative_humidity_2m_max`, `et0_fao_evapotranspiration`),
+`relative_humidity_2m_max`, `et0_fao_evapotranspiration`) plus hourly
+`dew_point_2m` (Open-Meteo has no daily dew point; we keep the day's minimum),
 `timezone=America/Argentina/Mendoza`, `forecast_days=5`. Rows upsert on
 `(zone, date)` so re-runs are idempotent. HTTP: 15 s timeout, 3 attempts with
 1 s/2 s backoff. A failed zone keeps its last good rows; the command exits
@@ -47,6 +48,7 @@ non-zero **only when every zone failed**. Tests replay recorded JSON
 |---|---|
 | Granizo | `weather_code` is 96 or 99 (WMO thunderstorm with hail) |
 | Helada | `temperature_2m_min` ≤ 2 °C |
+| Helada negra | `temperature_2m_min` ≤ 4 °C **and** the day's minimum hourly `dew_point_2m` ≤ −2 °C. Missing dew point does not fire. The classic helada rule is unchanged. |
 | Zonda | `temperature_2m_max` ≥ 32 °C **and** `wind_gusts_10m_max` ≥ 45 km/h **and** `relative_humidity_2m_min` ≤ 20 % |
 | Calor | `temperature_2m_max` ≥ 32 °C and **not** Zonda |
 | Lluvia | `precipitation_sum` ≥ 20 mm |
@@ -55,7 +57,7 @@ non-zero **only when every zone failed**. Tests replay recorded JSON
 for the Zonda wind, so we approximate it with the hot + gusty + very dry
 signature it produces. Thresholds are first guesses — tune with real events
 before treating them as calibrated. A day can carry several alerts; the strip
-shows the most severe (granizo > zonda > helada > lluvia > calor), the day
+shows the most severe (granizo > zonda > helada > helada negra > lluvia > calor), the day
 sheet lists them all.
 
 ## Precautions

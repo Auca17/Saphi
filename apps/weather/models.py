@@ -25,6 +25,12 @@ class Forecast(models.Model):
     wind_gusts_kmh = models.FloatField(_("ráfagas km/h"))
     humidity_min_pct = models.FloatField(_("humedad mínima %"))
     humidity_max_pct = models.FloatField(_("humedad máxima %"), null=True, blank=True)
+    dew_point_min_c = models.FloatField(
+        _("punto de rocío mínimo °C"),
+        null=True,
+        blank=True,
+        help_text=_("Mínimo horario del día. Vacío en pronósticos viejos."),
+    )
     et0_mm = models.FloatField(
         _("agua que pierde la tierra, mm"),
         null=True,
