@@ -20,11 +20,12 @@ from apps.waitlist.models import Zone
 logger = logging.getLogger(__name__)
 
 OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast"
-# Exactly the daily params from BUILD.md §6 M4 — do not extend without a spec change.
+# The daily params from BUILD.md §6 M4, plus max humidity (demo-v4 S6) —
+# do not extend without a spec change.
 DAILY_PARAMS = (
     "temperature_2m_max,temperature_2m_min,precipitation_sum,"
     "precipitation_probability_max,wind_gusts_10m_max,"
-    "relative_humidity_2m_min,weather_code"
+    "relative_humidity_2m_min,weather_code,relative_humidity_2m_max"
 )
 TIMEZONE = "America/Argentina/Mendoza"
 FORECAST_DAYS = 5
@@ -126,6 +127,8 @@ def refresh_zone(zone: Zone) -> int:
 def parse_daily(payload: dict) -> list[dict]:
     """Turn the Open-Meteo `daily` block into per-day field dicts."""
     daily = payload["daily"]
+    # Older cached payloads and fixtures may lack max humidity: keep None.
+    humidity_max = daily.get("relative_humidity_2m_max") or [None] * len(daily["time"])
     days = []
     for i, day in enumerate(daily["time"]):
         days.append(
@@ -137,10 +140,36 @@ def parse_daily(payload: dict) -> list[dict]:
                 "precipitation_probability": daily["precipitation_probability_max"][i],
                 "wind_gusts_kmh": daily["wind_gusts_10m_max"][i],
                 "humidity_min_pct": daily["relative_humidity_2m_min"][i],
+                "humidity_max_pct": humidity_max[i],
                 "weather_code": daily["weather_code"][i],
             }
         )
     return days
+
+
+DRY_AIR_PCT = 20  # same threshold the Zonda heuristic uses
+HUMID_AIR_PCT = 45
+
+
+def humidity_note(forecast) -> dict:
+    """Air humidity in beginner words: a label and what it means for watering.
+
+    Keyed on the day's lowest humidity (the hot afternoon), which is what dries
+    soil and leaves in Mendoza.
+    """
+    low = forecast.humidity_min_pct
+    if low is None:
+        return {}
+    if low <= DRY_AIR_PCT:
+        label = "Aire muy seco"
+        tip = "La tierra y las hojas se secan rápido: regá temprano y cubrí la tierra con mantillo."
+    elif low < HUMID_AIR_PCT:
+        label = "Aire seco"
+        tip = "Lo normal en Mendoza. Tocá la tierra con el dedo antes de regar."
+    else:
+        label = "Aire húmedo"
+        tip = "La tierra tarda más en secarse: no riegues de más."
+    return {"label": label, "tip": tip}
 
 
 def upsert_days(zone: Zone, days: list[dict]) -> int:
