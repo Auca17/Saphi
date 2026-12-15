@@ -805,6 +805,99 @@ def _pepino(sp, p, stage, out, cls, rng):
     out.group(cls, heads, z=2)
 
 
+# maize silk: the rusty tuft at the tip of every ear
+MAIZE_SILK = "#A8643A"
+_HUSK = "#9DBE6A"
+
+
+def _maiz(sp, p, stage, out, cls, rng):
+    """Corn: a stout jointed stalk on brace roots, long ribbon blades that
+    climb out from the stalk and arch over until their tips hang, a
+    branched straw tassel on top and husked ears in the leaf axils with a
+    rusty tuft of silk."""
+    young = stage == "crecimiento"
+    h = 70 if young else 118
+    top = SY - h
+    lean = 1.5
+    # brace roots at the foot
+    if not young:
+        out.line(
+            shade(p.stem, 0.15),
+            "".join(f"M{K.P(CX + dx * 0.25, SY - 7)}L{K.P(CX + dx, SY)}" for dx in (-6, -3, 3, 6)),
+            1.3,
+        )
+    out.fill(p.stem, K.taper([(CX, SY), (CX + lean, SY - h * 0.5), (CX, top)], 5.6, 2.6))
+    nodes = (0.14, 0.27, 0.4, 0.52, 0.63, 0.74, 0.84) if not young else (0.2, 0.42, 0.62, 0.8)
+    out.line(
+        shade(p.stem, 0.2),
+        "".join(f"M{K.num(CX - 2.6)} {K.num(SY - h * t)}h5" for t in nodes),
+        0.9,
+    )
+    blades, backs, ribs = "", "", ""
+    for i, t in enumerate(nodes):
+        side = 1 if i % 2 else -1
+        y0 = SY - h * t
+        reach = (52 if not young else 34) * (1.08 - t * 0.5) + rng() * 4
+        rise = reach * (0.55 - t * 0.2)
+        droop = reach * (0.5 + (1 - t) * 0.35)
+        p0 = (CX, y0)
+        p1 = (CX + side * 3, y0 - rise * 0.9)  # the sheath hugs the stalk
+        p2 = (CX + side * reach * 0.62, y0 - rise * 1.05)
+        p3 = (CX + side * reach, y0 - rise + droop)
+        d, pts = K.blade(p0, p1, p2, p3, (6.4 if not young else 4.6) * (1.05 - t * 0.3))
+        if i in (1, 4):  # two blades turn away and sit behind, in shade
+            backs += d
+        else:
+            blades += d
+            ribs += "M" + "L".join(K.P(x, y) for x, y in pts[2:-2])
+    out.fill(p.leaf_d, backs, z=0)
+    out.fill(p.leaf, blades, z=1)
+    out.line(p.leaf_l, ribs, 0.6, z=1)
+    heads = Ink()
+    if stage in ("flor", "fruto"):
+        straw = p.fl if stage == "flor" else mix(p.fl, "#A88A52", 0.45)
+        tip_y = top - 15
+        d = f"M{CX} {K.num(top + 2)}V{K.num(tip_y)}"
+        for j, (side, ln) in enumerate(((-1, 15), (1, 16), (-1, 12), (1, 12), (-1, 9), (1, 9))):
+            by = top - 2 - j // 2 * 3.4
+            ex = CX + side * ln
+            d += f"M{CX} {K.num(by)}Q{K.P(CX + side * ln * 0.55, by - 7)} {K.P(ex, by + 3)}"
+        heads.line(straw, d, 1.3)
+        if stage == "flor":  # anthers dangling from the branches
+            heads.dots(
+                shade(p.fl, 0.25),
+                [(CX + s_ * k, top - 4 - k * 0.2) for s_ in (-1, 1) for k in (4, 8, 12)]
+                + [(CX, tip_y + k * 3) for k in range(3)],
+                0.8,
+            )
+    ears = ((0.46, 1),) if stage == "flor" else ((0.46, 1), (0.33, -1)) if stage == "fruto" else ()
+    for t, side in ears:
+        bx, by = CX + side * 2.5, SY - h * t
+        ang = side * 26
+        big = stage == "fruto"
+        ln, wd = (24, 8) if big else (15, 5)
+        # husk: the ear body wrapped in pale leaves
+        K.leaf(heads, _HUSK, shade(_HUSK, 0.3), bx, by, ang, ln, wd, "lanceolate")
+        if big:
+            # the husk parts along the ear: a strip of golden kernels
+            a0, a1 = polar(bx, by, ang, ln * 0.22), polar(bx, by, ang, ln * 0.7)
+            heads.line(p.fr, f"M{K.P(*a0)}L{K.P(*a1)}", 3)
+            heads.dots(
+                shade(p.fr, 0.25),
+                [polar(bx, by, ang, ln * f) for f in (0.3, 0.42, 0.54, 0.66)],
+                0.5,
+            )
+            # a loose husk leaf flaring off the ear
+            K.leaf(heads, p.leaf_l, None, bx, by, ang + side * 16, ln * 0.95, 3.6, "lanceolate")
+        sx, sy = polar(bx, by, ang, ln)
+        silk = "".join(
+            f"M{K.P(sx, sy)}q{K.nums(side * k * 1.2, -3.4, side * (k * 2.4 + 1.6), -0.6 + k * 0.9)}"
+            for k in (-1, 0, 1, 2)
+        )
+        heads.line(MAIZE_SILK, silk, 0.7)
+    out.group(cls, heads, z=2)
+
+
 def _cubic_line(out, color, p0, p1, p3, w):
     """A gently bent stalk from p0 to p3 (one quadratic through p1)."""
     out.line(color, f"M{K.P(*p0)}Q{K.P(*p1)} {K.P(*p3)}", w)
@@ -822,5 +915,6 @@ DRAW_KEY_V4.update(
         "beta-vulgaris": _remolacha,
         "pisum-sativum": _arveja,
         "cucumis-sativus": _pepino,
+        "zea-mays": _maiz,
     }
 )

@@ -248,6 +248,23 @@ def curve_pts(p0, p1, p2, p3, n: int = 8):
     return [bez(p0, p1, p2, p3, i / n) for i in range(n + 1)]
 
 
+def blade(p0, p1, p2, p3, w: float, n: int = 12):
+    """A grass blade along one cubic (corn, grasses): a narrow sheath at
+    the base, widest near a third of its length, tapering to a fine tip.
+    Returns the outline ``d`` and the centerline points (for a midrib)."""
+    pts = curve_pts(p0, p1, p2, p3, n)
+    left, right = [], []
+    for i, (x, y) in enumerate(pts):
+        a, b = pts[max(0, i - 1)], pts[min(n, i + 1)]
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        ll = math.hypot(dx, dy) or 1
+        t = i / n
+        half = w / 2 * min(1, 0.55 + t * 1.6) * (1 - t**1.7)
+        left.append((x - dy / ll * half, y + dx / ll * half))
+        right.append((x + dy / ll * half, y - dx / ll * half))
+    return poly_d(left + right[-2::-1]), pts  # the tip is shared
+
+
 # Leaf half-outlines as one cubic from base (0,0) to tip (1,0) in a frame
 # of (along, across); ``across`` is scaled by the leaf width.
 PROFILES = {

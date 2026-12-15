@@ -12,7 +12,7 @@ Recognizability is the contract: a beginner must never confuse species
 at a glance, so each growth form gets a different silhouette — rosettes
 (lettuce, strawberry), needle cushions (lavender), needle sprays
 (rosemary), creeping mats (mint), strap/blade fans (grasses, alliums,
-corn, agapanthus), feathery fountains (carrot), radial tufts (sage,
+agapanthus), arching ribbon sprays under a tassel (corn), feathery fountains (carrot), radial tufts (sage,
 basil, fennel), sprawling lobed stars (squash), spiraling vines (beans,
 passionflower, tomato) and mounded crowns for trees and shrubs
 (round/spread/airy, with leaflets on the rim).
@@ -24,6 +24,7 @@ import zlib
 from functools import cache
 
 from saphi_art.descriptors import STAGES, Species, get_species
+from saphi_art.ink import blade
 from saphi_art.parts import LEAF_PATHS, N, leaf
 
 TOP_D = 64  # viewBox is 0 0 64 64, plant centered on 32,32
@@ -271,6 +272,8 @@ def _accents(sp: Species, stage: str) -> str:
     """Seasonal accents on the canopy: open flowers while flowering (tiny
     spikes and umbels stay dots), fruit with a glint at harvest, and the
     shoulder of a root crop peeking out of the soil at its center."""
+    if sp.key in _ACCENTS_BY_KEY:
+        return _ACCENTS_BY_KEY[sp.key](sp, stage)
     color = _accent_color(sp, stage)
     if color is None:
         return ""
@@ -806,6 +809,69 @@ def _staked(sp: Species) -> str:
     return outer + inner + stake
 
 
+def _corn(sp: Species) -> str:
+    """Maize from above: two ranks of long ribbon blades (corn leaves
+    alternate on opposite sides of the stalk, so from above they make a
+    loose two-winged spray, not an even star), each curving as it arches
+    over, with a pale midrib, around the stalk."""
+    u = _rng(sp.key, "corn")
+    under, over, ribs = "", "", ""
+    axis = 28.0
+    for i, off in enumerate((-40, 146, -12, 172, 16, 202, 44, 228, 100, 280)):
+        a = math.radians(axis + off + u(-4, 4))
+        ln = u(26, 30) if i < 8 else u(17, 20)  # two short upper blades across
+        bend = 9 * (1 if i % 2 else -1)
+        ca, sa = math.cos(a), math.sin(a)
+        p0 = (_C + 2 * ca, _C + 2 * sa)
+        p1 = (_C + ln * 0.35 * ca, _C + ln * 0.35 * sa)
+        p2 = (_C + ln * 0.7 * ca - bend * 0.5 * sa, _C + ln * 0.7 * sa + bend * 0.5 * ca)
+        p3 = (_C + ln * ca - bend * sa, _C + ln * sa + bend * ca)
+        d, pts = blade(p0, p1, p2, p3, 6.2, n=6)
+        if i % 3 == 2:
+            under += d
+        else:
+            over += d
+        ribs += f"M{N(pts[1][0])} {N(pts[1][1])}" + "".join(f"L{N(x)} {N(y)}" for x, y in pts[2:-1])
+    edge = _edge(sp.leaf_color)
+    return (
+        f'<path d="{under}" fill="{_shade(sp.leaf_color, 0.8)}" stroke="{edge}" stroke-width=".5"/>'
+        f'<path d="{over}" fill="{sp.leaf_color}" stroke="{edge}" stroke-width=".5"/>'
+        f'<path d="{ribs}" fill="none" stroke="{_shade(sp.leaf_color, 1.3)}" stroke-width=".6"/>'
+        + _disc(_C, _C, 3, _shade(sp.leaf_color, 0.62))
+    )
+
+
+def _corn_accents(sp: Species, stage: str) -> str:
+    """The tassel is what the eye finds on a corn plant from above: a
+    straw starburst over the stalk while flowering, drying to tan by
+    harvest, when two husked ears lie along the stalk."""
+    if stage not in ("flor", "fruto"):
+        return ""
+    straw = sp.flower_color if stage == "flor" else _shade(sp.flower_color, 0.82)
+    u = _rng(sp.key, "tassel")
+    d = "".join(
+        f"M{N(_C)} {N(_C)}L{N(_C + r * math.cos(a))} {N(_C + r * math.sin(a))}"
+        for a, r in ((math.radians(k * 51 + u(-8, 8)), u(6, 8.5)) for k in range(7))
+    )
+    out = (
+        f'<path d="{d}" fill="none" stroke="{straw}" stroke-width="1.3" stroke-linecap="round"/>'
+        f'<circle cx="{N(_C)}" cy="{N(_C)}" r="2" fill="{straw}"/>'
+    )
+    if stage == "fruto":
+        ears = ""
+        for a in (math.radians(28 - 70), math.radians(28 + 110)):
+            x, y = _C + 11 * math.cos(a), _C + 11 * math.sin(a)
+            rot = N(math.degrees(a))
+            ears += (
+                f'<ellipse cx="{N(x)}" cy="{N(y)}" rx="6.4" ry="2.6" fill="#9DBE6A"'
+                f' stroke="#5F7A3A" stroke-width=".5" transform="rotate({rot} {N(x)} {N(y)})"/>'
+                f'<ellipse cx="{N(x)}" cy="{N(y)}" rx="4.4" ry="1.2" fill="{sp.fruit_color}"'
+                f' transform="rotate({rot} {N(x)} {N(y)})"/>'
+            )
+        out = ears + out
+    return out
+
+
 # species whose plan symbol is chosen by name rather than by habit rules
 _TOP_KIND = {
     "leucostele-terscheckii": "column",
@@ -827,6 +893,7 @@ _TOP_KIND = {
     "beta-vulgaris": "beet",
     "pisum-sativum": "peas",
     "cucumis-sativus": "cucumber",
+    "zea-mays": "corn",
 }
 
 
@@ -883,11 +950,15 @@ _DRAWERS = {
     "beet": _beet,
     "peas": _peas,
     "cucumber": _cucumber,
+    "corn": _corn,
     "spikes": lambda sp: (
         _ring(sp, 6, 4, 1.85, "spk", shape="lanceolate")
         + _disc(_C, _C, 3, _shade(sp.leaf_color, 0.7))
     ),
 }
+
+
+_ACCENTS_BY_KEY = {"zea-mays": _corn_accents}
 
 
 @cache
