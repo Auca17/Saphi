@@ -33,7 +33,8 @@ uv run python manage.py fetch_forecast
 
 Requests `OPEN_METEO_URL` with exactly the BUILD.md `daily=` params
 (`temperature_2m_max/min`, `precipitation_sum`, `precipitation_probability_max`,
-`wind_gusts_10m_max`, `relative_humidity_2m_min`, `weather_code`),
+`wind_gusts_10m_max`, `relative_humidity_2m_min`, `weather_code`,
+`relative_humidity_2m_max`, `et0_fao_evapotranspiration`),
 `timezone=America/Argentina/Mendoza`, `forecast_days=5`. Rows upsert on
 `(zone, date)` so re-runs are idempotent. HTTP: 15 s timeout, 3 attempts with
 1 s/2 s backoff. A failed zone keeps its last good rows; the command exits

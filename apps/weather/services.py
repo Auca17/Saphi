@@ -20,12 +20,13 @@ from apps.waitlist.models import Zone
 logger = logging.getLogger(__name__)
 
 OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast"
-# The daily params from BUILD.md §6 M4, plus max humidity (demo-v4 S6) —
-# do not extend without a spec change.
+# The daily params from BUILD.md §6 M4, plus max humidity (demo-v4 S6)
+# and FAO ET0 (v4 water-loss note). Do not extend without a spec change.
 DAILY_PARAMS = (
     "temperature_2m_max,temperature_2m_min,precipitation_sum,"
     "precipitation_probability_max,wind_gusts_10m_max,"
-    "relative_humidity_2m_min,weather_code,relative_humidity_2m_max"
+    "relative_humidity_2m_min,weather_code,relative_humidity_2m_max,"
+    "et0_fao_evapotranspiration"
 )
 TIMEZONE = "America/Argentina/Mendoza"
 FORECAST_DAYS = 5
@@ -128,7 +129,10 @@ def parse_daily(payload: dict) -> list[dict]:
     """Turn the Open-Meteo `daily` block into per-day field dicts."""
     daily = payload["daily"]
     # Older cached payloads and fixtures may lack max humidity: keep None.
-    humidity_max = daily.get("relative_humidity_2m_max") or [None] * len(daily["time"])
+    n = len(daily["time"])
+    # Older cached payloads and fixtures may lack these: keep None.
+    humidity_max = daily.get("relative_humidity_2m_max") or [None] * n
+    et0 = daily.get("et0_fao_evapotranspiration") or [None] * n
     days = []
     for i, day in enumerate(daily["time"]):
         days.append(
@@ -141,6 +145,7 @@ def parse_daily(payload: dict) -> list[dict]:
                 "wind_gusts_kmh": daily["wind_gusts_10m_max"][i],
                 "humidity_min_pct": daily["relative_humidity_2m_min"][i],
                 "humidity_max_pct": humidity_max[i],
+                "et0_mm": et0[i],
                 "weather_code": daily["weather_code"][i],
             }
         )
@@ -169,6 +174,36 @@ def humidity_note(forecast) -> dict:
     else:
         label = "Aire húmedo"
         tip = "La tierra tarda más en secarse: no riegues de más."
+    return {"label": label, "tip": tip}
+
+
+# Mendoza summer ET0 (FAO grass reference) is often 6–8 mm/day. Below 3 mm
+# is a cool or cloudy day. 3–6 mm is an ordinary day. Above 6 mm the soil
+# can lose a full watering by afternoon, so the user should check it then.
+LOW_ET0_MM = 3
+HIGH_ET0_MM = 6
+
+
+def watering_note(forecast) -> dict:
+    """How much water the soil loses today, in beginner words.
+
+    ``et0_mm`` is Open-Meteo's daily FAO ET0: millimetres a well-watered
+    grass field would lose. We never say "evapotranspiración".
+    """
+    mm = getattr(forecast, "et0_mm", None)
+    if mm is None:
+        return {}
+    if mm < LOW_ET0_MM:
+        label = "La tierra pierde poca agua"
+        tip = "Día fresco o nublado. Igual tocá la tierra antes de regar."
+    elif mm <= HIGH_ET0_MM:
+        label = "Pierde agua normal"
+        tip = "Lo habitual. Regá si la tierra está seca a 2 cm."
+    else:
+        label = "Pierde mucha agua: revisá la tierra a la tarde"
+        tip = (
+            "En verano la tierra de Mendoza suele perder 6 a 8 mm. Si está seca, regá al atardecer."
+        )
     return {"label": label, "tip": tip}
 
 

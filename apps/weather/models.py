@@ -25,6 +25,12 @@ class Forecast(models.Model):
     wind_gusts_kmh = models.FloatField(_("ráfagas km/h"))
     humidity_min_pct = models.FloatField(_("humedad mínima %"))
     humidity_max_pct = models.FloatField(_("humedad máxima %"), null=True, blank=True)
+    et0_mm = models.FloatField(
+        _("agua que pierde la tierra, mm"),
+        null=True,
+        blank=True,
+        help_text=_("ET0 diario de Open-Meteo (mm). Vacío en pronósticos viejos."),
+    )
     weather_code = models.PositiveSmallIntegerField(
         help_text=_("Código WMO de Open-Meteo (96/99 = tormenta con granizo).")
     )
