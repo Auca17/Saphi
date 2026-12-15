@@ -28,6 +28,14 @@ from .serializers import (
     space_dict,
     space_state,
 )
+from .validation import (
+    DEPTH_MAX_CM,
+    DEPTH_MIN_CM,
+    MSG_DEPTH,
+    MSG_SIDE,
+    SIDE_MAX_CM,
+    SIDE_MIN_CM,
+)
 
 
 def _json(request):
@@ -98,18 +106,19 @@ def space_view(request, pk):
             space.name = name
     for key, field in (("w", "width_cm"), ("l", "length_cm")):
         if key in data:
-            v, err = _num(data, key, 30, 10000, required=True)
+            v, err = _num(data, key, SIDE_MIN_CM, SIDE_MAX_CM, required=True)
             if err:
-                errors[key] = err
+                # the Detalles size form shows this under the input (S1)
+                errors[key] = str(MSG_SIDE)
             else:
                 setattr(space, field, int(v))
     if "depth" in data:
         if data["depth"] is None:
             space.depth_cm = None
         else:
-            v, err = _num(data, "depth", 1, 300)
+            v, err = _num(data, "depth", DEPTH_MIN_CM, DEPTH_MAX_CM)
             if err:
-                errors["depth"] = err
+                errors["depth"] = str(MSG_DEPTH)
             else:
                 space.depth_cm = int(v)
     if "cell" in data:

@@ -50,7 +50,7 @@
 .pl text { font-family: var(--f-body); font-weight: 600; fill: var(--ink); paint-order: stroke; stroke: var(--bed); stroke-linejoin: round; pointer-events: none; }
 .pl .art { pointer-events: none; }
 .lbl-layer { pointer-events: none; }
-.pl-lbl, .rt-lbl { font-family: var(--f-body); font-weight: 600; fill: var(--ink); paint-order: stroke; stroke: var(--bed); stroke-width: 3px; stroke-linejoin: round; }
+.pl-lbl { font-family: var(--f-body); font-weight: 600; fill: var(--ink); paint-order: stroke; stroke: var(--bed); stroke-width: 3px; stroke-linejoin: round; }
 .lbl-leader { stroke: var(--ink-3); stroke-dasharray: 2 2; opacity: .7; }
 .ruler { font-family: var(--f-mono); fill: var(--ink-3); }
 .dragging .issue-layer { opacity: 0; }
@@ -157,7 +157,7 @@ button.stat:hover { background: var(--line); }
   display: flex; flex-direction: column;
   border-radius: 26px 26px 0 0; background: var(--glass-strong);
   -webkit-backdrop-filter: blur(28px) saturate(1.4); backdrop-filter: blur(28px) saturate(1.4);
-  border: 1px solid var(--glass-edge); border-bottom: 0; box-shadow: 0 -18px 40px -20px rgba(0,0,0,.35);
+  border: 1px solid var(--glass-edge); border-bottom: 0; box-shadow: 0 -18px 40px -20px rgba(0,0,0,.35), inset 0 1px 0 var(--glass-hi);
   transform: translateY(105%); visibility: hidden;
   transition: transform .15s var(--ease-in), visibility 0s .15s;
 }
@@ -169,7 +169,7 @@ button.stat:hover { background: var(--line); }
 @keyframes follow { from { opacity: .2; transform: translateY(14px); } }
 /* grab handle: 5 px pill inside a thumb-sized drag strip; pull down past
    the dismiss threshold to close, up to the .full snap point */
-.sheet .grab { display: block; height: 26px; margin: 0; position: relative; flex: none; cursor: grab; touch-action: none; }
+.sheet .grab { display: block; width: auto; height: 26px; margin: 0; border-radius: 0; background: none; position: relative; flex: none; cursor: grab; touch-action: none; }
 .sheet .grab::before { content: ""; position: absolute; left: 50%; top: 9px; width: 40px; height: 5px; margin-left: -20px; border-radius: 3px; background: var(--line); }
 .sheet .grab:active { cursor: grabbing; }
 .sheet.full { height: 84%; }
@@ -236,14 +236,30 @@ select.input { height: 44px; border-radius: 12px; border: 1px solid var(--line);
 }
 .rt { cursor: pointer; }
 .rt-art { pointer-events: none; }
-.rt-lbl { stroke: var(--paper); }
 .depth-tick { font-family: var(--f-mono); fill: var(--ink-3); }
 .roots-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--ink-2); padding-top: 10px; align-items: center; }
 .roots-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .roots-legend .mono { font-size: 11px; color: var(--ink-3); }
-.lg-hatch { width: 16px; height: 12px; border-radius: 3px; flex: none; border: 1px dashed var(--warn); background: repeating-linear-gradient(45deg, var(--warn-bg) 0 3px, color-mix(in srgb, var(--warn) 45%, transparent) 3px 5px); }
+.lg-hatch { width: 16px; height: 12px; border-radius: 3px; flex: none; border: 1px dashed var(--warn); background: color-mix(in srgb, var(--warn) 22%, transparent); }
 .roots-note { font-size: 12px; color: var(--ink-3); padding-top: 6px; }
-.overlap { stroke: var(--warn); stroke-width: 1.5; fill: url(#r-hatch); pointer-events: none; }
+/* S4: touching root zones are tinted warm with a dashed edge */
+.overlap { fill: color-mix(in srgb, var(--warn) 22%, transparent); stroke: var(--warn); stroke-width: 1.2; stroke-dasharray: 4 3; pointer-events: none; }
+.ground { pointer-events: none; }
+.rt-stem { stroke: var(--ink-3); stroke-width: .8; stroke-dasharray: 2 2; opacity: .7; }
+/* S4 tags on the root tips: a small glass pill, species dot, name · depth */
+.rt-tag { pointer-events: none; }
+.rt-tag rect { fill: var(--glass-strong); stroke: var(--glass-edge); stroke-width: 1; }
+.rt-tag text { font-family: var(--f-body); font-weight: 600; fill: var(--ink); }
+.rt-tag .rt-n { fill: var(--ink-2); }
+.rt-tag.on rect { stroke: var(--leaf); stroke-width: 1.5; }
+.rt-roots { opacity: .92; }
+.rt.on .rt-roots { opacity: 1; }
+.rt-tipdot { stroke: var(--bed); stroke-width: 1; }
+.depth-unit { font-family: var(--f-mono); font-weight: 600; fill: var(--ink-2); }
+.rt .rt-art { transition: transform .2s var(--ease); transform-box: fill-box; transform-origin: 50% 100%; }
+@media (hover: hover) { .rt:hover .rt-art { transform: scale(1.08); } }
+.rt:focus { outline: none; }
+.rt:focus-visible .rt-art { filter: drop-shadow(0 0 2px var(--leaf)); }
 .roots-list { padding-top: 8px; }
 .roots-list h3 { margin-bottom: 4px; }
 .rt-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px 10px; border-radius: 14px; text-align: left; }
@@ -260,7 +276,7 @@ select.input { height: 44px; border-radius: 12px; border: 1px solid var(--line);
   .pl ellipse.body, .pl-b, .pl.lift .pl-b, .pl.settle .pl-b,
   .pl.settle .puff *, .pl .flag-badge.pop, .pl .resolved *, .pl .breathe,
   .pl.planted .pl-b, .pair-clip, .roots.reveal .soil-band,
-  .roots.reveal .rt-clip, #undo-btn.rewinding .ic, .disc-btn .ic,
+  .roots.reveal .rt-clip, .rt .rt-art, .skel::after, #undo-btn.rewinding .ic, .field.nudge, .disc-btn .ic,
   .disc-body, .disc-body > div, .disc.open .disc-body, .disc.open .disc-body > div,
   .switch, .switch::after, .toast, .issue-zone, .ref-pop, .ref-pop.open, .roots-hint, .roots-hint.bye {
     animation: none !important;
@@ -268,21 +284,73 @@ select.input { height: 44px; border-radius: 12px; border: 1px solid var(--line);
   }
 }
 
-/* desktop: comfortable reading sizes for the plan's small print, and a
-   two-pane sandbox — the sheet docks beside the plan instead of
-   covering it (the scrim stays, transparent, so a click outside closes) */
+/* desktop (S3): a real two-pane workspace — the plan on the left, a
+   side panel on the right that always fits the viewport and scrolls
+   inside. At rest the panel shows the stats + how-to; the sheets
+   (Detalles, a plant, the catalog) dock into the same rect instead of
+   rising from the bottom, and the plan stays clickable beside them
+   (no scrim; Esc or the close button dismisses). Under 900 px nothing
+   here applies: mobile keeps its bottom sheet. */
 @media (width >= 900px) {
   .roots-note, .roots-legend, .rt-row .grow span, .stat .label, .stat .sub, .legend { font-size: 14px; }
   .roots-legend .mono { font-size: 13px; }
-}
-@media (width >= 1400px) {
-  .scrim, .scrim.show { background: transparent; }
-  .sheet {
-    left: calc(50% + var(--col-half) + 16px); right: auto; top: 24px; bottom: 24px; max-height: none;
-    width: min(400px, calc(50% - var(--col-half) - 32px));
-    border-radius: 26px; border-bottom: 1px solid var(--glass-edge); box-shadow: var(--shadow);
+
+  :root { --app-w: min(1240px, 100%); --pane: min(24em, 34vw); --pane-gap: 28px; }
+  .app.sbx { max-width: var(--app-w); }
+  .sbx .view { display: grid; grid-template-columns: minmax(0, 1fr) var(--pane); column-gap: var(--pane-gap); row-gap: 18px; align-items: start; }
+  .sbx .view > * { grid-column: 1; }
+  .sbx #space-info { grid-column: 2; grid-row: 1 / span 3; position: sticky; top: 24px; display: flex; flex-direction: column; gap: 12px; }
+  .sbx .stage { padding-top: 4px; }
+  /* the tool rail leads the plan: a long plan scrolls, the tools don't hide under the nav */
+  .sbx .tools { order: -1; align-self: flex-start; }
+  /* Ver raíces: the species list sits in the side panel, scrolling inside */
+  .sbx #space-info .roots-list { padding: 10px 8px; border-radius: var(--r-md); max-height: calc(100vh - 230px); overflow-y: auto; }
+  .sbx #space-info .roots-list h2 { padding: 2px 8px 6px; }
+  .sbx .dchip { transition: background-color .15s, transform .1s var(--ease); }
+  .sbx .dchip:hover { background: color-mix(in srgb, var(--leaf) 16%, var(--line)); }
+
+  .sbx .scrim { display: none; }
+  /* the docked sheet takes the pane's place; the stats behind it step aside */
+  .sbx #space-info { transition: opacity .2s var(--ease); }
+  .sbx .view:has(.sheet.open) #space-info { opacity: 0; visibility: hidden; }
+  .sbx .sheet {
+    left: auto; right: calc((100% - var(--app-w)) / 2 + 16px); top: 24px; bottom: 24px; width: var(--pane); max-height: none;
+    border-radius: 26px; border-bottom: 1px solid var(--glass-edge); box-shadow: var(--shadow), inset 0 1px 0 var(--glass-hi);
     transform: translateX(calc(100% + 40px));
   }
-  .sheet.full { height: auto; }
-  .sheet .grab { visibility: hidden; height: 12px; }
+  .sbx .sheet.open { transform: none; }
+  .sbx .sheet.full { height: auto; }
+  .sbx .sheet .grab { display: none; }
+  .sbx .sheet-body { flex: 1 1 auto; min-height: 0; padding-top: 18px; }
+  /* the nav centres over the plan pane so the docked panel never covers it */
+  .sbx .nav {
+    left: calc((100% - var(--app-w)) / 2 + 16px + (var(--app-w) - 32px - var(--pane) - var(--pane-gap)) / 2);
+    width: min(536px, calc(var(--app-w) - 32px - var(--pane) - var(--pane-gap)));
+  }
 }
+/* mouse users: hover lifts a plant slightly, keyboard focus gets a clear
+   ring, and a selected plant can be moved by clicking a free spot */
+@media (hover: hover) {
+  .pl:hover .pl-b { filter: drop-shadow(0 3px 4px rgba(0,0,0,.18)); }
+}
+.pl:focus { outline: none; }
+.pl:focus-visible .pl-b { filter: drop-shadow(0 0 2px var(--leaf)) drop-shadow(0 0 1px var(--leaf)); }
+.place-ghost { fill: none; stroke-width: 1.5; stroke-dasharray: 4 4; opacity: .6; pointer-events: none; }
+.stage svg.placing { cursor: crosshair; }
+.desk-only { display: none; }
+@media (width >= 900px) and (hover: hover) { .desk-only { display: flex; } }
+.how-to { gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: var(--r-md); font-size: 14px; color: var(--ink-2); }
+.how-to .ic { color: var(--leaf); margin-top: 1px; }
+
+/* roots loading skeleton: soft bars with a light sweep (transform only) */
+.roots-skel { display: flex; flex-direction: column; gap: 12px; width: 100%; padding: 8px 0; }
+.skel { display: block; position: relative; overflow: hidden; border-radius: 14px; background: var(--line); }
+.roots-skel .skel:nth-child(1) { height: 56px; width: 70%; }
+.roots-skel .skel:nth-child(2) { height: 220px; }
+.roots-skel .skel:nth-child(3) { height: 18px; width: 45%; }
+.skel::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, var(--glass-hi), transparent); transform: translateX(-100%); animation: shimmer 1.2s var(--ease) infinite; }
+@keyframes shimmer { to { transform: translateX(100%); } }
+
+/* Detalles: "Cambiar medidas" (S1) — the shared .form grid, button full row */
+#size-form { padding: 6px 2px 4px; }
+#size-form .btn.full { grid-column: 1 / -1; }

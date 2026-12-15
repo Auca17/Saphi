@@ -47,7 +47,6 @@ const history = [];
 /* ---------- helpers ---------- */
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
-const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const snap = (v, st) => Math.round(v / st) * st;
 const dec = (n) => String(n).replace(".", ",");
 const fmt1 = (n) => (Math.round(n * 10) / 10).toString().replace(".", ",");
@@ -59,6 +58,139 @@ const cat = (p) => CATALOG[p.pid];
 const ART = { f: "la", m: "el" };
 const the = (pid) => `${ART[CATALOG[pid].g] || "la"} ${CATALOG[pid].name}`;
 const The = (pid) => the(pid).replace(/^l/, "L");
+
+/* ---------- pure layout helpers (no DOM; apps/spaces/tests/test_plan_math.py runs them) ---------- */
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+/* Ruler step: the smallest round metre step whose labels sit at least
+   minGapPx apart at this scale — a 50 m side on a phone reads 0, 5, 10…
+   instead of fifty colliding numbers. */
+const RULER_STEPS_CM = [100, 200, 500, 1000, 2000, 5000, 10000];
+function rulerStep(pxPerCm, minGapPx) {
+  for (const st of RULER_STEPS_CM) if (st * pxPerCm >= minGapPx) return st;
+  return RULER_STEPS_CM[RULER_STEPS_CM.length - 1];
+}
+/* A plant is drawn at its real footprint, but never under minPx screen
+   radius: a 30 cm lettuce in a 20 x 50 m patio must still be seen and
+   tapped. Returns the radius in cm. */
+function markerRadius(spreadCm, pxPerCm, minPx = 9) {
+  return Math.max(spreadCm / 2, minPx / pxPerCm);
+}
+/* Depth-axis tick step (cm) for the roots chart: round, >= minGapPx apart. */
+const DEPTH_STEPS_CM = [10, 20, 50, 100, 200];
+function depthStep(pxPerCm, minGapPx) {
+  for (const st of DEPTH_STEPS_CM) if (st * pxPerCm >= minGapPx) return st;
+  return DEPTH_STEPS_CM[DEPTH_STEPS_CM.length - 1];
+}
+/* Roots as roots (S4): tapered strokes drawn per root type from the crown
+   (x, gy) down to exactly depthPx, within ±halfSpreadPx. A tiny seeded
+   generator keeps each plant's shape stable between redraws. */
+function seeded(seed) {
+  let s = (Math.abs(Math.round(seed)) % 2147483646) + 1;
+  return () => (s = (s * 16807) % 2147483647) / 2147483647;
+}
+// one quadratic root p0 -> p1 bent through c, as n segments thinning w0 -> w1
+function taper(p0, c, p1, w0, w1, n = 6) {
+  let out = "", px = p0[0], py = p0[1];
+  for (let i = 1; i <= n; i++) {
+    const t = i / n, u = 1 - t;
+    const x = u * u * p0[0] + 2 * u * t * c[0] + t * t * p1[0];
+    const y = u * u * p0[1] + 2 * u * t * c[1] + t * t * p1[1];
+    const w = w0 + (w1 - w0) * (i - 0.5) / n;
+    out += `<path d="M${px.toFixed(1)} ${py.toFixed(1)}L${x.toFixed(1)} ${y.toFixed(1)}" stroke-width="${w.toFixed(2)}"/>`;
+    px = x; py = y;
+  }
+  return out;
+}
+function rootStrokes(kind, x, gy, depthPx, halfSpreadPx, color, seed) {
+  const r = seeded(seed * 7919 + 13);
+  const D = depthPx, S = Math.max(halfSpreadPx, 3);
+  const j = (k) => (r() - 0.5) * k;
+  const crown = clamp(S * 0.12, 1.6, 4.5); // the thickest a root gets at the crown
+  let s = "";
+  // a fan of fine roots from (cx, cy) down to the full depth
+  const fibres = (cx, cy, n, w0, reach = 1) => {
+    for (let i = 0; i < n; i++) {
+      const f = n === 1 ? 0 : (i / (n - 1)) * 2 - 1;              // -1 .. 1 across the spread
+      const ex = cx + f * S * (0.55 + r() * 0.4) * reach;
+      const ey = gy + D * (i % 3 === 0 ? 1 : 0.7 + r() * 0.28);   // every third root goes all the way
+      const c = [cx + f * S * 0.45 + j(S * 0.2), cy + (ey - cy) * (0.3 + r() * 0.2)];
+      s += taper([cx + j(2), cy], c, [ex, ey], w0, 0.35, 5);
+    }
+  };
+  if (kind === "pivotante") {
+    const tip = [x + j(S * 0.25), gy + D];
+    s += taper([x, gy], [x + j(S * 0.3), gy + D * 0.5], tip, crown * 1.5, 0.6, 8);
+    for (let i = 0; i < 6; i++) { // side roots leave the taproot and arc outwards
+      const t = 0.12 + i * 0.11, side = i % 2 ? 1 : -1;
+      const sx = x + (tip[0] - x) * t, sy = gy + D * t;
+      const ex = sx + side * S * (0.45 + r() * 0.5), ey = Math.min(sy + D * (0.08 + r() * 0.12), gy + D * 0.8);
+      s += taper([sx, sy], [sx + side * S * 0.3, sy + 2], [ex, ey], crown * 0.55, 0.3, 4);
+    }
+  } else if (kind === "rizoma") {
+    const ry = gy + Math.min(D * 0.12, 10);
+    for (const side of [-1, 1]) { // thin runners just under the soil, with nodes
+      const end = [x + side * S, ry + j(4)];
+      s += taper([x, gy + 2], [x + side * S * 0.5, ry + j(6)], end, 2.2, 1.1, 8);
+      const nodes = Math.max(2, Math.round(S / 16));
+      for (let k = 1; k <= nodes; k++) { // fine roots hanging from each node
+        const nx = x + side * S * (k / nodes) * 0.95;
+        const ny = ry + j(2);
+        const deep = k === 1 ? gy + D : ny + (gy + D - ny) * (0.45 + r() * 0.45);
+        s += taper([nx, ny], [nx + j(6), (ny + deep) / 2], [nx + j(8), deep], 1, 0.3, 4);
+      }
+    }
+  } else if (kind === "bulbo" || kind === "tuberosa") {
+    const by = gy + Math.min(D * 0.22, 16), rx = clamp(S * 0.35, 4, 9);
+    if (kind === "bulbo") {
+      s += `<ellipse cx="${x.toFixed(1)}" cy="${by.toFixed(1)}" rx="${rx.toFixed(1)}" ry="${(rx * 1.2).toFixed(1)}" fill="${color}" fill-opacity=".45" stroke-width="1.2"/>`;
+      fibres(x, by + rx * 1.1, 7, 1.2, 0.6);
+    } else {
+      for (const side of [-1, 1]) { // tubers on short stolons
+        const tx = x + side * S * 0.45, ty = by + rx * 0.8;
+        s += taper([x, gy + 2], [x + side * S * 0.2, by], [tx, ty - rx * 0.6], 1.2, 0.8, 4);
+        s += `<ellipse cx="${tx.toFixed(1)}" cy="${ty.toFixed(1)}" rx="${(rx * 1.3).toFixed(1)}" ry="${rx.toFixed(1)}" fill="${color}" fill-opacity=".45" stroke-width="1.2"/>`;
+      }
+      fibres(x, gy + 4, 7, 1.3);
+    }
+  } else {
+    fibres(x, gy, 11, crown * 0.6 + 0.5); // fasciculada (and unknown)
+  }
+  return `<g class="rt-roots" stroke="${color}" stroke-linecap="round" fill="none">${s}</g>`;
+}
+/* Root-tip tag placement: beside the tip if free, else the nearest free
+   slot down/up (alternating sides) so no tag covers another; returns the
+   box plus dy so the caller draws a leader when it moved. */
+function placeTag(tx, ty, w, h, placed, b) {
+  const hit = (x, y) => placed.some((o) => x < o.x + o.w + 3 && x + w + 3 > o.x && y < o.y + o.h + 2 && y + h + 2 > o.y);
+  const fits = (x, y) => x >= b.x0 && x + w <= b.x1 && y >= b.y0 && y + h <= b.y1;
+  const slots = [0];
+  for (let k = 1; k <= 14; k++) slots.push(k * (h + 2), -k * (h + 2));
+  const rightFirst = tx + 8 + w <= b.x1;
+  for (const dy of slots) {
+    for (const right of rightFirst ? [true, false] : [false, true]) {
+      const x = right ? tx + 8 : tx - 8 - w, y = ty - h / 2 + dy;
+      if (fits(x, y) && !hit(x, y)) {
+        const box = { x, y, w, h, dy, right };
+        placed.push(box);
+        return box;
+      }
+    }
+  }
+  const box = { x: clamp(tx + 8, b.x0, b.x1 - w), y: clamp(ty - h / 2, b.y0, b.y1 - h), w, h, dy: 0, right: true };
+  placed.push(box);
+  return box;
+}
+/* "Raíces en este corte": one row per species, with a count. */
+function groupRoots(items) {
+  const rows = new Map();
+  for (const it of items) {
+    const g = rows.get(it.pid) || { ...it, count: 0, uids: [], pots: 0 };
+    g.count += 1; g.uids.push(it.uid); if (it.pot) g.pots += 1;
+    rows.set(it.pid, g);
+  }
+  return [...rows.values()];
+}
+/* ---------- end pure layout helpers ---------- */
 
 /* ---------- sun ---------- */
 const D2R = Math.PI / 180;
@@ -278,9 +410,10 @@ function sandboxSVG(scale) {
   s += `<rect x="0" y="0" width="${W}" height="${L}" rx="${rr}" fill="url(#gM)"/>`;
   s += `<rect x="0" y="0" width="${W}" height="${L}" rx="${rr}" fill="none" stroke="var(--bed-edge)" stroke-width="${1.5 * px}"/>`;
   const fs = 10 * px;
-  const stepM = W * scale < 200 ? Math.max(100, Math.ceil(W / 3 / 100) * 100) : 100;
+  // round-metre steps that never collide (S2): 44 px across, 28 px down
+  const stepM = rulerStep(scale, 44);
   for (let x = 0; x <= W; x += stepM) s += `<text class="ruler" x="${x}" y="${-8 * px}" font-size="${fs}" text-anchor="${x === 0 ? "start" : "middle"}">${x / 100}${x === 0 ? "" : " m"}</text>`;
-  const stepY = L * scale < 200 ? Math.max(100, Math.ceil(L / 3 / 100) * 100) : 100;
+  const stepY = rulerStep(scale, 28);
   for (let y = stepY; y <= L; y += stepY) s += `<text class="ruler" x="${-6 * px}" y="${y + 3.5 * px}" font-size="${fs}" text-anchor="end">${y / 100}</text>`;
   // north marker (rotated by the space's orientation)
   const northRot = -(space.orientation_deg || 0);
@@ -325,10 +458,13 @@ function sandboxSVG(scale) {
   let breatheN = 0;
   const settleAge = settleUid == null ? 0 : performance.now() - settleAt;
   const settling = settleUid != null && settleAge < SETTLE_MS;
-  for (const p of order) {
+  for (const real of order) {
+    // drawn footprint: the real one, grown to a visible minimum on huge
+    // plans (S2) — labels, badges and rings all follow the drawn size
+    const p = { ...real, sx: 2 * markerRadius(real.sx, scale), sy: 2 * markerRadius(real.sy, scale) };
     const c = cat(p);
     const flag = flags[p.uid];
-    s += `<g class="pl${settling && settleUid === p.uid ? " settle" : ""}" data-uid="${p.uid}" transform="translate(${p.x} ${p.y})" tabindex="0" role="button" aria-label="${esc(c.name)}, ${p.sx} por ${p.sy} cm${p.pot ? `, en maceta de ${p.pot} cm` : ""}${flag ? ", necesita atención" : ""}"><g class="pl-b"${settling && settleUid === p.uid ? ` style="animation-delay:${(-settleAge).toFixed(0)}ms"` : ""}>`;
+    s += `<g class="pl${settling && settleUid === p.uid ? " settle" : ""}" data-uid="${p.uid}" transform="translate(${p.x} ${p.y})" tabindex="0" role="button" aria-label="${esc(c.name)}, ${real.sx} por ${real.sy} cm${p.pot ? `, en maceta de ${p.pot} cm` : ""}${flag ? ", necesita atención" : ""}"><g class="pl-b"${settling && settleUid === p.uid ? ` style="animation-delay:${(-settleAge).toFixed(0)}ms"` : ""}>`;
     if (p.pot) {
       const R = p.pot / 2, rim = Math.max(3 * px, Math.min(p.pot * 0.09, 6 * px));
       s += `<circle cy="${2 * px}" r="${R + px}" fill="#000" fill-opacity=".16"/>`;
@@ -389,6 +525,8 @@ function sandboxSVG(scale) {
   s += `<g class="lbl-layer" font-size="${10.5 * px}">`;
   const rowEnd = [null, null, null, null];
   const rowY = (p, r) => p.y - p.sy / 2 - (7 + r * 13) * px;
+  const rowEndBelow = [null, null, null, null];
+  const rowYBelow = (p, r) => p.y + p.sy / 2 + (12 + r * 13) * px;
   // a candidate label box (cx, baseline ly, width lw) must also clear the
   // flag badges — a badge at a footprint's top-right edge can reach the
   // label band of a neighbouring plant
@@ -404,20 +542,28 @@ function sandboxSVG(scale) {
     const lw = (label.length * 5.9 + 10 + (p.count > 1 ? 14 : 0)) * px;
     // keep the text inside the bed: the metre rulers sit in the pad gutters
     const cx0 = clamp(p.x, lw / 2 + 2 * px, W - lw / 2 - 2 * px);
-    let row = flag ? 1 : 0;
-    for (; row < rowEnd.length; row++) {
-      if ((rowEnd[row] == null || cx0 - lw / 2 - 3 * px > rowEnd[row]) && !hitBadge(cx0, rowY(p, row), lw)) break;
+    // a plant hugging the top edge has no room above it: its label rows
+    // hang below the footprint instead (own row bookkeeping), so two
+    // top-edge labels never collapse onto the same clamped line
+    const below = rowY(p, flag ? 1 : 0) < 5 * px;
+    const ends = below ? rowEndBelow : rowEnd;
+    const rowYAt = (r) => (below ? rowYBelow(p, r) : rowY(p, r));
+    let row = flag && !below ? 1 : 0;
+    for (; row < ends.length; row++) {
+      if ((ends[row] == null || cx0 - lw / 2 - 3 * px > ends[row]) && !hitBadge(cx0, rowYAt(row), lw)) break;
     }
-    if (row >= rowEnd.length) { // all rows busy: reuse the emptiest one
+    if (row >= ends.length) { // all rows busy: reuse the emptiest one
       row = 0;
-      for (let r = 1; r < rowEnd.length; r++) if ((rowEnd[r] ?? -1e9) < (rowEnd[row] ?? -1e9)) row = r;
+      for (let r = 1; r < ends.length; r++) if ((ends[r] ?? -1e9) < (ends[row] ?? -1e9)) row = r;
     }
-    rowEnd[row] = cx0 + lw / 2;
+    ends[row] = cx0 + lw / 2;
     // rows near the top edge must not rise into the top ruler's band
-    const ly = Math.max(rowY(p, row), 5 * px);
+    const ly = below ? rowYBelow(p, row) : Math.max(rowY(p, row), 5 * px);
     s += `<text class="pl-lbl" x="${cx0}" y="${ly}" stroke-width="${3 * px}" text-anchor="middle">${esc(label)}${p.count > 1 ? ` ×${p.count}` : ""}</text>`;
     if (row > 0 || Math.abs(cx0 - p.x) > 2 * px) {
-      s += `<line class="lbl-leader" x1="${cx0}" y1="${ly + 3 * px}" x2="${p.x}" y2="${p.y - p.sy / 2 - px}" stroke-width="${0.7 * px}"/>`;
+      s += below
+        ? `<line class="lbl-leader" x1="${cx0}" y1="${ly - 9 * px}" x2="${p.x}" y2="${p.y + p.sy / 2 + px}" stroke-width="${0.7 * px}"/>`
+        : `<line class="lbl-leader" x1="${cx0}" y1="${ly + 3 * px}" x2="${p.x}" y2="${p.y - p.sy / 2 - px}" stroke-width="${0.7 * px}"/>`;
     }
   }
   s += `</g>`;
@@ -431,6 +577,8 @@ function sandboxSVG(scale) {
    truthful and the note below names the soil layers in plain words. */
 async function drawRoots() {
   if (!rootsData) {
+    // skeleton shimmer while the cross-section loads (S5 touch)
+    $("#stage").innerHTML = `<div class="roots-skel" aria-hidden="true"><i class="skel"></i><i class="skel"></i><i class="skel"></i></div>`;
     try { rootsData = await api(`/raices/`); }
     catch (e) { toast(e.message); viewMode = "top"; drawSpace(); return; }
   }
@@ -443,63 +591,45 @@ async function drawRoots() {
   const navH = ($(".nav")?.offsetHeight || 80) + 14;
   const targetH = clamp(window.innerHeight - top - 108 - navH - 26, 360, 700);
 
-  const axisL = 34;                      // left gutter: depth labels
-  const padR = 10;                       // right margin
+  const axisL = 40;                      // left gutter: the cm scale
+  const padR = 12;                       // right margin
   const plotW = svgW - axisL - padR;
   const sx = plotW / space.w;            // px per cm along the real width
-  const maxDepth = Math.max(60, ...items.map((i) => (i.pot ? 0 : i.root_depth_cm))) * 1.2;
-
-  // ---- label rows (above everything, leader lines down to each column) ----
-  const ROW_H = 16, MAX_ROWS = 4, fs = 10;
+  const maxDepth = Math.max(60, ...items.map((i) => (i.pot ? 0 : i.root_depth_cm))) * 1.25;
   const sorted = [...items].sort((a, b) => a.x - b.x);
-  const rowEnd = new Array(MAX_ROWS).fill(null);
-  const lbls = [];
-  for (const it of sorted) {
-    const cx = axisL + it.x * sx;
-    const lw = it.name.length * 5.9 + 12;
-    const lcx = clamp(cx, axisL - 26 + lw / 2, svgW - 4 - lw / 2);
-    let row = -1;
-    for (let r = 0; r < MAX_ROWS; r++) {
-      if (rowEnd[r] == null || lcx - lw / 2 - 4 > rowEnd[r]) { row = r; break; }
-    }
-    if (row < 0 && it.uid === selected) {
-      row = rowEnd.indexOf(Math.min(...rowEnd)); // selected always gets its name
-    }
-    if (row >= 0) {
-      rowEnd[row] = lcx + lw / 2;
-      lbls.push({ it, x: lcx, row });
-    }
-  }
-  const rowsUsed = lbls.length ? Math.max(...lbls.map((l) => l.row)) + 1 : 0;
-  const labelZone = rowsUsed * ROW_H + 8;
 
-  // ---- above-ground zone: pots sit ON the soil line, plants rise from it ----
-  const artH = 22;
-  const cols = new Map(); // uid -> {x, colTop, potW, potH, baseY}
-  let overH = artH + 6;
-  for (const it of items) {
+  // ---- above ground: each plant stands on the soil line at its real x.
+  // No names up here (founder: a row of names over the chart read as
+  // detached); each name rides its own root tip below ground instead ----
+  const artH = clamp(Math.round(svgW / 16), 34, 52);
+  const [aw, ah] = [120, 150];
+  const artW = artH * aw / ah;
+  const cols = new Map(); // uid -> {x, potW, potH, colH}
+  for (const it of sorted) {
     const c = { x: axisL + it.x * sx, potW: 0, potH: 0 };
     if (it.pot) {
       c.potW = clamp(it.pot * sx, 34, 58);
       c.potH = c.potW * 1.05;
     }
-    c.colH = (it.pot ? c.potH : 0) + artH * 0.9;
+    c.colH = (it.pot ? c.potH : 0) + artH;
     cols.set(it.uid, c);
-    overH = Math.max(overH, c.colH + 4);
   }
-  const gy = labelZone + overH;
-  const soilH = targetH - gy - 20;       // 20px bottom ruler strip
+  const tallest = Math.max(artH, ...[...cols.values()].map((c) => c.colH));
+  const gy = 12 + tallest; // ground line
+  const soilH = targetH - gy - 22;       // 22px bottom ruler strip
   const sy = soilH / maxDepth;           // px per cm, vertical (stretched)
-  const svgH = Math.round(gy + soilH + 20);
+  const svgH = Math.round(gy + soilH + 22);
   const yOf = (d) => gy + d * sy;
 
   let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${svgW} ${svgH}" width="${svgW}" height="${svgH}" role="group" aria-label="Corte del suelo de ${esc(space.name)}, ${items.length} plantas">`;
   s += `<defs>
+    <linearGradient id="r-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--leaf)" stop-opacity="0"/><stop offset="1" stop-color="var(--leaf)" stop-opacity=".10"/></linearGradient>
     <pattern id="r-dots" width="9" height="9" patternUnits="userSpaceOnUse"><circle cx="2" cy="2.5" r=".9" fill="var(--ink)" opacity=".09"/><circle cx="6.5" cy="7" r=".8" fill="var(--ink)" opacity=".07"/></pattern>
     <pattern id="r-dash" width="13" height="11" patternUnits="userSpaceOnUse"><line x1="1" y1="3" x2="5" y2="3" stroke="var(--ink)" stroke-width=".8" opacity=".07"/><line x1="8" y1="8" x2="12" y2="8" stroke="var(--ink)" stroke-width=".8" opacity=".06"/></pattern>
     <pattern id="r-caliche" width="11" height="10" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.2" fill="var(--ink)" opacity=".15"/><circle cx="8" cy="7.5" r=".9" fill="var(--ink)" opacity=".12"/></pattern>
-    <pattern id="r-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="var(--warn-bg)"/><line x1="0" y1="0" x2="0" y2="7" stroke="var(--warn)" stroke-width="1.4" opacity=".55"/></pattern>
   </defs>`;
+  // sky above the soil line, so "above ground / below ground" reads at once
+  s += `<rect class="sky" x="${axisL}" y="0" width="${plotW}" height="${gy}" rx="10" fill="url(#r-sky)"/>`;
 
   // soil bands at real depths: topsoil / subsoil / caliche / deep base —
   // colors only; the note below the chart names them in plain words
@@ -517,22 +647,25 @@ async function drawRoots() {
   if (space.depth && space.depth < maxDepth) {
     s += `<rect x="${axisL}" y="${yOf(space.depth)}" width="${plotW}" height="3" fill="var(--ink)" opacity=".22"/>`;
   }
-  // depth axis: cm gridlines + ticks every 20 cm
-  for (let d = 0; d <= maxDepth; d += 20) {
+  // depth scale down the side: round cm ticks, faint gridlines, the unit on top
+  const dStep = depthStep(sy, 22);
+  for (let d = 0; d <= maxDepth; d += dStep) {
     const y = yOf(d);
     s += `<line x1="${axisL - 5}" y1="${y}" x2="${axisL}" y2="${y}" stroke="var(--ink-3)" stroke-width="1"/>`;
     if (d > 0) s += `<line x1="${axisL}" y1="${y}" x2="${axisL + plotW}" y2="${y}" stroke="var(--ink-3)" stroke-width="1" stroke-dasharray="2 5" opacity=".28"/>`;
-    s += `<text class="depth-tick" x="${axisL - 8}" y="${y + 3}" text-anchor="end" font-size="9">${d}</text>`;
+    s += `<text class="depth-tick" x="${axisL - 8}" y="${y + 3.5}" text-anchor="end" font-size="10">${d}</text>`;
   }
+  s += `<text class="depth-unit" x="${axisL - 8}" y="${gy - 8}" text-anchor="end" font-size="10">cm</text>`;
   s += `<line x1="${axisL}" y1="${gy}" x2="${axisL}" y2="${yOf(maxDepth)}" stroke="var(--ink-3)" stroke-width="1" opacity=".5"/>`;
-  // width ruler along the bottom edge
-  s += `<line x1="${axisL}" y1="${svgH - 14}" x2="${axisL + plotW}" y2="${svgH - 14}" stroke="var(--ink-3)" stroke-width="1" opacity=".4"/>`;
-  for (let m = 0; m * 100 <= space.w; m++) {
-    const x = axisL + m * 100 * sx;
-    s += `<line x1="${x}" y1="${svgH - 16}" x2="${x}" y2="${svgH - 12}" stroke="var(--ink-3)" stroke-width="1"/>`;
-    s += `<text class="depth-tick" x="${x}" y="${svgH - 3}" text-anchor="${m === 0 ? "start" : "middle"}" font-size="8.5">${m}${m === space.w / 100 ? " m" : ""}</text>`;
+  // width ruler along the bottom edge (round metre steps, never crowded)
+  s += `<line x1="${axisL}" y1="${svgH - 15}" x2="${axisL + plotW}" y2="${svgH - 15}" stroke="var(--ink-3)" stroke-width="1" opacity=".4"/>`;
+  const wStep = rulerStep(sx, 34);
+  for (let x0 = 0; x0 <= space.w; x0 += wStep) {
+    const x = axisL + x0 * sx;
+    s += `<line x1="${x}" y1="${svgH - 17}" x2="${x}" y2="${svgH - 13}" stroke="var(--ink-3)" stroke-width="1"/>`;
+    s += `<text class="depth-tick" x="${x}" y="${svgH - 3}" text-anchor="${x0 === 0 ? "start" : "middle"}" font-size="9">${x0 / 100}${x0 === 0 ? "" : " m"}</text>`;
   }
-  // competition zones: neighbour root spreads that touch (hatch = compiten por agua)
+  // competition zones: neighbour root spreads that touch, tinted warm
   for (let i = 0; i < sorted.length; i++) {
     for (let j = i + 1; j < sorted.length; j++) {
       const A = sorted[i], B = sorted[j];
@@ -541,70 +674,86 @@ async function drawRoots() {
       const r = Math.min(A.x + A.root_spread_cm / 2, B.x + B.root_spread_cm / 2);
       if (r - l <= 1) continue;
       const d = Math.min(A.root_depth_cm, B.root_depth_cm);
-      s += `<rect class="overlap" x="${axisL + l * sx}" y="${gy + 2}" width="${(r - l) * sx}" height="${d * sy}" rx="6"><title>Raíces que compiten por agua</title></rect>`;
+      s += `<rect class="overlap" x="${axisL + l * sx}" y="${gy + 2}" width="${(r - l) * sx}" height="${d * sy}" rx="6"><title>Raíces de ${esc(A.name)} y ${esc(B.name)} que compiten por agua</title></rect>`;
     }
   }
-  // roots + pots + plant markers
-  const [aw, ah] = [120, 150];
-  const artW = artH * aw / ah;
+  // roots + pots + plants standing on the soil line
+  const selPid = selected != null ? plantByUid(selected)?.pid : null;
+  const tips = [];
   sorted.forEach((it, idx) => {
     const c = cols.get(it.uid);
-    const f = it.frag;
     const baseY = it.pot ? gy - c.potH + 3 : gy;
-    s += `<g class="rt" data-uid="${it.uid}" tabindex="0" role="button" aria-label="Raíces de ${esc(it.name)}${it.pot ? ", en maceta" : ""}">`;
+    const sel = it.pid === selPid;
+    s += `<g class="rt${sel ? " on" : ""}" data-uid="${it.uid}" tabindex="0" role="button" aria-label="Raíces de ${esc(it.name)}: ${it.root_depth_cm} cm de profundidad${it.pot ? ", en maceta" : ""}">`;
     // invisible hit column so thin root strokes stay easy to tap (44px min)
     const hitW = Math.max(it.pot ? c.potW : it.root_spread_cm * sx, 44);
     s += `<rect x="${c.x - hitW / 2}" y="${baseY - artH}" width="${hitW}" height="${artH + (it.pot ? c.potH : it.root_depth_cm * sy)}" fill="transparent"/>`;
-    if (it.uid === selected) {
+    if (sel) {
       const hw = it.pot ? c.potW : it.root_spread_cm * sx;
       s += `<rect class="rt-hl" x="${c.x - hw / 2 - 5}" y="${baseY}" width="${hw + 10}" height="${it.pot ? c.potH - 3 : it.root_depth_cm * sy}" rx="8" fill="${it.color}" opacity=".14"/>`;
     }
     // progressive top→bottom reveal: the clip rect starts squashed at the
     // soil line (or the pot's rim) and grows to cover the whole root zone
-    const clipW = (it.pot ? c.potW : it.root_spread_cm * sx) + 4;
+    const clipW = (it.pot ? c.potW : it.root_spread_cm * sx) + 12;
     const clipTop = it.pot ? baseY - 2 : gy - 2;
-    const clipH = it.pot ? gy - baseY + 4 : it.root_depth_cm * sy + 4;
+    const clipH = it.pot ? gy - baseY + 4 : it.root_depth_cm * sy + 6;
     s += `<clipPath id="rc${it.uid}"><rect class="rt-clip" x="${c.x - clipW / 2}" y="${clipTop}" width="${clipW}" height="${clipH}" style="animation-delay:${idx * 70}ms"/></clipPath>`;
-    if (it.pot) { // terracotta pot sitting on the soil line
+    if (it.pot) { // terracotta pot sitting on the soil line, its roots inside
       const r0 = c.potW / 2, r1 = r0 * 0.8;
       s += `<path d="M${c.x - r0} ${gy - c.potH} L${c.x - r1} ${gy} L${c.x + r1} ${gy} L${c.x + r0} ${gy - c.potH} Z" fill="var(--pot)" fill-opacity=".85" stroke="var(--pot)" stroke-width="1"/>`;
       s += `<rect x="${c.x - r0 - 1.5}" y="${gy - c.potH - 3}" width="${c.potW + 3}" height="5" rx="2" fill="var(--pot)"/>`;
       s += `<rect x="${c.x - r1 + 2}" y="${gy - 6}" width="${r1 * 2 - 4}" height="5" rx="2" fill="var(--pot-soil)"/>`;
-      const kx = (c.potW * 0.7) / (2 * f.spread_px), ky = (c.potH * 0.72) / f.depth_px;
-      s += `<g clip-path="url(#rc${it.uid})"><g transform="translate(${c.x} ${gy - c.potH + 6})scale(${kx} ${ky})translate(${-f.cx} ${-f.soil_y})" fill="none">${f.svg}</g></g>`;
+      s += `<g clip-path="url(#rc${it.uid})">${rootStrokes("fasciculada", c.x, gy - c.potH + 6, c.potH * 0.72, c.potW * 0.32, "rgba(255,240,225,.85)", it.uid)}</g>`;
+      tips.push({ it, x: c.x, y: gy + 4, sel, pot: true });
     } else {
-      const kx = (it.root_spread_cm * sx) / (2 * f.spread_px), ky = (it.root_depth_cm * sy) / f.depth_px;
-      s += `<g clip-path="url(#rc${it.uid})"><g transform="translate(${c.x} ${gy})scale(${kx} ${ky})translate(${-f.cx} ${-f.soil_y})" fill="none">${f.svg}</g></g>`;
-      s += `<circle cx="${c.x}" cy="${gy - 1.5}" r="2.6" fill="${it.color}"/>`;
+      s += `<g clip-path="url(#rc${it.uid})">${rootStrokes(it.root_kind, c.x, gy, it.root_depth_cm * sy, (it.root_spread_cm * sx) / 2, it.color, it.uid)}</g>`;
+      tips.push({ it, x: c.x, y: yOf(it.root_depth_cm), sel, pot: false });
     }
-    // small plant drawing above ground as the column marker
+    // the plant itself, standing on the ground (or in its pot)
     const mk = CATALOG[it.pid]?.marker || "";
     s += `<svg class="rt-art" x="${c.x - artW / 2}" y="${baseY - artH}" width="${artW}" height="${artH}" viewBox="0 0 ${aw} ${ah}">${mk}</svg>`;
     s += `</g>`;
   });
-  // labels on top, leader lines down to each column
-  for (const l of lbls) {
-    const { it, x, row } = l;
-    const c = cols.get(it.uid);
-    const ly = labelZone - 6 - row * ROW_H;
-    s += `<text class="rt-lbl" x="${x}" y="${ly}" font-size="${fs}" text-anchor="middle"${it.uid === selected ? ' style="font-weight:700"' : ""}>${esc(it.name)}</text>`;
-    s += `<line class="lbl-leader" x1="${x}" y1="${ly + 3}" x2="${c.x}" y2="${gy - c.colH - 2}" stroke-width=".8"/>`;
+  // the soil line drawn over the pots' bases
+  s += `<line class="ground" x1="${axisL}" y1="${gy}" x2="${axisL + plotW}" y2="${gy}" stroke="var(--soil)" stroke-width="2.5" stroke-linecap="round"/>`;
+  // name + depth tags on the root tips ("Lavanda · 60 cm"). Neighbours of
+  // the same species at the same depth share one tag ("Lavanda ×2"); a
+  // crowded tag slides to the nearest free slot with a leader line.
+  const tags = [];
+  for (const t of tips) {
+    const near = tags.find((g) => g.it.pid === t.it.pid && g.pot === t.pot && Math.abs(g.tips.at(-1).x - t.x) < 70);
+    if (near) near.tips.push(t); else tags.push({ it: t.it, pot: t.pot, sel: t.sel, tips: [t] });
   }
-  s += `<line x1="${axisL}" y1="${gy}" x2="${axisL + plotW}" y2="${gy}" stroke="var(--bed-edge)" stroke-width="2"/>`;
+  const placed = [];
+  const bounds = { x0: axisL + 2, x1: axisL + plotW - 2, y0: gy + 6, y1: svgH - 24 };
+  const TAG_H = 18;
+  let leads = "", pills = ""; // all leaders and dots first, every pill on top
+  for (const g of tags.sort((a, b) => (b.sel ? 1 : 0) - (a.sel ? 1 : 0))) {
+    const t0 = g.tips[0];
+    const n = g.tips.length;
+    const label = `${g.it.name}${n > 1 ? ` ×${n}` : ""} · ${g.pot ? "en maceta" : `${g.it.root_depth_cm} cm`}`;
+    const w = label.length * 5.9 + 24;
+    const tx = n > 1 ? (t0.x + g.tips.at(-1).x) / 2 : t0.x;
+    const box = placeTag(tx, t0.y, w, TAG_H, placed, bounds);
+    const cy = box.y + TAG_H / 2;
+    for (const t of g.tips) {
+      if (!g.pot) leads += `<circle class="rt-tipdot" cx="${t.x}" cy="${t.y}" r="2.8" fill="${g.it.color}"/>`;
+      const ex = box.right ? box.x : box.x + w;
+      if (box.dy !== 0 || n > 1 || Math.abs(ex - t.x) > 12) leads += `<line class="rt-stem" x1="${t.x}" y1="${t.y}" x2="${ex}" y2="${cy}"/>`;
+    }
+    pills += `<g class="rt-tag${g.sel ? " on" : ""}"><rect x="${box.x}" y="${box.y}" width="${w}" height="${TAG_H}" rx="9"/><circle cx="${box.x + 10}" cy="${cy}" r="4" fill="${g.it.color}"/><text x="${box.x + 18}" y="${cy + 3.6}" font-size="10.5">${esc(g.it.name)}${n > 1 ? ` <tspan class="rt-n">×${n}</tspan>` : ""} · ${g.pot ? "en maceta" : `${g.it.root_depth_cm} cm`}</text></g>`;
+  }
+  s += leads + pills;
   s += `</svg>`;
 
-  const rows = sorted.map((it) => `<button class="rt-row" data-act="rt-pick" data-uid="${it.uid}" aria-pressed="${selected === it.uid}">
-      <span class="swatch" style="--c:${it.color}"></span>
-      <span class="grow"><b>${esc(it.name)}</b><span>↓${it.root_depth_cm} cm · ↔${it.root_spread_cm} cm${it.pot ? " · en maceta" : ""}</span></span>
-    </button>`).join("")
-    || `<p class="roots-note">Todavía no hay plantas en este espacio.</p>`;
   stage.innerHTML = `<div class="roots reveal">${s}
     <div class="roots-legend">
       <span><i class="lg-hatch"></i>Raíces que compiten por agua</span>
       <span>${potGlyph()}En maceta, sobre la tierra</span>
     </div>
     <p class="roots-note">Corte a escala aproximada, según el catálogo. De arriba a abajo: tierra vegetal, subsuelo, caliche (la capa dura típica de Mendoza) y suelo profundo.${space.depth ? " La línea oscura marca el fondo del cantero." : ""}</p>
-    <section class="roots-list"><h2>Raíces en este corte</h2>${rows}</section></div>`;
+    ${deskMQ.matches ? "" : rootsListHTML()}</div>`;
+  if (deskMQ.matches) drawInfo(); // desktop: the list lives in the side panel
   if (reduceMotion()) $(".roots", stage).classList.remove("reveal");
   stage.querySelectorAll(".rt").forEach((g) => {
     // openPlant redraws the stage synchronously, so the droplet must be
@@ -627,8 +776,9 @@ function waterDrop(g) {
   const hit = g.querySelector("rect"); // the invisible hit column
   if (!svg || !hit || !g.animate) return;
   const cx = +hit.getAttribute("x") + +hit.getAttribute("width") / 2;
-  const y0 = +hit.getAttribute("y") + 22;   // column top + the marker art
-  const len = Math.max(24, +hit.getAttribute("height") - 22);
+  const art = +(g.querySelector(".rt-art")?.getAttribute("height") || 34);
+  const y0 = +hit.getAttribute("y") + art;   // column top + the plant art
+  const len = Math.max(24, +hit.getAttribute("height") - art);
   const d = document.createElementNS(SVGNS, "circle");
   d.setAttribute("class", "water-drop");
   d.setAttribute("cx", cx); d.setAttribute("cy", y0); d.setAttribute("r", 3.2);
@@ -642,9 +792,15 @@ function waterDrop(g) {
 }
 
 /* ---------- layout ---------- */
+/* Desktop two-pane mode (S3): mouse + room for the docked side panel. */
+const deskMQ = matchMedia("(width >= 900px) and (hover: hover)");
 function stageScale(stage) {
   const aw = stage.clientWidth || 300;
-  const ah = Math.max(240, Math.min(window.innerHeight * 0.5, 520));
+  // long plans take most of the screen height (S2), so a 20 x 50 m patio
+  // is a readable strip, not a sliver; short plans stay width-bound. On
+  // desktop the page may scroll past the plan (the wheel scrolls over an
+  // svg; a finger on a phone can't, so phones keep it inside the screen)
+  const ah = deskMQ.matches ? clamp(window.innerHeight * 1.5, 480, 1400) : clamp(window.innerHeight * 0.62, 240, 900);
   return Math.min((aw - 30) / space.w, (ah - 26) / space.l);
 }
 
@@ -699,6 +855,7 @@ async function switchView(mode) {
   if (mode === "roots") {
     const render = drawSpace(); // the roots fetch overlaps the tip-away
     try { await out.finished; } catch (e) { /* cancelled */ }
+    if (!rootsData) out.cancel(); // still loading: show the skeleton meanwhile
     await render;
   } else {
     try { await out.finished; } catch (e) { /* cancelled */ }
@@ -708,13 +865,49 @@ async function switchView(mode) {
   try { await stage.animate(inKf, { duration: tilt ? 280 : 180, easing: "ease-out" }).finished; } catch (e) { /* cancelled */ }
 }
 
+/* "Raíces en este corte": one row per species ("Lavanda ×2"); a tap
+   highlights every plant of that species in the chart. Under the chart on
+   phones, in the side panel on desktop. */
+function rootsListHTML() {
+  if (!rootsData) return "";
+  const selPid = selected != null ? plantByUid(selected)?.pid : null;
+  const rows = groupRoots([...rootsData.items].sort((a, b) => a.name.localeCompare(b.name, "es"))).map((g) => `<button class="rt-row" data-act="rt-pick" data-uid="${g.uids[0]}" aria-pressed="${g.pid === selPid}">
+      <span class="swatch" style="--c:${g.color}"></span>
+      <span class="grow"><b>${esc(g.name)}${g.count > 1 ? ` <span class="faint mono">×${g.count}</span>` : ""}</b><span>↓${g.root_depth_cm} cm · ↔${g.root_spread_cm} cm${g.pots ? ` · ${g.pots === g.count ? "en maceta" : `${g.pots} en maceta`}` : ""}</span></span>
+    </button>`).join("")
+    || `<p class="roots-note">Todavía no hay plantas en este espacio.</p>`;
+  return `<section class="roots-list${deskMQ.matches ? " glass" : ""}"><h2>Raíces en este corte</h2>${rows}</section>`;
+}
+
+/* counters roll to their new value instead of jumping (S5 touch) */
+let shownStats = null;
+function rollNumber(el, from, to, suffix = "") {
+  if (!el) return;
+  if (from == null || from === to || reduceMotion()) { el.textContent = `${to}${suffix}`; return; }
+  const t0 = performance.now(), D = 480;
+  el.textContent = `${from}${suffix}`;
+  const step = (now) => {
+    const k = Math.min(1, (now - t0) / D), e = 1 - Math.pow(1 - k, 3);
+    el.textContent = `${Math.round(from + (to - from) * e)}${suffix}`;
+    if (k < 1 && el.isConnected) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
 function drawInfo() {
   const info = $("#space-info");
   const n = stats.problem_count;
+  const prev = shownStats;
+  shownStats = { pct: stats.free_soil_pct, n };
   info.innerHTML = `<div class="stats glass">
-    <div class="stat"><span class="label">Suelo libre</span><span class="value">${stats.free_soil_pct}%</span><span class="sub num">${fmt1(stats.free_soil_m2)} m²</span></div>
-    <button class="stat" data-act="issues"><span class="label">${icon("alert", "sm")} Para revisar</span><span class="value" style="color:${n ? "var(--warn)" : "var(--good)"}">${n}</span><span class="sub">${n ? "Tocá para verlas" : "Todo en orden"}</span></button>
-  </div>`;
+    <div class="stat"><span class="label">Suelo libre</span><span class="value num" id="st-pct">${stats.free_soil_pct}%</span><span class="sub num">${fmt1(stats.free_soil_m2)} m²</span></div>
+    <button class="stat" data-act="issues"><span class="label">${icon("alert", "sm")} Para revisar</span><span class="value num" id="st-n" style="color:${n ? "var(--warn)" : "var(--good)"}">${n}</span><span class="sub">${n ? "Tocá para verlas" : "Todo en orden"}</span></button>
+  </div>
+  <p class="how-to glass desk-only">${icon("info", "sm")}<span>Arrastrá una planta para moverla, o hacé clic en ella y después en un lugar libre del plano.</span></p>`;
+  if (viewMode === "roots" && deskMQ.matches) info.insertAdjacentHTML("beforeend", rootsListHTML());
+  if (prev) {
+    rollNumber($("#st-pct"), prev.pct, stats.free_soil_pct, "%");
+    rollNumber($("#st-n"), prev.n, n);
+  }
 }
 
 /* ---------- drag / keyboard ---------- */
@@ -808,6 +1001,43 @@ function bindSandbox(svg) {
   };
   svg.addEventListener("pointerup", end);
   svg.addEventListener("pointercancel", end);
+  // click-to-place (S3, mouse only): with a plant selected, a click on a
+  // free spot of the bed moves it there — same snap, clamp, PATCH, undo
+  // and settle as a drop; a dashed ghost of its footprint previews it
+  const sel = () => (deskMQ.matches && viewMode === "top" && selected != null ? plantByUid(selected) : null);
+  const target = (p, at) => ({
+    nx: clamp(snap(at.x, space.cell), Math.min(p.sx / 2, space.w / 2), Math.max(space.w - p.sx / 2, space.w / 2)),
+    ny: clamp(snap(at.y, space.cell), Math.min(p.sy / 2, space.l / 2), Math.max(space.l - p.sy / 2, space.l / 2)),
+  });
+  const onBed = (at) => at.x >= 0 && at.y >= 0 && at.x <= space.w && at.y <= space.l;
+  let ghost = null;
+  const dropGhost = () => { ghost?.remove(); ghost = null; svg.classList.remove("placing"); };
+  svg.addEventListener("pointermove", (e) => {
+    const p = sel();
+    if (drag || !p || e.pointerType !== "mouse" || e.target.closest(".pl")) { dropGhost(); return; }
+    const at = toCm(e);
+    if (!onBed(at)) { dropGhost(); return; }
+    if (!ghost) {
+      ghost = document.createElementNS(SVGNS, "ellipse");
+      ghost.setAttribute("class", "place-ghost");
+      ghost.setAttribute("rx", markerRadius(p.sx, svg.getScreenCTM().a));
+      ghost.setAttribute("ry", markerRadius(p.sy, svg.getScreenCTM().a));
+      ghost.setAttribute("stroke", cat(p).color);
+      svg.insertBefore(ghost, svg.querySelector(".lbl-layer"));
+      svg.classList.add("placing");
+    }
+    const { nx, ny } = target(p, at);
+    ghost.setAttribute("cx", nx); ghost.setAttribute("cy", ny);
+  });
+  svg.addEventListener("pointerleave", dropGhost);
+  svg.addEventListener("click", (e) => {
+    const p = sel();
+    if (!p || e.target.closest(".pl")) return;
+    const at = toCm(e);
+    if (!onBed(at)) return;
+    dropGhost();
+    commit({ p, ...target(p, at) });
+  });
   svg.addEventListener("keydown", (e) => {
     const g = e.target.closest(".pl"); if (!g) return;
     const p = plantByUid(+g.dataset.uid); if (!p) return;
@@ -1098,6 +1328,53 @@ function openIssues() {
 }
 
 /* ---------- details sheet ---------- */
+/* S1: the size editor speaks the same limits and messages as the create
+   form; app.js checks [data-msg] inputs on submit (form[data-validate])
+   and the server's per-field errors land in the same slots. */
+const SIZE_FIELDS = { w: "sz-w", l: "sz-l", depth: "sz-d" };
+function sizeFormHTML() {
+  const f = (id, label, val, hint, attrs) => `<div class="field"><label for="${id}">${label}</label><input id="${id}" value="${val}" ${attrs}><span class="hint">${hint}</span><p class="field-err" id="${id}-err" hidden></p></div>`;
+  const side = 'inputmode="decimal" required data-min="0.3" data-max="100" data-msg="Tiene que medir entre 0,3 y 100 m."';
+  return `<div class="disc" id="size-sp-disc">
+      <button class="disc-btn" data-act="disc-toggle" aria-expanded="false" aria-controls="size-sp-body">Cambiar medidas${icon("chev", "sm")}</button>
+      <div class="disc-body" id="size-sp-body"><div>
+        <form id="size-form" class="form" data-validate novalidate>
+          ${f("sz-w", "Ancho (m)", dec(space.w / 100), "Entre 0,3 y 100 m", side)}
+          ${f("sz-l", "Largo (m)", dec(space.l / 100), "Entre 0,3 y 100 m", side)}
+          <div class="field full"><label for="sz-d">Profundidad de tierra (cm)</label><input id="sz-d" value="${space.depth || ""}" inputmode="numeric" placeholder="Sin dato" data-min="1" data-max="300" data-int data-msg="La profundidad va de 1 a 300 cm."><span class="hint">Entre 1 y 300 cm. Vacío si no sabés.</span><p class="field-err" id="sz-d-err" hidden></p></div>
+          <button class="btn primary full" type="submit">Guardar medidas</button>
+        </form>
+      </div></div>
+    </div>`;
+}
+document.addEventListener("submit", (e) => {
+  const form = e.target;
+  if (form.id !== "size-form") return;
+  const flagged = e.defaultPrevented; // app.js already marked a bad field
+  e.preventDefault();
+  if (flagged) return;
+  if (offline()) { blockEdit(); return; }
+  const m = (id) => Math.round(Number($(`#${id}`).value.trim().replace(",", ".")) * 100);
+  const d = $("#sz-d").value.trim();
+  const body = { w: m("sz-w"), l: m("sz-l"), depth: d ? +d : null };
+  (async () => {
+    try {
+      applyResponse(await api(`/editar/`, "PATCH", body));
+      toast("Medidas guardadas");
+      openDetails();
+    } catch (err) {
+      const fields = err.fields || {};
+      let first = null;
+      for (const [k, id] of Object.entries(SIZE_FIELDS)) {
+        const inp = $(`#${id}`);
+        window.SaphiFieldError?.(inp, fields[k] || "");
+        if (fields[k] && !first) first = inp;
+      }
+      if (first) first.focus(); else toast(err.message || "Algo salió mal.");
+    }
+  })();
+});
+
 function openDetails() {
   openSheet(`
     <div class="sh-head"><div class="grow"><h2>${esc(space.name)}</h2><p class="muted">Detalles del espacio</p></div><button class="icon-btn" data-act="close" aria-label="Cerrar">${icon("x")}</button></div>
@@ -1105,6 +1382,7 @@ function openDetails() {
       <div class="kv"><span>Superficie</span><span class="mono">${fmtM(space.w)} × ${fmtM(space.l)} m · ${fmt1(space.w * space.l / 1e4)} m²</span></div>
       <div class="kv"><span>Profundidad</span><span class="mono">${space.depth ? `${space.depth} cm` : "Sin dato"}</span></div>
     </div>
+    ${sizeFormHTML()}
     <div class="disc" id="sun-disc">
       <button class="disc-btn" data-act="disc-toggle" aria-expanded="false" aria-controls="sun-body">Ver sombras${icon("chev", "sm")}</button>
       <div class="disc-body" id="sun-body"><div>
@@ -1217,10 +1495,12 @@ document.addEventListener("click", (e) => {
     case "roots":
       switchView(viewMode === "roots" ? "top" : "roots");
       break;
-    case "rt-pick": // tap a row in "Raíces en este corte": highlight its root
-      selected = selected === uid ? null : uid;
+    case "rt-pick": { // tap a row in "Raíces en este corte": highlight that species
+      const pid = plantByUid(uid)?.pid;
+      selected = selected != null && plantByUid(selected)?.pid === pid ? null : uid;
       drawSpace();
       break;
+    }
     case "jump": {
       closeSheet(true); selected = uid; drawSpace();
       const g = document.querySelector(`.pl[data-uid="${uid}"]`);

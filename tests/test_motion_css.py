@@ -43,6 +43,10 @@ REQUIRED = {
     "blur-in": "static/css/app.css",  # scroll-driven section reveal
     "word-in": "static/css/onboarding.css",  # tour title blur text
     "settle": "static/css/sandbox.css",  # drag squash-settle
+    # demo-v3
+    "nudge": "static/css/app.css",  # S1 invalid field shake
+    "dapple": "static/css/app.css",  # S5 drifting light behind the app
+    "shimmer": "static/css/sandbox.css",  # S5 roots loading skeleton
 }
 LAYOUT_PROPS = {
     "width",
@@ -149,3 +153,23 @@ def test_new_motion_is_off_under_reduced_motion():
     joined = "\n".join(blocks)
     for sel in (".check.just", ".done-moment", ".spark", ".toast", ".view.enter .stg"):
         assert sel in joined, sel
+
+
+def test_view_entrance_never_holds_a_transform():
+    """demo-v3 S3: .view's rise must not keep a transform after it ends
+    (fill both/forwards) — that turns .view into the containing block of
+    the fixed sheets inside it and pins them to the page bottom."""
+    css = (ROOT / "static/css/app.css").read_text(encoding="utf-8")
+    rule = re.search(r"\n\.view \{([^}]*)\}", css).group(1)
+    assert "animation: rise" in rule
+    assert not re.search(r"\b(both|forwards)\b", rule), rule
+
+
+def test_demo_v3_motion_is_off_under_reduced_motion():
+    app = (ROOT / "static/css/app.css").read_text(encoding="utf-8")
+    sbx = (ROOT / "static/css/sandbox.css").read_text(encoding="utf-8")
+    blocks = "\n".join(
+        re.findall(r"@media \(prefers-reduced-motion: reduce\) \{([\s\S]*?)\n\}", app + sbx)
+    )
+    for sel in (".field.nudge", "body::after", ".skel::after"):
+        assert sel in blocks, sel

@@ -123,8 +123,14 @@
 .setting .between { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .setting.danger-zone h3 { color: var(--crit); }
 .zone-form { display: flex; gap: 8px; }
-.zone-form select { flex: 1; min-width: 0; }
+.zone-form select { flex: 1; min-width: 0; height: 44px; padding: 0 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); }
 .btn.danger { color: var(--crit); background: var(--crit-bg); }
 .danger-text { color: var(--crit); }
 .danger-list { margin: 0; padding-inline-start: 20px; }
 .form-error { color: var(--crit); font-size: 13px; }
+
+/* Apariencia (S5): a two-way pill, the active side filled */
+.theme-seg { grid-template-columns: 1fr 1fr; min-width: 0; }
+.theme-seg button { height: 44px; padding: 0 14px; border-radius: 999px; font-weight: 600; font-size: 14px; color: var(--ink-2); display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: background-color .2s, color .2s; }
+.theme-seg button[aria-pressed="true"] { background: var(--forest); color: var(--forest-ink); }
+@media (hover: hover) { .theme-seg button:not([aria-pressed="true"]):hover { color: var(--ink); background: var(--line); } }
