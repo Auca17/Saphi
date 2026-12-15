@@ -194,6 +194,16 @@ function groupRoots(items) {
   }
   return [...rows.values()];
 }
+/* Plan labels (S5): two boxes {x0, y0, x1, y1} overlap (with `pad` room
+   around them)? and the first candidate box that overlaps none of `taken`
+   (-1 when every candidate is blocked). */
+function boxesHit(a, b, pad = 0) {
+  return a.x0 < b.x1 + pad && a.x1 > b.x0 - pad && a.y0 < b.y1 + pad && a.y1 > b.y0 - pad;
+}
+function firstFree(cands, taken, pad = 0) {
+  for (let i = 0; i < cands.length; i++) if (!taken.some((t) => boxesHit(cands[i], t, pad))) return i;
+  return -1;
+}
 /* Hand-drawn shade (S7): a dragged shade snaps to the grid and keeps its
    rectangle inside the bed grown by `margin` (solid things may stand up
    to 5 m off the bed: a medianera, the neighbour's tree); a resized one
@@ -847,6 +857,9 @@ function sandboxSVG(scale) {
   }
   s += issueZoneClips();
   s += shadeDefs(px);
+  // a soft contact shadow under every plant drawing (S5): one gradient,
+  // offset down-right like the light on the canopies (upper left)
+  s += `<radialGradient id="pl-cast"><stop offset="0" stop-color="#000" stop-opacity=".5"/><stop offset=".62" stop-color="#000" stop-opacity=".2"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>`;
   s += `</defs>`;
   const rr = 8 * px;
   s += `<rect x="0" y="0" width="${W}" height="${L}" rx="${rr}" fill="var(--bed)"/>`;
@@ -922,7 +935,9 @@ function sandboxSVG(scale) {
       s += `<circle r="${R - rim / 2}" fill="var(--pot-soil)" stroke="var(--pot)" stroke-width="${rim}"/>`;
       s += `<circle r="${Math.max(R - rim - 0.8 * px, px)}" fill="none" stroke="var(--pot)" stroke-opacity=".45" stroke-width="${0.8 * px}"/>`;
     }
-    s += `<ellipse class="body" rx="${p.sx / 2}" ry="${p.sy / 2}" fill="${c.color}" stroke="${c.color}" stroke-width="${1.5 * px}"/>`;
+    // the footprint (S5): worked soil the size of the grown plant, edged in
+    // its color — the spacing still reads, without a colored sticker
+    s += `<ellipse class="body" rx="${p.sx / 2}" ry="${p.sy / 2}" stroke="${c.color}" stroke-width="${1.2 * px}"/>`;
     if (selected === p.uid) s += `<ellipse class="sel-ring" rx="${p.sx / 2 + 5 * px}" ry="${p.sy / 2 + 5 * px}" stroke-width="${2 * px}"/>`;
     // the footprint pulses ONCE when a flag first appears — an expanding
     // ring, not a loop (emitted only for flags this session hasn't seen)
@@ -933,6 +948,7 @@ function sandboxSVG(scale) {
     // top-down species drawing inscribed at ~70% of the footprint —
     // never a letter: a beginner must read the plant, not an initial
     const mw = Math.min(p.sx, p.sy) * 0.7;
+    s += `<ellipse class="pl-cast" cx="${(mw * 0.05).toFixed(2)}" cy="${(mw * 0.09).toFixed(2)}" rx="${(mw * 0.52).toFixed(2)}" ry="${(mw * 0.48).toFixed(2)}" fill="url(#pl-cast)"/>`;
     if (c.marker_top) {
       const [tw, th] = c.top_viewbox;
       const acc = (c.marker_top.acc && (c.marker_top.acc[p.stage] || c.marker_top.acc.fruto)) || "";
@@ -970,48 +986,66 @@ function sandboxSVG(scale) {
     s += `</g>`;
   }
   seenBadges = flaggedNow;
-  // name labels: inside the footprint when it fits, else above the plant in
-  // staggered rows with collision avoidance (flagged plants go a row up so
-  // the attention badge stays clear); text never crosses the rail gutter.
+  // name labels (S5): each name takes the first free spot — inside its own
+  // footprint when it fits, else in rows above or below the plant with a
+  // leader line — that clears every other name, the attention badges and
+  // the other plants' drawings. The selected plant, then flagged and bigger
+  // plants choose first; a name with no free spot on a crowded plan is left
+  // out (the plant still says it in its aria-label and on tap), never drawn
+  // over another one.
   s += `<g class="lbl-layer" font-size="${10.5 * px}">`;
-  const rowEnd = [null, null, null, null];
   const rowY = (p, r) => p.y - p.sy / 2 - (7 + r * 13) * px;
-  const rowEndBelow = [null, null, null, null];
   const rowYBelow = (p, r) => p.y + p.sy / 2 + (12 + r * 13) * px;
+  const lblBox = (cx, ly, lw) => ({ x0: cx - lw / 2, x1: cx + lw / 2, y0: ly - 10.5 * px, y1: ly + 2.5 * px });
   // a candidate label box (cx, baseline ly, width lw) must also clear the
   // flag badges — a badge at a footprint's top-right edge can reach the
   // label band of a neighbouring plant
   const hitBadge = (cx, ly, lw) => badges.some((b) =>
     cx + lw / 2 > b.x - b.r - 2 * px && cx - lw / 2 < b.x + b.r + 2 * px &&
     ly + 3 * px > b.y - b.r - 2 * px && ly - 11 * px < b.y + b.r + 2 * px);
-  for (const l of labels.sort((a, b) => a.p.x - b.p.x)) {
+  const taken = []; // boxes of names already placed
+  const artOf = (q) => {
+    const r = Math.min(q.p.sx, q.p.sy) * 0.33; // the species drawing, a bit inside its 70% box
+    return { x0: q.p.x - r, x1: q.p.x + r, y0: q.p.y - r, y1: q.p.y + r, uid: q.p.uid };
+  };
+  const arts = labels.map(artOf);
+  const rank = (l) => (l.p.uid === selected ? 0 : l.flag ? 1 : 2);
+  const ordered = [...labels].sort((a, b) => rank(a) - rank(b) || b.p.sx * b.p.sy - a.p.sx * a.p.sy || a.p.x - b.p.x);
+  for (const l of ordered) {
     const { p, label, flag } = l;
-    if (l.inside) {
-      s += `<text class="pl-lbl" x="${p.x}" y="${p.y + Math.min(p.sy / 2 - 5 * px, p.sy * 0.42)}" stroke-width="${3 * px}" text-anchor="middle">${esc(label)}${p.count > 1 ? ` ×${p.count}` : ""}</text>`;
-      continue;
-    }
+    const text = `${esc(label)}${p.count > 1 ? ` ×${p.count}` : ""}`;
     const lw = (label.length * 5.9 + 10 + (p.count > 1 ? 14 : 0)) * px;
+    const others = arts.filter((a) => a.uid !== p.uid);
+    if (l.inside) {
+      const iy = p.y + Math.min(p.sy / 2 - 5 * px, p.sy * 0.42);
+      const box = lblBox(p.x, iy, lw);
+      if (firstFree([box], taken, 2 * px) === 0) {
+        taken.push(box);
+        s += `<text class="pl-lbl" x="${p.x}" y="${iy}" stroke-width="${3 * px}" text-anchor="middle">${text}</text>`;
+        continue;
+      }
+    }
     // keep the text inside the bed: the metre rulers sit in the pad gutters
     const cx0 = clamp(p.x, lw / 2 + 2 * px, W - lw / 2 - 2 * px);
-    // a plant hugging the top edge has no room above it: its label rows
-    // hang below the footprint instead (own row bookkeeping), so two
-    // top-edge labels never collapse onto the same clamped line
-    const below = rowY(p, flag ? 1 : 0) < 5 * px;
-    const ends = below ? rowEndBelow : rowEnd;
-    const rowYAt = (r) => (below ? rowYBelow(p, r) : rowY(p, r));
-    let row = flag && !below ? 1 : 0;
-    for (; row < ends.length; row++) {
-      if ((ends[row] == null || cx0 - lw / 2 - 3 * px > ends[row]) && !hitBadge(cx0, rowYAt(row), lw)) break;
+    // rows above (flagged plants skip the first: the badge sits there),
+    // then below; rows near the top edge must not rise into the ruler band
+    const cands = [];
+    for (let row = 0; row < 4; row++) {
+      if (!(flag && row === 0) && rowY(p, row) >= 5 * px && !hitBadge(cx0, rowY(p, row), lw)) {
+        cands.push({ row, below: false, ly: Math.max(rowY(p, row), 5 * px) });
+      }
+      if (rowYBelow(p, row) <= L - 2 * px && !hitBadge(cx0, rowYBelow(p, row), lw)) cands.push({ row, below: true, ly: rowYBelow(p, row) });
     }
-    if (row >= ends.length) { // all rows busy: reuse the emptiest one
-      row = 0;
-      for (let r = 1; r < ends.length; r++) if ((ends[r] ?? -1e9) < (ends[row] ?? -1e9)) row = r;
+    const boxes = cands.map((c) => lblBox(cx0, c.ly, lw));
+    let i = firstFree(boxes, [...taken, ...others], 2 * px); // clear of names and drawings
+    if (i < 0) i = firstFree(boxes, taken, 2 * px); // clear of names at least
+    if (i < 0) {
+      continue; // crowded: leave it out rather than print it over another name
     }
-    ends[row] = cx0 + lw / 2;
-    // rows near the top edge must not rise into the top ruler's band
-    const ly = below ? rowYBelow(p, row) : Math.max(rowY(p, row), 5 * px);
-    s += `<text class="pl-lbl" x="${cx0}" y="${ly}" stroke-width="${3 * px}" text-anchor="middle">${esc(label)}${p.count > 1 ? ` ×${p.count}` : ""}</text>`;
-    if (row > 0 || Math.abs(cx0 - p.x) > 2 * px) {
+    const { row, below, ly } = cands[i];
+    taken.push(boxes[i]);
+    s += `<text class="pl-lbl" x="${cx0}" y="${ly}" stroke-width="${3 * px}" text-anchor="middle">${text}</text>`;
+    if (row > 0 || below || Math.abs(cx0 - p.x) > 2 * px) {
       s += below
         ? `<line class="lbl-leader" x1="${cx0}" y1="${ly - 9 * px}" x2="${p.x}" y2="${p.y + p.sy / 2 + px}" stroke-width="${0.7 * px}"/>`
         : `<line class="lbl-leader" x1="${cx0}" y1="${ly + 3 * px}" x2="${p.x}" y2="${p.y - p.sy / 2 - px}" stroke-width="${0.7 * px}"/>`;

@@ -279,3 +279,26 @@ class TestShadeRectMargin:
         s = {"x": 0, "y": 0, "w": 400, "l": 20}
         args = f"{json.dumps(s)}, 0, -2000, 'move', 400, 600, 10, 500"
         assert run(f"shadeRect({args})") == {"x": 0, "y": -500, "w": 400, "l": 20}
+
+
+class TestLabelPlacement:
+    """S5: a name takes the first candidate spot that clears every name
+    already placed (and the drawings and badges passed in)."""
+
+    def test_boxes_hit_with_room_around(self):
+        a = {"x0": 0, "y0": 0, "x1": 10, "y1": 10}
+        assert run(f"boxesHit({json.dumps(a)}, {{x0: 10.5, y0: 0, x1: 20, y1: 10}})") is False
+        assert run(f"boxesHit({json.dumps(a)}, {{x0: 10.5, y0: 0, x1: 20, y1: 10}}, 1)") is True
+
+    def test_first_free_skips_taken_spots(self):
+        cands = [
+            {"x0": 0, "y0": 0, "x1": 40, "y1": 12},  # above: taken by a neighbour
+            {"x0": 0, "y0": 60, "x1": 40, "y1": 72},  # below: free
+        ]
+        taken = [{"x0": 20, "y0": 5, "x1": 70, "y1": 17}]
+        assert run(f"firstFree({json.dumps(cands)}, {json.dumps(taken)})") == 1
+
+    def test_no_free_spot_returns_minus_one(self):
+        cands = [{"x0": 0, "y0": 0, "x1": 40, "y1": 12}]
+        taken = [{"x0": -5, "y0": -5, "x1": 50, "y1": 20}]
+        assert run(f"firstFree({json.dumps(cands)}, {json.dumps(taken)})") == -1

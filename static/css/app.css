@@ -999,3 +999,15 @@ a.fday { transition: background-color .15s, transform .1s var(--ease); }
 /* a closed sheet hides everything in it, even an open disclosure inside
    (its body sets visibility: visible, which would outlive the sheet) */
 .sheet:not(.open) .disc.open .disc-body > div { visibility: hidden; }
+
+/* Plants on the plan (S5): the footprint is worked soil edged in the
+   plant's color, not a colored disc; a soft contact shadow lifts each
+   drawing off the bed. Overrides sandbox.css's flat fill. */
+:root { --fp-soil: #7B5236; --fp-a: .13; --fp-edge-a: .62; --cast-a: .5; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-mode="day"]) { --fp-soil: #CDB49B; --fp-a: .08; --fp-edge-a: .5; --cast-a: .95; }
+}
+:root[data-theme="dark"], :root[data-mode="night"] { --fp-soil: #CDB49B; --fp-a: .08; --fp-edge-a: .5; --cast-a: .95; }
+:root[data-mode="day"] { --fp-soil: #7B5236; --fp-a: .13; --fp-edge-a: .62; --cast-a: .5; }
+.sbx .pl ellipse.body { fill: var(--fp-soil); fill-opacity: var(--fp-a); stroke-opacity: var(--fp-edge-a); }
+.pl-cast { opacity: var(--cast-a); pointer-events: none; }
