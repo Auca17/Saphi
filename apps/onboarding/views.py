@@ -202,7 +202,7 @@ def guide_plants(request):
         if today.month in (plant.sowing_months or []):
             reason = _("Se siembra en %(mes)s") % {"mes": month_name}
         elif plant.native:
-            reason = _("Nativa de Mendoza")
+            reason = _("Nativa de Argentina")
         else:
             reason = ""
         suggestions.append(

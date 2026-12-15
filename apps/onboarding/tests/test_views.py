@@ -111,6 +111,21 @@ class TestStep2Space:
 
 
 class TestStep3Plants:
+    def test_native_reason_is_argentina_not_mendoza(self, logged, monkeypatch):
+        from apps.catalog.models import Plant
+        from apps.onboarding import views
+
+        native = Plant.objects.filter(native=True).first()
+        native.sowing_months = []
+        native.save(update_fields=["sowing_months"])
+        monkeypatch.setattr(
+            views.services, "suggest_compatible_plants", lambda *args, **kwargs: [native]
+        )
+        logged.post("/guia/espacio/", {"type": "patio", "preset": "0"})
+        body = logged.get("/guia/plantas/").content.decode()
+        assert "Nativa de Argentina" in body
+        assert "Nativa de Mendoza" not in body
+
     def test_get_shows_suggestions(self, logged):
         logged.post("/guia/espacio/", {"type": "patio", "preset": "0"})
         response = logged.get("/guia/plantas/")
