@@ -1,0 +1,137 @@
+/* Landing v5 (templates/waitlist/landing.html): the underground panels and
+   the sandbox in motion. Loaded only by the landing; colors come from the
+   .lv-deep tokens in public.css. Default state is the finished picture:
+   landing.js arms the panels (.lx-armed) and switches the demo modes, and
+   every animation runs only under prefers-reduced-motion: no-preference. */
+
+/* the hero patio shows its own soil and root glimpse again */
+.lv-hero .patio {
+  aspect-ratio: auto; overflow: visible;
+  -webkit-mask-image: linear-gradient(#000 72%, transparent);
+  mask-image: linear-gradient(#000 72%, transparent);
+}
+
+.lx-under, .lx-demo { display: grid; gap: 18px; padding-top: 56px; }
+.lx-under h2, .lx-demo h2 {
+  font-size: clamp(26px, 2.2vw + 16px, 42px); line-height: 1.06;
+  letter-spacing: -.022em; text-wrap: balance; max-width: 18ch;
+}
+
+/* --- 2 "Lo que no se ve": four cross-sections, one line each --- */
+.lx-panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 12px; }
+.lx-panel { display: grid; gap: 8px; align-content: start; margin: 0; }
+.lx-panel-art {
+  display: block; width: 100%; height: auto; border-radius: 18px;
+  background: linear-gradient(rgba(169,219,187,.08), transparent 44%);
+}
+.lx-panel figcaption { display: flex; gap: 6px; font-size: 14px; font-weight: 600; line-height: 1.3; text-wrap: pretty; }
+.lx-panel figcaption .ic { flex: none; margin-top: 1px; }
+.is-crit figcaption .ic { color: var(--crit); }
+.is-good figcaption .ic { color: var(--good); }
+.lx-panel-art .r { stroke: var(--soil); stroke-dasharray: 1 2; stroke-dashoffset: 0; }
+.lx-panel-art .b { stroke: var(--lv-rival); }
+.lx-panel-art .h { opacity: .7; }
+.lx-sick { filter: saturate(.25) brightness(.8); }
+
+/* --- 3 the sandbox: one live plan, four things you can do --- */
+.lx-demo-sub { margin-top: 8px; max-width: 38ch; color: var(--ink-2); }
+.lx-stage { display: grid; gap: 12px; }
+.lx-device {
+  display: grid; gap: 10px; padding: 12px; border-radius: 24px;
+  border: 1px solid var(--glass-edge); background: var(--paper);
+  box-shadow: 0 24px 48px -24px rgba(0,0,0,.7);
+}
+.lx-bar { display: flex; align-items: center; gap: 8px; padding: 2px 4px 0; }
+.lx-bar b { margin-right: auto; font-family: var(--f-display); font-size: 16px; font-weight: 650; }
+.lx-scale svg { display: block; }
+.lx-scale-t { font-size: 12px; font-weight: 600; color: var(--ink-3); }
+.lx-plan { display: block; width: 100%; height: auto; }
+.lx-say { min-height: 2.7em; margin: 0; padding: 0 4px; font-size: 15px; font-weight: 600; line-height: 1.3; }
+.lx-say span, .lx-l, .lx-bad { display: none; }
+[data-mode="sombra"] [data-say="sombra"], [data-mode="crece"] [data-say="crece"],
+[data-mode="raices"] [data-say="raices"], [data-mode="avisos"] [data-say="avisos"] { display: block; }
+[data-mode="sombra"] [data-layer="sombra"], [data-mode="crece"] [data-layer="crece"],
+[data-mode="raices"] [data-layer="raices"], [data-mode="avisos"] [data-layer="avisos"],
+[data-mode="avisos"] .lx-bad { display: inline; }
+.lx-modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.lx-mode {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 48px; padding: 0 12px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--glass); color: var(--ink);
+  font: 600 15px var(--f-body); cursor: pointer;
+  transition: background .2s, color .2s, transform .15s var(--ease);
+}
+.lx-mode:hover { border-color: var(--bed-edge); }
+.lx-mode:active { transform: scale(.97); }
+.lx-mode:focus-visible { outline: 2px solid var(--forest); outline-offset: 2px; }
+.lx-mode[aria-pressed="true"] { background: var(--forest); color: var(--forest-ink); border-color: transparent; }
+
+/* the still picture: late afternoon shade, adults, roots out, both fit */
+.lx-sun, .lx-shade, .lx-g, .lx-reach { transform-box: view-box; }
+.lx-sun { transform-origin: 160px 324px; transform: rotate(-18deg); }
+.lx-shade { transform-origin: 74px 96px; transform: rotate(-42deg) scale(1, 1.3); }
+.lx-g { transform-origin: var(--o); }
+.lx-reach { transform-origin: 74px 96px; }
+.lx-bad { opacity: 0; }
+
+.lx-extras { display: grid; gap: 14px; margin: 6px 0 0; padding: 0; list-style: none; }
+.lx-extras li { display: flex; align-items: center; gap: 12px; }
+.lx-extras p { margin: 0; font-size: 15px; line-height: 1.35; color: var(--ink-2); }
+.lx-extras b { display: block; font-family: var(--f-display); font-size: 16px; font-weight: 650; color: var(--ink); }
+.lx-wx { flex: none; display: flex; color: var(--warn); }
+.lx-wx .ic { width: 22px; height: 22px; }
+.lx-sow { flex: none; width: 66px; }
+.lx-sow svg { display: block; width: 100%; height: auto; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .lx-armed .r { stroke-dashoffset: 1; }
+  .lx-armed .lx-mark { opacity: 0; }
+  .lx-armed .lx-sick { filter: none; }
+  .lx-armed.is-in .r { animation: lx-draw 1.5s var(--ease) calc(var(--i) * .18s + .1s) forwards; }
+  .lx-armed.is-in .s { animation-delay: calc(var(--i) * .18s + .7s); }
+  .lx-armed.is-in .h { animation-delay: calc(var(--i) * .18s + 1.2s); }
+  .lx-armed.is-in .lx-mark { animation: lx-fade .7s var(--ease) calc(var(--i) * .18s + 1.4s) forwards; }
+  .lx-armed.is-in .lx-sick { animation: lx-wilt 1.2s var(--ease) calc(var(--i) * .18s + 1.6s) forwards; }
+
+  .lx-l { animation: lx-fade .4s var(--ease); }
+  [data-mode="sombra"] .lx-sun { animation: lx-sun 7s linear infinite; }
+  [data-mode="sombra"] .lx-shade { animation: lx-shade 7s linear infinite; }
+  [data-mode="crece"] .lx-g { animation: lx-grow 3s var(--ease) .3s both; }
+  [data-mode="raices"] .lx-reach { animation: lx-reach 1.8s var(--ease) var(--d) both; }
+  [data-mode="raices"] .lx-spread { animation: lx-fade .8s var(--ease) 1s both; }
+  [data-mode="avisos"] .lx-zap { animation: lx-slide 4.5s var(--ease) both; }
+  [data-mode="avisos"] .lx-bad { animation: lx-bad 4.5s both; }
+  [data-mode="avisos"] .lx-ok, [data-mode="avisos"] .lx-measure { animation: lx-ok 4.5s both; }
+}
+@keyframes lx-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes lx-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes lx-wilt { to { filter: saturate(.25) brightness(.8); } }
+@keyframes lx-sun { from { transform: rotate(27deg); } to { transform: rotate(-27deg); } }
+@keyframes lx-shade {
+  0% { transform: rotate(55deg) scale(1, 1.55); }
+  50% { transform: rotate(0deg) scale(1, .8); }
+  100% { transform: rotate(-55deg) scale(1, 1.55); }
+}
+@keyframes lx-grow { from { transform: scale(.3); } to { transform: none; } }
+@keyframes lx-reach { from { opacity: 0; transform: scale(.2); } to { opacity: 1; transform: none; } }
+@keyframes lx-slide { 0%, 40% { transform: translateX(-15px); } 62%, 100% { transform: none; } }
+@keyframes lx-bad { 0%, 45% { opacity: 1; } 60%, 100% { opacity: 0; } }
+@keyframes lx-ok { 0%, 55% { opacity: 0; } 72%, 100% { opacity: 1; } }
+
+@media (min-width: 55em) {
+  .lx-under, .lx-demo { padding-top: 104px; }
+  .lx-panels { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
+  .lx-panel figcaption { font-size: 15px; }
+  .lx-demo { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); grid-template-rows: 1fr 1fr; column-gap: 56px; }
+  .lx-demo-copy, .lx-extras { grid-column: 1; }
+  .lx-demo-copy { align-self: end; }
+  .lx-extras { align-self: start; margin-top: 28px; }
+  .lx-stage { grid-column: 2; grid-row: 1 / span 2; }
+  .lx-modes { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lx-panel-art .r, .lx-mark, .lx-sick, .lx-l, .lx-sun, .lx-shade, .lx-g,
+  .lx-reach, .lx-spread, .lx-zap, .lx-bad, .lx-ok, .lx-measure { animation: none; }
+  .lx-mode { transition: none; }
+}

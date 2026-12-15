@@ -12,6 +12,22 @@ const space = state.space;
 space.plants = state.plants; // placements live at the top level of the payload
 const CATALOG = {};
 for (const c of state.catalog) CATALOG[c.slug] = c;
+/* Drawings of species not yet on the plan arrive after load from a
+   year-cached URL (S6); a plant placed before they land keeps the plain
+   dot fallback and is redrawn once they do. */
+if (state.markers_url) {
+  const loadMarkers = () => fetch(state.markers_url)
+    .then((r) => (r.ok ? r.json() : null))
+    .then((all) => {
+      if (!all) return;
+      const stale = space.plants.some((p) => CATALOG[p.pid] && !CATALOG[p.pid].marker_top);
+      for (const slug in all) if (CATALOG[slug] && !CATALOG[slug].marker_top) Object.assign(CATALOG[slug], all[slug]);
+      if (stale) drawSpace({ keepSheet: true });
+    })
+    .catch(() => {}); // offline: dots until the next visit
+  if (document.readyState === "complete") setTimeout(loadMarkers, 0);
+  else window.addEventListener("load", loadMarkers, { once: true });
+}
 let issues = state.issues;
 let stats = state.stats;
 let selected = null;

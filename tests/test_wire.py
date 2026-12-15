@@ -42,7 +42,7 @@ class TestFontPreload:
         html = client.get("/").content.decode()
         assert 'as="font"' in html
         assert "crossorigin" in html
-        for face in ("figtree-400-latin", "figtree-600-latin", "bricolage-grotesque-650-latin"):
+        for face in ("figtree-600-latin", "bricolage-grotesque-650-latin"):
             assert f'rel="preload" href="/static/fonts/{face}.woff2"' in html or (
                 f"{face}.woff2" in html and 'rel="preload"' in html
             )

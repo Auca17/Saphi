@@ -924,6 +924,9 @@ a.fday { transition: background-color .15s, transform .1s var(--ease); }
 .shd-grip { cursor: nwse-resize; }
 .shd-grip-dot { fill: var(--paper); stroke: var(--ink); }
 .stage svg.dragging .shd:not(.lift) { pointer-events: none; }
+/* the plan is drawn by the deferred sandbox module: until then the toolbar
+   keeps its box but stays unpainted, so it never jumps when the plan lands */
+.stage:empty + .tools { visibility: hidden; }
 
 /* "Ver sombras": sun hours under each shaded plant */
 .sun-tag { pointer-events: none; }
