@@ -148,17 +148,24 @@ class Issue:
 
 
 OBSTACLE_KINDS = ("wall", "roof", "tree", "cloth")
+SOLID_KINDS = ("wall", "roof", "tree")  # cast a shadow that moves with the sun
+
+# Clock hour of solar noon in Mendoza: UTC-3 with the sun's meridian at
+# about 68.85 W, so the sun peaks near 13:35 local time (equation of time
+# ignored, it moves this by less than a quarter of an hour).
+MENDOZA_SOLAR_NOON_H = 13.59
 
 
 @dataclass(frozen=True)
 class Obstacle:
-    """A static shade the user draws on the plan (demo-v4 S7).
+    """A shade the user draws on the plan (demo-v4 S7, S7b).
 
-    The rectangle (top-left corner + size, in cm) is the patch of ground it
-    keeps in shade, and `from_hour`-`to_hour` are the hours it blocks the
-    sun there (local clock, `to_hour` exclusive). `blocks_pct` is the share
-    of sunlight stopped: 100 for walls, roofs and trees; 35/50/65/80 for a
-    shade cloth, which is sold by the percentage it blocks.
+    Solid things (a wall, a roof or eave, the neighbour's tree) are drawn
+    as their own footprint (top-left corner + size, in cm; it may stick out
+    of the bed) with a `height_cm`; their shadow is computed hour by hour
+    from the sun. A shade cloth is the patch of ground under it, with the
+    hours it is up (`from_hour`-`to_hour`, local clock, end exclusive) and
+    `blocks_pct`, the share of sun it stops (sold as 35/50/65/80 %).
     """
 
     id: str
@@ -167,9 +174,14 @@ class Obstacle:
     y_cm: float
     width_cm: float
     length_cm: float
-    from_hour: int
-    to_hour: int
+    from_hour: int = 0
+    to_hour: int = 24
     blocks_pct: int = 100
+    height_cm: float = 0
+
+    @property
+    def solid(self) -> bool:
+        return self.kind in SOLID_KINDS
 
     def covers(self, x: float, y: float) -> bool:
         return (
@@ -194,7 +206,11 @@ class SunHours:
     direct: int
     under_cloth: int
     effective: float
-    covered_by: tuple[str, ...]  # obstacles whose rectangle holds the point
+    covered_by: tuple[str, ...]  # obstacles that shade the point at some hour
+    # hours each obstacle takes from the point, weighted by what it blocks
+    lost_by: tuple[tuple[str, float], ...] = ()
+    # per hour, the solid object whose shadow covers the point (None if none)
+    blocker: tuple[str | None, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -220,6 +236,7 @@ class Space:
     name: str = ""
     kind: str = "garden"
     obstacles: tuple[Obstacle, ...] = ()  # hand-drawn shade (walls, cloth...)
+    solar_noon_h: float = MENDOZA_SOLAR_NOON_H  # clock hour of solar noon
 
 
 @dataclass(frozen=True)

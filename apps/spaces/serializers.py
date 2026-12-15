@@ -98,6 +98,7 @@ def shade_dict(sh: ShadeObject) -> dict:
         "y": sh.y_cm,
         "w": sh.width_cm,
         "l": sh.length_cm,
+        "h": sh.height_cm,
         "from": sh.from_hour,
         "to": sh.to_hour,
         "pct": sh.blocks_pct,

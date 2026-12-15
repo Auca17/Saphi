@@ -310,35 +310,50 @@ def placement_sheet_view(request, pk, pid):
 # --- hand-drawn shade (S7) ---------------------------------------------
 
 SHADE_MIN_CM = 10
+# Walls, roofs and trees may stand off the bed (a medianera on one side,
+# the neighbour's tree): up to this far out, so their shadow still counts.
+SHADE_MARGIN_CM = 500
+HEIGHT_MIN_CM, HEIGHT_MAX_CM = 30, 3000
 
 
 def _shade_fields(space, data, sh=None):
     """Shared create/patch validation for shade objects. Returns the merged
-    values (model field names) and a per-field errors dict."""
+    values (model field names) and a per-field errors dict.
+
+    Solid kinds (wall, roof, tree) take a footprint that may stick out of
+    the bed by SHADE_MARGIN_CM and a height; the sun decides their hours.
+    A cloth stays over the bed with its hours and blocked %."""
     cur = {
-        "kind": sh.kind if sh else None,
-        "x_cm": sh.x_cm if sh else None,
-        "y_cm": sh.y_cm if sh else None,
-        "width_cm": sh.width_cm if sh else None,
-        "length_cm": sh.length_cm if sh else None,
-        "from_hour": sh.from_hour if sh else None,
-        "to_hour": sh.to_hour if sh else None,
-        "blocks_pct": sh.blocks_pct if sh else None,
+        f: getattr(sh, f) if sh else None
+        for f in (
+            "kind",
+            "x_cm",
+            "y_cm",
+            "width_cm",
+            "length_cm",
+            "from_hour",
+            "to_hour",
+            "blocks_pct",
+            "height_cm",
+        )
     }
     errors = {}
     if "kind" in data or sh is None:
         if data.get("kind") not in ShadeObject.Kind.values:
             errors["kind"] = _("Elegí pared, techo, árbol o media sombra.")
-        else:
-            cur["kind"] = data["kind"]
-    for key, field, lo, hi in (
-        ("x", "x_cm", 0, space.width_cm - SHADE_MIN_CM),
-        ("y", "y_cm", 0, space.length_cm - SHADE_MIN_CM),
-        ("w", "width_cm", SHADE_MIN_CM, space.width_cm),
-        ("l", "length_cm", SHADE_MIN_CM, space.length_cm),
-        ("from", "from_hour", 0, 23),
-        ("to", "to_hour", 1, 24),
-    ):
+            return cur, errors
+        cur["kind"] = data["kind"]
+    solid = cur["kind"] in ShadeObject.SOLID
+    m = SHADE_MARGIN_CM if solid else 0
+    fields = [
+        ("x", "x_cm", -m, space.width_cm + m - SHADE_MIN_CM),
+        ("y", "y_cm", -m, space.length_cm + m - SHADE_MIN_CM),
+        ("w", "width_cm", SHADE_MIN_CM, space.width_cm + 2 * m),
+        ("l", "length_cm", SHADE_MIN_CM, space.length_cm + 2 * m),
+    ]
+    if not solid:
+        fields += [("from", "from_hour", 0, 23), ("to", "to_hour", 1, 24)]
+    for key, field, lo, hi in fields:
         if key not in data and sh is not None:
             continue
         v, err = _num(data, key, lo, hi, required=True)
@@ -346,22 +361,31 @@ def _shade_fields(space, data, sh=None):
             errors[key] = err
         else:
             cur[field] = int(v)
+    if solid:
+        if "h" in data or cur["height_cm"] is None:
+            raw = data.get("h", ShadeObject.DEFAULT_HEIGHT_CM[cur["kind"]])
+            v, err = _num({"h": raw}, "h", HEIGHT_MIN_CM, HEIGHT_MAX_CM, required=True)
+            if err:
+                errors["h"] = _("La altura va de 0,3 a 30 m.")
+            else:
+                cur["height_cm"] = int(v)
+        cur["from_hour"], cur["to_hour"], cur["blocks_pct"] = 0, 24, 100
+    else:
+        cur["height_cm"] = None
     if not errors:
-        if cur["x_cm"] + cur["width_cm"] > space.width_cm:
+        if cur["x_cm"] + cur["width_cm"] > space.width_cm + m:
             errors["x"] = _("La sombra se sale del espacio por el costado.")
-        if cur["y_cm"] + cur["length_cm"] > space.length_cm:
+        if cur["y_cm"] + cur["length_cm"] > space.length_cm + m:
             errors["y"] = _("La sombra se sale del espacio por abajo.")
-        if cur["from_hour"] >= cur["to_hour"]:
+        if not solid and cur["from_hour"] >= cur["to_hour"]:
             errors["to"] = _("La hora de fin tiene que ser después de la de inicio.")
-    if cur["kind"] == ShadeObject.Kind.CLOTH:
+    if not solid:
         if "pct" in data or sh is None or sh.kind != ShadeObject.Kind.CLOTH:
             pct = data.get("pct", 50)
             if pct not in ShadeObject.CLOTH_PRESETS or isinstance(pct, bool):
                 errors["pct"] = _("La media sombra se vende de 35, 50, 65 u 80 %.")
             else:
                 cur["blocks_pct"] = pct
-    elif cur["kind"] is not None:
-        cur["blocks_pct"] = 100  # walls, roofs and trees block the sun fully
     return cur, errors
 
 

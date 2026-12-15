@@ -125,13 +125,16 @@ class Placement(models.Model):
 
 
 class ShadeObject(models.Model):
-    """A static shade the user draws on the plan (demo-v4 S7): a wall, a
+    """A shade the user draws on the plan (demo-v4 S7, S7b): a wall, a
     roof or eave, a neighbour's tree, or a shade cloth.
 
-    The rectangle is the patch of ground it keeps in shade; the hours are
-    when it blocks the sun there (to_hour exclusive). A shade cloth stops
-    `blocks_pct` of the light — the figure it is sold by (35/50/65/80 %);
-    every other kind blocks it all. Scoped through ``space.user``.
+    Solid kinds (wall, roof, tree) are their own footprint plus a height;
+    the rules engine computes their shadow hour by hour from the sun, so it
+    moves through the day. They may stick out of the bed (a medianera on
+    its side, the neighbour's tree): x/y can be negative. A shade cloth is
+    the ground under it, the hours it is up (to_hour exclusive) and
+    `blocks_pct`, the figure it is sold by (35/50/65/80 %). Scoped through
+    ``space.user``.
     """
 
     class Kind(models.TextChoices):
@@ -141,16 +144,20 @@ class ShadeObject(models.Model):
         CLOTH = "cloth", _("Media sombra")
 
     CLOTH_PRESETS = (35, 50, 65, 80)
+    SOLID = ("wall", "roof", "tree")
+    DEFAULT_HEIGHT_CM = {"wall": 250, "roof": 300, "tree": 600}
 
     space = models.ForeignKey(Space, on_delete=models.CASCADE, related_name="shades")
     kind = models.CharField(max_length=5, choices=Kind.choices)
-    x_cm = models.PositiveIntegerField()
-    y_cm = models.PositiveIntegerField()
+    x_cm = models.IntegerField()
+    y_cm = models.IntegerField()
     width_cm = models.PositiveIntegerField()
     length_cm = models.PositiveIntegerField()
-    from_hour = models.PositiveSmallIntegerField()
-    to_hour = models.PositiveSmallIntegerField()
+    # cloth only; solid kinds keep 0-24 (their shadow follows the sun)
+    from_hour = models.PositiveSmallIntegerField(default=0)
+    to_hour = models.PositiveSmallIntegerField(default=24)
     blocks_pct = models.PositiveSmallIntegerField(default=100)
+    height_cm = models.PositiveSmallIntegerField(null=True, blank=True)  # solid kinds
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

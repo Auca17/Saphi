@@ -30,6 +30,7 @@ from saphi_rules._js import dec, js_round, js_str
 from saphi_rules.geometry import gap_between_ax, r_at
 from saphi_rules.sun import (
     hemisphere,
+    hour_ranges,
     is_summer,
     season_label,
     shadow_len,
@@ -327,6 +328,7 @@ _MOVE_OUT = {
     "roof": "Sacal{g} de abajo del techo, a un lugar con más sol.",
     "cloth": "Probá con una malla más liviana (35 %) o movel{g} a un lugar con más sol.",
 }
+_THE_SHADE = {"wall": "la pared", "roof": "el techo", "tree": "el árbol del vecino"}
 _CLOTH_OFF_SEASON = (
     "Fuera del verano la media sombra le quita demasiada luz: sacala hasta que "
     "vuelva el calor o movel{g} a un lugar con más sol."
@@ -348,18 +350,20 @@ def _obstacle_issues(space: Space) -> list[Issue]:
         over = [by_id[i] for i in sh.covered_by]
         if eff < need_min:
             # the shade that takes the most sun names the fix
-            def lost(o, start=sh.start, end=sh.end):
-                hours = max(0, min(o.to_hour, end) - max(o.from_hour, start))
-                return hours * o.blocks_pct
-
-            worst = max(over, key=lost)
+            lost = dict(sh.lost_by)
+            worst = max(over, key=lambda o: lost.get(o.id, 0))
             if worst.kind == "cloth" and not summer:
                 tail = _CLOTH_OFF_SEASON.format(g=_gx(p))
             else:
                 tail = _MOVE_OUT.get(worst.kind, _MOVE_OUT["wall"]).format(g=_gx(p))
+            # name when a solid thing's shadow sits on it (it moves with the sun)
+            when = ""
+            if worst.solid:
+                hrs = [sh.start + k for k, b in enumerate(sh.blocker) if b == worst.id]
+                when = f" {_THE_SHADE[worst.kind].capitalize()} le hace sombra {hour_ranges(hrs)}."
             msg = (
                 f"{_The(p)} necesita {_hours(need_min)} h de sol y acá le llegan "
-                f"unas {_hours(eff)}. {tail}"
+                f"unas {_hours(eff)}.{when} {tail}"
             )
             out.append(
                 Issue(

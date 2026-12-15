@@ -37,6 +37,7 @@ let viewMode = "top"; // "top" | "roots"
 let shades = state.shades || []; // hand-drawn shade objects (S7)
 let sunHours = state.sun_hours || {}; // placement uid -> sun under those shades
 let selectedShade = null;
+let sunClock = null; // sun-path mode (S7b): the scrubbed clock hour, null when off
 
 const PREFS_KEY = `saphi-sandbox-${space.id}`;
 const prefs = Object.assign(
@@ -193,16 +194,93 @@ function groupRoots(items) {
   }
   return [...rows.values()];
 }
-/* Hand-drawn shade (S7): a dragged shade keeps its whole rectangle on the
-   bed and snaps to the grid; a resized one never drops under one cell
-   (10 cm minimum, the server's floor). mode: "move" | "size". */
-function shadeRect(s, dx, dy, mode, W, L, cell) {
+/* Hand-drawn shade (S7): a dragged shade snaps to the grid and keeps its
+   rectangle inside the bed grown by `margin` (solid things may stand up
+   to 5 m off the bed: a medianera, the neighbour's tree); a resized one
+   never drops under one cell (10 cm minimum, the server's floor).
+   mode: "move" | "size". */
+function shadeRect(s, dx, dy, mode, W, L, cell, margin = 0) {
   const sn = (v) => Math.round(v / cell) * cell;
+  const m = margin;
   if (mode === "size") {
     const min = Math.max(cell, 10);
-    return { x: s.x, y: s.y, w: clamp(sn(s.w + dx), min, W - s.x), l: clamp(sn(s.l + dy), min, L - s.y) };
+    return { x: s.x, y: s.y, w: clamp(sn(s.w + dx), min, W + m - s.x), l: clamp(sn(s.l + dy), min, L + m - s.y) };
   }
-  return { x: clamp(sn(s.x + dx), 0, W - s.w), y: clamp(sn(s.y + dy), 0, L - s.l), w: s.w, l: s.l };
+  return { x: clamp(sn(s.x + dx), -m, W + m - s.w), y: clamp(sn(s.y + dy), -m, L + m - s.l), w: s.w, l: s.l };
+}
+/* Shade that moves with the sun (S7b). The same math as saphi_rules/sun.py
+   (solar_position, shadow_vector, in_shadow) — a parity test runs these
+   under node against the Python. The server stays the judge of warnings;
+   the client only animates. */
+function solarPosition(lat, doy, solarHour) {
+  const r = Math.PI / 180;
+  const phi = lat * r;
+  const decl = 23.44 * Math.sin((2 * Math.PI * (284 + doy)) / 365) * r;
+  const w = 15 * (solarHour - 12) * r;
+  const sinE = Math.sin(phi) * Math.sin(decl) + Math.cos(phi) * Math.cos(decl) * Math.cos(w);
+  const elev = Math.asin(clamp(sinE, -1, 1)) / r;
+  // formula azimuth counts from south; +180 puts it clockwise from north
+  const az = (Math.atan2(Math.sin(w), Math.cos(w) * Math.sin(phi) - Math.tan(decl) * Math.cos(phi)) / r + 180) % 360;
+  return { elev, az };
+}
+/* Plan offset (cm) from an object's top to its shadow: away from the sun;
+   the plan's top edge faces `ori` degrees clockwise from north. */
+function shadowVector(heightCm, elev, az, ori) {
+  const r = Math.PI / 180;
+  const len = heightCm / Math.tan(elev * r);
+  const a = (az - ori) * r;
+  return [-Math.sin(a) * len, Math.cos(a) * len];
+}
+// how high up each solid thing blocks the sun (share of its height)
+const SHADOW_FROM = { wall: 0, tree: 0.5, roof: 1 };
+/* Is (x, y) in the shadow a solid object o {kind, x, y, w, l} casts along
+   (dx, dy)? The footprint swept from SHADOW_FROM x d to d; a tree is the
+   ellipse inscribed in its footprint. */
+function inShadow(o, x, y, dx, dy) {
+  let lo = SHADOW_FROM[o.kind] ?? 0, hi = 1;
+  if (o.kind === "tree") {
+    const a = o.w / 2, b = o.l / 2;
+    if (a <= 0 || b <= 0) return false;
+    const u0 = (x - o.x - a) / a, v0 = (y - o.y - b) / b, ux = dx / a, vy = dy / b;
+    const qa = ux * ux + vy * vy, qb = u0 * ux + v0 * vy, qc = u0 * u0 + v0 * v0 - 1;
+    if (qa < 1e-12) return qc <= 0;
+    const disc = qb * qb - qa * qc;
+    if (disc < 0) return false;
+    const rt = Math.sqrt(disc);
+    return Math.max((qb - rt) / qa, lo) <= Math.min((qb + rt) / qa, hi);
+  }
+  for (const [p, d, start, size] of [[x, dx, o.x, o.w], [y, dy, o.y, o.l]]) {
+    if (Math.abs(d) < 1e-9) { if (p < start || p > start + size) return false; continue; }
+    let t1 = (p - start - size) / d, t2 = (p - start) / d;
+    if (t1 > t2) [t1, t2] = [t2, t1];
+    lo = Math.max(lo, t1); hi = Math.min(hi, t2);
+    if (lo > hi) return false;
+  }
+  return true;
+}
+/* Convex hull (monotone chain) of [x, y] points: the swept shadow outline. */
+function hull(pts) {
+  const p = [...pts].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  if (p.length < 3) return p;
+  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lower = [], upper = [];
+  for (const q of p) { while (lower.length >= 2 && cross(lower.at(-2), lower.at(-1), q) <= 0) lower.pop(); lower.push(q); }
+  for (const q of p.reverse()) { while (upper.length >= 2 && cross(upper.at(-2), upper.at(-1), q) <= 0) upper.pop(); upper.push(q); }
+  return lower.slice(0, -1).concat(upper.slice(0, -1));
+}
+/* "18.5" -> "18:30": clock hours as a beginner reads them. */
+function clockLabel(h) {
+  const m = Math.round(h * 60), hh = Math.floor(m / 60) % 24, mm = m % 60;
+  return `${hh}:${String(mm).padStart(2, "0")}`;
+}
+/* [7, 8, 9, 15] -> "de 7 a 10 h y de 15 a 16 h", like saphi_rules/sun.hour_ranges */
+function hourRanges(hours) {
+  const spans = [];
+  for (const h of [...hours].sort((a, b) => a - b)) {
+    if (spans.length && spans.at(-1)[1] === h) spans.at(-1)[1] = h + 1; else spans.push([h, h + 1]);
+  }
+  const parts = spans.map(([a, b]) => `de ${a} a ${b} h`);
+  return parts.length <= 2 ? parts.join(" y ") : `${parts.slice(0, -1).join(", ")} y ${parts.at(-1)}`;
 }
 /* ---------- end pure layout helpers ---------- */
 
@@ -210,17 +288,13 @@ function shadeRect(s, dx, dy, mode, W, L, cell) {
 const D2R = Math.PI / 180;
 const sunHour = 12; // the plan rests on the noon shadow
 function sunPos(hour) {
-  // coarse solar position — same declination estimate as saphi_rules/sun.py
-  const phi = (state.sun.latitude ?? -34.6) * D2R;
-  const n = state.sun.day_of_year ?? 172;
-  const decl = 23.44 * Math.sin((2 * Math.PI * (284 + n)) / 365) * D2R;
-  const w = 15 * (hour - 12) * D2R;
-  const sinE = Math.sin(phi) * Math.sin(decl) + Math.cos(phi) * Math.cos(decl) * Math.cos(w);
-  const elev = Math.asin(clamp(sinE, -1, 1)) / D2R;
-  // formula azimuth counts from south; +180 puts it clockwise from north
-  const az = (Math.atan2(Math.sin(w), Math.cos(w) * Math.sin(phi) - Math.tan(decl) * Math.cos(phi)) / D2R + 180) % 360;
-  return { elev, az };
+  // coarse solar position at a SOLAR hour (12 = the sun at its highest)
+  return solarPosition(state.sun.latitude ?? -34.6, state.sun.day_of_year ?? 172, hour);
 }
+// the plan speaks local clock time: in Mendoza the sun peaks near 13:35
+const SOLAR_NOON = state.sun.solar_noon_h ?? 13.59;
+const SUNRISE = state.sun.sunrise_h ?? 6.5, SUNSET = state.sun.sunset_h ?? 20.5;
+const sunAtClock = (clock) => sunPos(clock - (SOLAR_NOON - 12));
 
 /* One plant's cast shadow: footprint stretched along the shadow vector.
    World azimuth az maps to plan angle az + 90 - orientation (screen angle,
@@ -257,17 +331,24 @@ function sunSentence() {
 }
 let seenPairs = new Set(); // "a:b:sev" keys — pair lines draw once per session
 
-/* ---------- hand-drawn shade (S7) ---------- */
-/* Static things that keep part of the plan in shade for some hours: a
-   wall, a roof, the neighbour's tree, or a shade cloth that lets part of
-   the sun through. The rectangle is the patch of ground in shade; the
-   server turns it into effective sun hours per plant ("Poco sol"). */
+/* ---------- hand-drawn shade (S7, S7b) ---------- */
+/* Things that shade the plan. Solid ones (a wall, a roof or eave, the
+   neighbour's tree) are drawn as themselves with a height, and their
+   shadow follows the sun hour by hour: long in the morning, short at
+   midday, long again at dusk. A shade cloth is the patch under it, with
+   its hours and the % of sun it blocks. The server turns all of it into
+   effective sun hours per plant ("Poco sol"). */
 const SHADE_KINDS = {
-  wall: { name: "Pared", the: "la pared", hint: "Una pared o medianera que tapa el sol unas horas del día.", hours: [16, 20] },
-  roof: { name: "Techo o alero", the: "el techo", hint: "Debajo no llega el sol directo en todo el día.", hours: [0, 24] },
-  tree: { name: "Árbol del vecino", the: "el árbol del vecino", hint: "Su copa le da sombra a una parte de tu espacio.", hours: [16, 20] },
+  wall: { name: "Pared", the: "la pared", hint: "Una pared o medianera. Su sombra se mueve con el sol.", solid: true,
+    heights: [["Pared baja", 100], ["Medianera", 250], ["Casa de 1 piso", 300], ["Casa de 2 pisos", 600]] },
+  roof: { name: "Techo o alero", the: "el techo", hint: "Un techo, alero o galería sobre parte del espacio.", solid: true,
+    heights: [["Alero o galería", 250], ["Techo de 1 piso", 300], ["Techo de 2 pisos", 600]] },
+  tree: { name: "Árbol del vecino", the: "el árbol del vecino", hint: "Su copa da sombra, aunque esté del otro lado.", solid: true,
+    heights: [["Arbusto grande", 300], ["Árbol", 600], ["Árbol grande", 1000], ["Árbol muy grande", 1500]] },
   cloth: { name: "Media sombra", the: "la media sombra", hint: "Una malla o lona que frena una parte del sol y deja pasar el resto.", hours: [0, 24] },
 };
+const SHADE_MARGIN = 500; // solid things may stand this far off the bed (cm)
+const isSolid = (sh) => !!SHADE_KINDS[sh.kind]?.solid;
 // "Todo el día" is stored as 0-24 so it covers any season's daylight
 const HOUR_PRESETS = [["Mañana", 7, 12], ["Siesta", 12, 16], ["Tarde", 16, 20], ["Todo el día", 0, 24]];
 const CLOTH_PCTS = [35, 50, 65, 80]; // sold by the % of sun they block
@@ -278,14 +359,52 @@ const shadeHours = (s) => (allDay(s) ? "todo el día"
   : s.from <= 0 ? `hasta las ${s.to} h` : s.to >= 24 ? `desde las ${s.from} h` : `de ${s.from} a ${s.to} h`);
 const shortHours = (s) => (allDay(s) ? "todo el día"
   : s.from <= 0 ? `hasta las ${s.to} h` : s.to >= 24 ? `desde las ${s.from} h` : `${s.from}–${s.to} h`);
-const shadeTag = (s) => `${SHADE_KINDS[s.kind].name}${s.kind === "cloth" ? ` ${s.pct} %` : ""} · ${shortHours(s)}`;
+const fmtHeight = (cm) => `${dec(Math.round(cm / 10) / 10)} m`;
+const heightName = (sh) => SHADE_KINDS[sh.kind].heights?.find(([, v]) => v === sh.h)?.[0];
+const shadeTag = (s) => (isSolid(s)
+  ? `${heightName(s) || SHADE_KINDS[s.kind].name} · ${fmtHeight(s.h || 0)}`
+  : `${SHADE_KINDS[s.kind].name} ${s.pct} % · ${shortHours(s)}`);
 const fmtH = (v) => dec(Math.round(v * 2) / 2); // hours to the nearest half
 
+/* Where the sun is at a clock hour, and each solid thing's shadow then. */
+function solidShadows(clock) {
+  const { elev, az } = sunAtClock(clock);
+  if (elev <= 0.5) return { elev, az, list: [] };
+  const ori = space.orientation_deg || 0;
+  return { elev, az, list: shades.filter((sh) => isSolid(sh) && sh.h > 0).map((sh) => ({ sh, d: shadowVector(sh.h, elev, az, ori) })) };
+}
+/* One solid thing's shadow on the ground, drawn the way inShadow decides
+   it: the footprint swept along d (walls and roofs: the hull of the two
+   ends; trees: the canopy ellipse repeated along the sweep). */
+function shadowShapeSVG(sh, d) {
+  const t0 = SHADOW_FROM[sh.kind] ?? 0;
+  // a sunset shadow runs for kilometres: draw it long enough to leave the plan
+  const k = Math.min(1, 40000 / Math.max(1, Math.hypot(d[0], d[1])));
+  const dx = d[0] * k, dy = d[1] * k;
+  if (sh.kind === "tree") {
+    const n = clamp(Math.ceil((Math.hypot(dx, dy) * (1 - t0)) / (Math.min(sh.w, sh.l) / 3)), 1, 40);
+    let s = "";
+    for (let i = 0; i <= n; i++) {
+      const t = t0 + ((1 - t0) * i) / n;
+      s += `<ellipse cx="${(sh.x + sh.w / 2 + dx * t).toFixed(1)}" cy="${(sh.y + sh.l / 2 + dy * t).toFixed(1)}" rx="${sh.w / 2}" ry="${sh.l / 2}"/>`;
+    }
+    return s;
+  }
+  const corners = [[sh.x, sh.y], [sh.x + sh.w, sh.y], [sh.x + sh.w, sh.y + sh.l], [sh.x, sh.y + sh.l]];
+  const pts = [];
+  for (const t of [t0, 1]) for (const [cx, cy] of corners) pts.push([cx + dx * t, cy + dy * t]);
+  return `<polygon points="${hull(pts).map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ")}"/>`;
+}
+function solidShadowsSVG(clock) {
+  return solidShadows(clock).list.map(({ sh, d }) => `<g class="obs-shadow">${shadowShapeSVG(sh, d)}</g>`).join("");
+}
+
 function shadeDefs(px) {
-  // solid shade: a flat cool wash; roof: denser; tree: dappled; cloth: mesh
+  // cloth: a fine mesh; roof: slate courses; shadows clip to the bed
   const m = 7 * px;
   return `<pattern id="shd-mesh" width="${m}" height="${m}" patternUnits="userSpaceOnUse"><rect width="${m}" height="${m}" class="shd-wash" opacity=".45"/><path d="M0 0H${m}M0 0V${m}" class="shd-line" stroke-width="${0.9 * px}"/></pattern>`
-    + `<pattern id="shd-dapple" width="${14 * px}" height="${14 * px}" patternUnits="userSpaceOnUse"><rect width="${14 * px}" height="${14 * px}" class="shd-wash"/><circle cx="${4 * px}" cy="${4 * px}" r="${2.2 * px}" class="shd-gap"/><circle cx="${11 * px}" cy="${10 * px}" r="${1.6 * px}" class="shd-gap"/></pattern>`;
+    + `<pattern id="shd-roof" width="${9 * px}" height="${9 * px}" patternUnits="userSpaceOnUse"><rect width="${9 * px}" height="${9 * px}" class="roof-fill"/><path d="M0 ${8.5 * px}H${9 * px}" class="roof-line" stroke-width="${0.9 * px}"/></pattern>`
+    + `<clipPath id="bed-clip"><rect x="0" y="0" width="${space.w}" height="${space.l}"/></clipPath>`;
 }
 
 function shadeObjectsSVG(px, scale) {
@@ -293,15 +412,28 @@ function shadeObjectsSVG(px, scale) {
   for (const sh of shades) {
     const on = selectedShade === sh.id;
     const k = SHADE_KINDS[sh.kind];
-    const rx = sh.kind === "tree" ? Math.min(sh.w, sh.l) * 0.3 : 4 * px;
-    const fill = sh.kind === "cloth" ? "url(#shd-mesh)" : sh.kind === "tree" ? "url(#shd-dapple)" : "";
-    s += `<g class="shd shd-${sh.kind}${on ? " on" : ""}" data-sid="${sh.id}" tabindex="0" role="button" aria-label="${esc(k.name)}${sh.kind === "cloth" ? ` de ${sh.pct} %` : ""}, tapa el sol ${shadeHours(sh)}. Enter para editarla, flechas para moverla">`;
-    s += `<rect class="shd-body" x="${sh.x}" y="${sh.y}" width="${sh.w}" height="${sh.l}" rx="${rx}"${fill ? ` fill="${fill}"` : ""} stroke-width="${(on ? 2 : 1.2) * px}"${on ? "" : ` stroke-dasharray="${5 * px} ${3 * px}"`}/>`;
-    // the tag names it in words; on a narrow patch only the kind fits
+    const label = isSolid(sh)
+      ? `${esc(k.name)} de ${fmtHeight(sh.h || 0)}, su sombra se mueve con el sol`
+      : `${esc(k.name)} de ${sh.pct} %, tapa el sol ${shadeHours(sh)}`;
+    s += `<g class="shd shd-${sh.kind}${on ? " on" : ""}" data-sid="${sh.id}" tabindex="0" role="button" aria-label="${label}. Enter para editarla, flechas para moverla">`;
+    const dash = on ? "" : ` stroke-dasharray="${5 * px} ${3 * px}"`;
+    if (sh.kind === "tree") {
+      // canopy seen from above, with its trunk
+      s += `<ellipse class="shd-body" cx="${sh.x + sh.w / 2}" cy="${sh.y + sh.l / 2}" rx="${sh.w / 2}" ry="${sh.l / 2}" stroke-width="${(on ? 2 : 1.2) * px}"${dash}/>`;
+      s += `<circle class="tree-trunk" cx="${sh.x + sh.w / 2}" cy="${sh.y + sh.l / 2}" r="${Math.max(3 * px, Math.min(sh.w, sh.l) * 0.06)}"/>`;
+    } else {
+      const fill = sh.kind === "cloth" ? "url(#shd-mesh)" : sh.kind === "roof" ? "url(#shd-roof)" : "";
+      s += `<rect class="shd-body" x="${sh.x}" y="${sh.y}" width="${sh.w}" height="${sh.l}" rx="${sh.kind === "wall" ? px : 4 * px}"${fill ? ` fill="${fill}"` : ""} stroke-width="${(on ? 2 : 1.2) * px}"${sh.kind === "wall" ? "" : dash}/>`;
+    }
+    // the tag names it in words; a thin wall carries it just beside itself
     const full = shadeTag(sh), short = k.name;
     const room = sh.w * scale - 12;
     const tag = full.length * 5.6 <= room ? full : short.length * 5.6 <= room ? short : "";
-    if (tag && sh.l * scale >= 22) s += `<text class="shd-tag" x="${sh.x + 6 * px}" y="${sh.y + 14 * px}" font-size="${10 * px}" stroke-width="${3 * px}">${esc(tag)}</text>`;
+    if (tag) {
+      const inside = sh.l * scale >= 22;
+      const ty = inside ? sh.y + 14 * px : sh.y + sh.l + 12 * px;
+      s += `<text class="shd-tag" x="${sh.x + 6 * px}" y="${ty}" font-size="${10 * px}" stroke-width="${3 * px}">${esc(tag)}</text>`;
+    }
     s += `</g>`;
   }
   return s + `</g>`;
@@ -312,6 +444,162 @@ function shadeGripSVG(px) {
   const sh = selectedShade != null ? shadeById(selectedShade) : null;
   if (!sh) return "";
   return `<g class="shd-grip" data-sid="${sh.id}" transform="translate(${sh.x + sh.w} ${sh.y + sh.l})"><circle r="${22 * px}" fill="transparent"/><circle r="${7 * px}" class="shd-grip-dot" stroke-width="${1.6 * px}"/></g>`;
+}
+
+/* ---------- sun path (S7b): the shade sweeps across the bed ---------- */
+/* "Amanecer -> Mediodía -> Atardecer": the sun walks a track around the
+   plan at its compass bearing while the walls' and trees' shadows sweep
+   the bed hour by hour; pause on a time to see which plants are in shade.
+   Reduced motion steps an hour at a time instead of gliding. */
+const SUN_DAY_MS = 9000; // a whole day, sunrise to sunset, while playing
+let sunGeom = null; // {B, px} of the last render, for per-frame painting
+let sunAnim = null; // {raf} while gliding, {timer} while stepping
+let sunStatusT = 0;
+
+// unit vector toward the sun on the plan (top edge faces orientation_deg)
+function sunDir(az) {
+  const a = (az - (space.orientation_deg || 0)) * D2R;
+  return [Math.sin(a), -Math.cos(a)];
+}
+// a point on a rounded track just outside the drawn world, along the sun's bearing
+function sunTrackPoint(az, B, px) {
+  const cx = (B.x0 + B.x1) / 2, cy = (B.y0 + B.y1) / 2;
+  const hx = (B.x1 - B.x0) / 2 + SUN_RING * 0.8 * px, hy = (B.y1 - B.y0) / 2 + SUN_RING * 0.8 * px;
+  const [ux, uy] = sunDir(az);
+  const r = 1 / Math.pow(Math.pow(Math.abs(ux) / hx, 6) + Math.pow(Math.abs(uy) / hy, 6), 1 / 6);
+  return [cx + ux * r, cy + uy * r];
+}
+function sunPathSVG(px, B) {
+  sunGeom = { B, px };
+  const pts = [];
+  for (let t = SUNRISE; t <= SUNSET + 1e-6; t += 0.1) pts.push(sunTrackPoint(sunAtClock(Math.min(t, SUNSET)).az, B, px));
+  const d = pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join("");
+  const [rx, ry] = pts[0], [sx, sy] = pts.at(-1);
+  const lbl = (x, y, t) => `<text class="sun-end" x="${x.toFixed(1)}" y="${(y - 12 * px).toFixed(1)}" font-size="${9.5 * px}" stroke-width="${3 * px}" text-anchor="middle">${t}</text>`;
+  let rays = "";
+  for (let i = 0; i < 8; i++) {
+    const a = (i * Math.PI) / 4;
+    rays += `M${(Math.cos(a) * 10 * px).toFixed(2)} ${(Math.sin(a) * 10 * px).toFixed(2)}L${(Math.cos(a) * 13.5 * px).toFixed(2)} ${(Math.sin(a) * 13.5 * px).toFixed(2)}`;
+  }
+  return `<g class="sun-path" aria-hidden="true"><path class="sun-track" d="${d}" stroke-width="${1.5 * px}" stroke-dasharray="${2 * px} ${5 * px}"/>`
+    + `${lbl(rx, ry, "Amanecer")}${lbl(sx, sy, "Atardecer")}`
+    + `<g class="sun-marker" id="sun-marker"><circle class="sun-glow" r="${15 * px}"/><path class="sun-rays" d="${rays}" stroke-width="${1.6 * px}"/><circle class="sun-disc" r="${7.5 * px}"/></g></g>`;
+}
+
+const COMPASS = ["al norte", "al noreste", "al este", "al sureste", "al sur", "al suroeste", "al oeste", "al noroeste"];
+/* Plants whose centre sits in a wall's or tree's shadow at a clock hour. */
+function plantsInShadeAt(t) {
+  const { list } = solidShadows(t);
+  return space.plants.filter((p) => list.some(({ sh, d }) => inShadow(sh, p.x, p.y, d[0], d[1])));
+}
+function sunStatus(t) {
+  const { elev, az } = sunAtClock(t);
+  if (elev <= 0.5) return `A las ${clockLabel(t)} el sol ya se escondió.`;
+  const where = COMPASS[Math.round(az / 45) % 8];
+  const high = elev > 55 ? "bien alto" : elev > 25 ? "a media altura" : "bajo";
+  const names = [...new Set(plantsInShadeAt(t).map((p) => cat(p).name))];
+  const list = names.length > 1 ? `${names.slice(0, -1).join(", ")} y ${names.at(-1)}` : names[0];
+  return `A las ${clockLabel(t)} el sol está ${high}, ${where}. ${names.length ? `A la sombra: ${list}.` : "Todas las plantas están al sol."}`;
+}
+/* One frame: shadows, the sun on its track, plants in shade, the clock. */
+function paintSun(t) {
+  sunClock = clamp(t, SUNRISE, SUNSET);
+  const svg = $("#stage svg");
+  if (!svg || !sunGeom) return;
+  const sol = svg.querySelector("#sun-shadows"); if (sol) sol.innerHTML = solidShadowsSVG(sunClock);
+  const ps = svg.querySelector("#plant-shadows");
+  if (ps) ps.innerHTML = space.plants.map((p) => shadeFor(p, sunClock - (SOLAR_NOON - 12))).join("");
+  const { elev, az } = sunAtClock(sunClock);
+  const [mx, my] = sunTrackPoint(az, sunGeom.B, sunGeom.px);
+  const mk = svg.querySelector("#sun-marker");
+  if (mk) { mk.setAttribute("transform", `translate(${mx.toFixed(1)} ${my.toFixed(1)}) scale(${(0.75 + 0.35 * Math.sin(Math.max(elev, 0) * D2R)).toFixed(3)})`); mk.style.opacity = elev > 0.5 ? 1 : 0.4; }
+  const shaded = new Set(plantsInShadeAt(sunClock).map((p) => p.uid));
+  svg.querySelectorAll(".pl").forEach((g) => g.classList.toggle("in-shade", shaded.has(+g.dataset.uid)));
+  const hr = Math.floor(sunClock);
+  svg.querySelectorAll(".shd-cloth").forEach((g) => {
+    const c = shadeById(+g.dataset.sid);
+    g.classList.toggle("off", !!c && !(c.from <= hr && hr < c.to));
+  });
+  const clock = $("#sun-clock"); if (clock) clock.textContent = clockLabel(sunClock);
+  const range = $("#sun-time");
+  if (range && document.activeElement !== range) range.value = String(sunClock);
+  if (range) range.setAttribute("aria-valuetext", `${clockLabel(sunClock)}, ${COMPASS[Math.round(az / 45) % 8]}`);
+}
+function announceSun() {
+  clearTimeout(sunStatusT);
+  sunStatusT = setTimeout(() => { const st = $("#sun-status"); if (st && sunClock != null) st.textContent = sunStatus(sunClock); }, 200);
+}
+function setPlayBtn(on) {
+  const b = $('[data-act="sun-play"]');
+  if (!b) return;
+  b.setAttribute("aria-pressed", on);
+  b.setAttribute("aria-label", on ? "Pausar el recorrido del sol" : "Ver el recorrido del sol");
+  b.innerHTML = icon(on ? "pause" : "play");
+}
+function stopSun() {
+  if (sunAnim?.raf) cancelAnimationFrame(sunAnim.raf);
+  if (sunAnim?.timer) clearInterval(sunAnim.timer);
+  sunAnim = null;
+  setPlayBtn(false);
+  announceSun();
+}
+function playSun() {
+  if (sunClock == null) return;
+  if (sunClock >= SUNSET - 0.05) paintSun(SUNRISE);
+  setPlayBtn(true);
+  const st = $("#sun-status"); if (st) st.textContent = "";
+  if (reduceMotion()) {
+    // no glide: jump an hour at a time, on the hour
+    sunAnim = { timer: setInterval(() => {
+      const next = Math.min(Math.floor(sunClock) + 1, SUNSET);
+      paintSun(next);
+      if (next >= SUNSET) stopSun();
+    }, 1000) };
+    return;
+  }
+  const from = sunClock, t0 = performance.now(), span = SUNSET - SUNRISE;
+  const step = (now) => {
+    const t = from + ((now - t0) / SUN_DAY_MS) * span;
+    paintSun(t);
+    if (t >= SUNSET || !$("#stage svg")) { stopSun(); return; }
+    sunAnim = { raf: requestAnimationFrame(step) };
+  };
+  sunAnim = { raf: requestAnimationFrame(step) };
+}
+/* Enter the sun path from "Ver sombras" or a wall's sheet: start at
+   sunrise and play once, so the sweep is the first thing seen. */
+function startSunPath() {
+  closeSheet(true);
+  if (viewMode !== "top") viewMode = "top";
+  sunClock = SUNRISE;
+  drawSpace();
+  $(".sun-player")?.scrollIntoView({ block: "nearest", behavior: reduceMotion() ? "auto" : "smooth" });
+  playSun();
+}
+function quitSunMode() {
+  if (sunAnim?.raf) cancelAnimationFrame(sunAnim.raf);
+  if (sunAnim?.timer) clearInterval(sunAnim.timer);
+  sunAnim = null;
+  sunClock = null;
+  sunGeom = null;
+}
+function endSunPath() {
+  quitSunMode();
+  drawSpace();
+}
+function sunPlayerHTML() {
+  if (sunClock == null) return "";
+  const pct = ((SOLAR_NOON - SUNRISE) / (SUNSET - SUNRISE)) * 100;
+  return `<section class="sun-player glass" aria-label="Cómo se mueve la sombra">
+    <div class="sp-head"><h2>Cómo se mueve la sombra</h2><button class="icon-btn" data-act="sun-close" aria-label="Cerrar el recorrido del sol">${icon("x")}</button></div>
+    <div class="sp-row">
+      <button class="sp-play" data-act="sun-play" aria-pressed="${!!sunAnim}" aria-label="${sunAnim ? "Pausar el recorrido del sol" : "Ver el recorrido del sol"}">${icon(sunAnim ? "pause" : "play")}</button>
+      <input type="range" id="sun-time" min="${Math.ceil(SUNRISE * 4) / 4}" max="${Math.floor(SUNSET * 4) / 4}" step="0.25" value="${sunClock}" aria-label="Hora del día">
+      <output id="sun-clock" class="mono num" for="sun-time">${clockLabel(sunClock)}</output>
+    </div>
+    <div class="sp-marks" aria-hidden="true"><span>Amanecer ${clockLabel(SUNRISE)}</span><span class="sp-noon" style="left:${pct.toFixed(1)}%">Mediodía ${clockLabel(SOLAR_NOON)}</span><span>Atardecer ${clockLabel(SUNSET)}</span></div>
+    <p class="sp-status" id="sun-status" aria-live="polite">${sunAnim ? "" : esc(sunStatus(sunClock))}</p>
+  </section>`;
 }
 
 /* "Ver sombras" on: each plant under a shade shows its sun hours. */
@@ -477,7 +765,7 @@ async function undo() {
     const d = h.data;
     await fail(async () => {
       try {
-        applyResponse(await api(`/sombras/`, "POST", { kind: d.kind, x: d.x, y: d.y, w: d.w, l: d.l, from: d.from, to: d.to, pct: d.pct }));
+        applyResponse(await api(`/sombras/`, "POST", { kind: d.kind, x: d.x, y: d.y, w: d.w, l: d.l, from: d.from, to: d.to, pct: d.pct, ...(d.h ? { h: d.h } : {}) }));
       } catch (e) { restore(e); }
     });
     toast("Sombra recuperada");
@@ -530,13 +818,26 @@ function issueZones(px) {
 }
 
 /* ---------- top view ---------- */
+/* The drawn world: the bed plus any wall or tree standing off it (S7b). */
+function planBounds() {
+  let x0 = 0, y0 = 0, x1 = space.w, y1 = space.l;
+  for (const sh of shades) {
+    x0 = Math.min(x0, sh.x); y0 = Math.min(y0, sh.y);
+    x1 = Math.max(x1, sh.x + sh.w); y1 = Math.max(y1, sh.y + sh.l);
+  }
+  return { x0, y0, x1, y1 };
+}
+const SUN_RING = 40; // px around the plan for the sun's path (sun mode)
+
 function sandboxSVG(scale) {
-  const pad = { l: 26 / scale, t: 22 / scale, r: 4 / scale, b: 4 / scale };
+  const ring = sunClock != null ? SUN_RING : 0;
+  const pad = { l: (26 + ring) / scale, t: (22 + ring) / scale, r: (4 + ring) / scale, b: (4 + ring) / scale };
   const W = space.w, L = space.l;
-  const vbW = W + pad.l + pad.r, vbH = L + pad.t + pad.b;
+  const B = planBounds();
+  const vbW = B.x1 - B.x0 + pad.l + pad.r, vbH = B.y1 - B.y0 + pad.t + pad.b;
   const px = 1 / scale;
   const showMinor = space.cell * scale >= 5;
-  let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-pad.l} ${-pad.t} ${vbW} ${vbH}" width="${Math.round(vbW * scale)}" height="${Math.round(vbH * scale)}" role="group" aria-label="${esc(space.name)}, ${fmtM(W)} por ${fmtM(L)} metros, ${space.plants.length} plantas">`;
+  let s = `<svg xmlns="http://www.w3.org/2000/svg"${ring ? ` class="sun-on"` : ""} viewBox="${B.x0 - pad.l} ${B.y0 - pad.t} ${vbW} ${vbH}" width="${Math.round(vbW * scale)}" height="${Math.round(vbH * scale)}" role="group" aria-label="${esc(space.name)}, ${fmtM(W)} por ${fmtM(L)} metros, ${space.plants.length} plantas">`;
   s += `<defs>`;
   if (showMinor) s += `<pattern id="gn" width="${space.cell}" height="${space.cell}" patternUnits="userSpaceOnUse"><path d="M${space.cell} 0H0V${space.cell}" fill="none" stroke="var(--bed-line)" stroke-width="${px}"/></pattern>`;
   s += `<pattern id="gM" width="100" height="100" patternUnits="userSpaceOnUse"><path d="M100 0H0V100" fill="none" stroke="var(--bed-major)" stroke-width="${px}"/></pattern>`;
@@ -555,19 +856,24 @@ function sandboxSVG(scale) {
   const fs = 10 * px;
   // round-metre steps that never collide (S2): 44 px across, 28 px down
   const stepM = rulerStep(scale, 44);
-  for (let x = 0; x <= W; x += stepM) s += `<text class="ruler" x="${x}" y="${-8 * px}" font-size="${fs}" text-anchor="${x === 0 ? "start" : "middle"}">${x / 100}${x === 0 ? "" : " m"}</text>`;
+  // rulers stay above / left of everything drawn, walls off the bed included
+  for (let x = 0; x <= W; x += stepM) s += `<text class="ruler" x="${x}" y="${B.y0 - 8 * px}" font-size="${fs}" text-anchor="${x === 0 ? "start" : "middle"}">${x / 100}${x === 0 ? "" : " m"}</text>`;
   const stepY = rulerStep(scale, 28);
-  for (let y = stepY; y <= L; y += stepY) s += `<text class="ruler" x="${-6 * px}" y="${y + 3.5 * px}" font-size="${fs}" text-anchor="end">${y / 100}</text>`;
+  for (let y = stepY; y <= L; y += stepY) s += `<text class="ruler" x="${B.x0 - 6 * px}" y="${y + 3.5 * px}" font-size="${fs}" text-anchor="end">${y / 100}</text>`;
   // north marker (rotated by the space's orientation)
   const northRot = -(space.orientation_deg || 0);
   s += `<g transform="translate(${W - 14 * px} ${14 * px}) rotate(${northRot})" opacity=".8"><circle r="${9 * px}" fill="var(--glass-strong)" stroke="var(--bed-edge)" stroke-width="${px}"/><path d="M0 ${-5 * px} L${3.2 * px} ${3 * px} L0 ${1.5 * px} L${-3.2 * px} ${3 * px}Z" fill="var(--soil)"/></g>`;
   s += `<text class="ruler" x="${W - 14 * px}" y="${34 * px}" font-size="${fs}" text-anchor="middle">N</text>`;
 
+  // shadows of walls, roofs and trees: at the scrubbed hour in sun mode,
+  // at solar noon with "Ver sombras" on (S7b); clipped to the bed
+  const shadowClock = sunClock != null ? sunClock : prefs.showShadows ? SOLAR_NOON : null;
+  s += `<g class="sun-shadows" id="sun-shadows" clip-path="url(#bed-clip)">${shadowClock != null ? solidShadowsSVG(shadowClock) : ""}</g>`;
   // hand-drawn shade sits on the ground, under every plant (S7)
   s += shadeObjectsSVG(px, scale);
-  if (prefs.showShadows) {
-    s += `<g class="shade-layer" opacity=".9">`;
-    for (const p of space.plants) s += shadeFor(p, sunHour);
+  if (prefs.showShadows || sunClock != null) {
+    s += `<g class="shade-layer" id="plant-shadows" opacity=".9">`;
+    for (const p of space.plants) s += shadeFor(p, sunClock != null ? sunClock - (SOLAR_NOON - 12) : sunHour);
     s += `</g>`;
   }
   const flags = flagMap(issues);
@@ -712,7 +1018,8 @@ function sandboxSVG(scale) {
     }
   }
   s += `</g>`;
-  if (prefs.showShadows) s += `<g class="sun-tags">${sunHourTags(px)}</g>`;
+  if (prefs.showShadows && sunClock == null) s += `<g class="sun-tags">${sunHourTags(px)}</g>`;
+  if (sunClock != null) s += sunPathSVG(px, B, scale);
   s += shadeGripSVG(px);
   return s + `</svg>`;
 }
@@ -947,8 +1254,11 @@ function stageScale(stage) {
   // is a readable strip, not a sliver; short plans stay width-bound. On
   // desktop the page may scroll past the plan (the wheel scrolls over an
   // svg; a finger on a phone can't, so phones keep it inside the screen)
-  const ah = deskMQ.matches ? clamp(window.innerHeight * 1.5, 480, 1400) : clamp(window.innerHeight * 0.62, 240, 900);
-  return Math.min((aw - 30) / space.w, (ah - 26) / space.l);
+  let ah = deskMQ.matches ? clamp(window.innerHeight * 1.5, 480, 1400) : clamp(window.innerHeight * 0.62, 240, 900);
+  // the sun path is watched, not scrolled: on desktop the whole sweep fits the window
+  if (sunClock != null && deskMQ.matches) ah = clamp(window.innerHeight - 150, 420, 1400);
+  const B = planBounds(), ring = sunClock != null ? 2 * SUN_RING : 0;
+  return Math.min((aw - 30 - ring) / (B.x1 - B.x0), (ah - 26 - ring) / (B.y1 - B.y0));
 }
 
 function drawSpace(o = {}) {
@@ -965,6 +1275,7 @@ function drawSpace(o = {}) {
     if (settleUid != null && performance.now() - settleAt >= SETTLE_MS) settleUid = null;
     resolvedUids.clear(); // the resolve cue plays once on this render
     bindSandbox(stage.querySelector("svg"));
+    if (sunClock != null) paintSun(sunClock); // sun mode keeps its hour across redraws
   }
   if (focusUid) stage.querySelector(`.pl[data-uid="${focusUid}"], .rt[data-uid="${focusUid}"]`)?.focus();
   if (focusSid) stage.querySelector(`.shd[data-sid="${focusSid}"]`)?.focus();
@@ -987,6 +1298,7 @@ const VIEW_TILT_MS = 240;
 async function switchView(mode) {
   const stage = $("#stage");
   const old = viewMode;
+  if (mode === "roots") quitSunMode(); // the sun path belongs to the plan view
   if (old === mode) { drawSpace(); return; }
   viewMode = mode;
   if (reduceMotion() || !stage.animate) { drawSpace(); return; }
@@ -1047,7 +1359,7 @@ function drawInfo() {
   const n = stats.problem_count;
   const prev = shownStats;
   shownStats = { pct: stats.free_soil_pct, n };
-  info.innerHTML = `<div class="stats glass">
+  info.innerHTML = `${viewMode === "top" ? sunPlayerHTML() : ""}<div class="stats glass">
     <div class="stat"><span class="label">Suelo libre</span><span class="value num" id="st-pct">${stats.free_soil_pct}%</span><span class="sub num">${fmt1(stats.free_soil_m2)} m²</span></div>
     <button class="stat" data-act="issues"><span class="label">${icon("alert", "sm")} Para revisar</span><span class="value num" id="st-n" style="color:${n ? "var(--warn)" : "var(--good)"}">${n}</span><span class="sub">${n ? "Tocá para verlas" : "Todo en orden"}</span></button>
   </div>
@@ -1230,7 +1542,7 @@ function bindSandbox(svg) {
     if (!sdrag.moved && Math.hypot(e.clientX - sdrag.cx, e.clientY - sdrag.cy) < 4) return;
     if (!sdrag.moved) { sdrag.moved = true; svg.classList.add("dragging"); sdrag.g.classList.add("lift"); }
     const at = toCm(e);
-    const r = shadeRect(sdrag.sh, at.x - sdrag.ax, at.y - sdrag.ay, sdrag.mode, space.w, space.l, space.cell);
+    const r = shadeRect(sdrag.sh, at.x - sdrag.ax, at.y - sdrag.ay, sdrag.mode, space.w, space.l, space.cell, isSolid(sdrag.sh) ? SHADE_MARGIN : 0);
     sdrag.r = r;
     const body = sdrag.g.querySelector(".shd-body");
     body.setAttribute("x", r.x); body.setAttribute("y", r.y);
@@ -1256,7 +1568,7 @@ function bindSandbox(svg) {
     const mv = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
     if (!mv) return;
     e.preventDefault();
-    const r = shadeRect(sh, mv[0] * space.cell, mv[1] * space.cell, "move", space.w, space.l, space.cell);
+    const r = shadeRect(sh, mv[0] * space.cell, mv[1] * space.cell, "move", space.w, space.l, space.cell, isSolid(sh) ? SHADE_MARGIN : 0);
     if (r.x !== sh.x || r.y !== sh.y) saveShade(sh, { x: r.x, y: r.y });
   });
 }
@@ -1265,7 +1577,7 @@ function bindSandbox(svg) {
    rolls the shade back so the plan never shows what the server lost. */
 function saveShade(sh, patch) {
   if (offline()) { blockEdit(); return; }
-  const before = { x: sh.x, y: sh.y, w: sh.w, l: sh.l, from: sh.from, to: sh.to, pct: sh.pct };
+  const before = { x: sh.x, y: sh.y, w: sh.w, l: sh.l, from: sh.from, to: sh.to, pct: sh.pct, ...(isSolid(sh) ? { h: sh.h } : {}) };
   history.push({ t: "shade-patch", id: sh.id, before });
   updateUndoBtn();
   Object.assign(sh, patch);
@@ -1553,18 +1865,25 @@ function openIssues() {
 }
 
 /* ---------- shade sheets (S7) ---------- */
-const shadeSummary = (sh) => (sh.kind === "cloth"
-  ? `Frena el ${sh.pct} % del sol ${shadeHours(sh)}`
-  : `Tapa el sol ${shadeHours(sh)}`);
+const shadeSummary = (sh) => (isSolid(sh)
+  ? `${heightName(sh) || "Altura"}: ${fmtHeight(sh.h || 0)}. Su sombra se mueve con el sol.`
+  : `Frena el ${sh.pct} % del sol ${shadeHours(sh)}`);
 const under = (sh) => space.plants.filter((p) => p.x >= sh.x && p.x <= sh.x + sh.w && p.y >= sh.y && p.y <= sh.y + sh.l);
+/* Plants a solid thing's shadow reaches, with the hours (server truth). */
+const shadedBy = (sh) => space.plants.filter((p) => (sunHours[p.uid]?.by || []).includes(sh.id));
 
 function shadePlantsHTML(sh) {
-  const list = under(sh);
-  if (!list.length) return `<p class="muted shd-empty">Ninguna planta queda debajo por ahora.</p>`;
+  const solid = isSolid(sh);
+  const list = solid ? shadedBy(sh) : under(sh);
+  if (!list.length) return `<p class="muted shd-empty">${solid ? "Su sombra no llega a ninguna planta en esta época del año." : "Ninguna planta queda debajo por ahora."}</p>`;
   return `<div class="panel glass" style="padding:0 6px">${list.map((p) => {
     const h = sunHours[p.uid];
     const ok = h ? h.effective >= h.min : true;
-    const line = h ? `Unas ${fmtH(h.effective)} h de sol · necesita ${fmtH(h.min)}` : "Calculando el sol…";
+    let line = h ? `Unas ${fmtH(h.effective)} h de sol · necesita ${fmtH(h.min)}` : "Calculando el sol…";
+    if (solid && h) {
+      const hrs = h.by.map((b, k) => (b === sh.id ? h.start + k : null)).filter((x) => x != null);
+      line = `A su sombra ${hourRanges(hrs)} · le quedan unas ${fmtH(h.effective)} h de sol`;
+    }
     return `<button class="row shd-plant" data-act="jump" data-uid="${p.uid}"><span class="swatch" style="--c:${cat(p).color}"></span><span class="grow"><b>${esc(cat(p).name)}</b><span>${line}</span></span><span class="pill ${ok ? "good" : "warn"}">${ok ? "Le alcanza" : "Le falta sol"}</span></button>`;
   }).join("")}</div>`;
 }
@@ -1576,6 +1895,12 @@ function hourOptions(cur, first, last, edge) {
   if (edge === "to") opts.push(`<option value="24"${cur >= 24 ? " selected" : ""}>Al anochecer</option>`);
   return opts.join("");
 }
+function heightOptions(cur) {
+  const opts = [];
+  for (let cm = 50; cm <= 2000; cm += cm < 500 ? 50 : 100) opts.push(`<option value="${cm}"${cm === cur ? " selected" : ""}>${fmtHeight(cm)}</option>`);
+  if (cur && !opts.some((o) => o.includes(`value="${cur}"`))) opts.unshift(`<option value="${cur}" selected>${fmtHeight(cur)}</option>`);
+  return opts.join("");
+}
 
 function openShade(id) {
   const sh = shadeById(id); if (!sh) return;
@@ -1583,30 +1908,43 @@ function openShade(id) {
   if (viewMode !== "top") viewMode = "top";
   drawSpace({ keepSheet: true });
   const k = SHADE_KINDS[sh.kind];
-  openSheet(`
-    <div class="sh-head"><span class="shd-swatch shd-${sh.kind}" aria-hidden="true"></span><div class="grow"><h2>${k.name}</h2><p class="muted" id="shd-sum">${shadeSummary(sh)}</p></div><button class="icon-btn" data-act="close" aria-label="Cerrar">${icon("x")}</button></div>
-    <div class="section">
-      <h2>¿Cuándo tapa el sol?</h2>
-      <div class="seg glass shd-hours" role="group" aria-label="Cuándo tapa el sol">
+  const solid = isSolid(sh);
+  const heights = solid ? `<div class="section">
+      <h2>¿Qué tan alt${sh.kind === "roof" ? "o" : sh.kind === "tree" ? "o" : "a"} es?</h2>
+      <div class="seg glass shd-heights" role="group" aria-label="Altura" style="--n:${k.heights.length}">
+        ${k.heights.map(([l, v]) => `<button data-act="shade-height" data-sid="${id}" data-v="${v}" aria-pressed="${sh.h === v}"><span>${l}</span><span class="mono">${fmtHeight(v)}</span></button>`).join("")}
+      </div>
+      <div class="shd-pick"><label for="shd-h">O la altura exacta</label><select id="shd-h" data-sid="${id}">${heightOptions(sh.h)}</select></div>
+      <p class="hint">Con la altura y el lugar, Saphi calcula hacia dónde cae su sombra a cada hora, según tu zona y la época del año.</p>
+    </div>` : "";
+  const hours = solid ? "" : `<div class="section">
+      <h2>¿Cuándo está puesta?</h2>
+      <div class="seg glass shd-hours" role="group" aria-label="Cuándo está puesta">
         ${HOUR_PRESETS.map(([l, a, b]) => `<button data-act="shade-hours" data-sid="${id}" data-from="${a}" data-to="${b}" aria-pressed="${a === sh.from && b === sh.to}">${l}</button>`).join("")}
       </div>
       <div class="shd-pick">
         <label for="shd-from">O más exacto</label>
-        <select id="shd-from" data-sid="${id}" aria-label="Desde qué hora tapa el sol">${hourOptions(sh.from, 5, 21, "from")}</select>
-        <select id="shd-to" data-sid="${id}" aria-label="Hasta qué hora tapa el sol">${hourOptions(sh.to, 6, 22, "to")}</select>
+        <select id="shd-from" data-sid="${id}" aria-label="Desde qué hora">${hourOptions(sh.from, 5, 21, "from")}</select>
+        <select id="shd-to" data-sid="${id}" aria-label="Hasta qué hora">${hourOptions(sh.to, 6, 22, "to")}</select>
       </div>
       <p class="err" id="shd-err" hidden></p>
-      <p class="hint">Alcanza con un más o menos: mirá a qué hora llega la sombra y a qué hora se va.</p>
+      <p class="hint">Una malla siempre da más o menos la misma sombra: alcanza con decir en qué horas está.</p>
     </div>
-    ${sh.kind === "cloth" ? `<div class="section">
+    <div class="section">
       <h2>¿Cuánto sol frena?</h2>
       <div class="seg glass shd-pct" role="group" aria-label="Cuánto sol frena la media sombra">
         ${CLOTH_PCTS.map((v) => `<button data-act="shade-pct" data-sid="${id}" data-v="${v}" aria-pressed="${sh.pct === v}">${v} %</button>`).join("")}
       </div>
       <p class="hint" id="shd-pct-hint">${pctHint(sh.pct)}</p>
-    </div>` : ""}
-    <div class="section"><h2>Plantas debajo</h2><div id="shade-plants">${shadePlantsHTML(sh)}</div></div>
-    <p class="how-to">${icon("info", "sm")}<span>Arrastrala en el plano para ubicarla donde cae la sombra. Tirá del punto de la esquina para agrandarla o achicarla.</span></p>
+    </div>`;
+  openSheet(`
+    <div class="sh-head"><span class="shd-swatch shd-${sh.kind}" aria-hidden="true"></span><div class="grow"><h2>${k.name}</h2><p class="muted" id="shd-sum">${shadeSummary(sh)}</p></div><button class="icon-btn" data-act="close" aria-label="Cerrar">${icon("x")}</button></div>
+    ${heights}${hours}
+    ${solid ? `<button class="btn sun-cta" data-act="sun-open">${icon("play", "sm")}Ver cómo se mueve su sombra</button>` : ""}
+    <div class="section"><h2>${solid ? "Plantas a su sombra" : "Plantas debajo"}</h2><div id="shade-plants">${shadePlantsHTML(sh)}</div></div>
+    <p class="how-to">${icon("info", "sm")}<span>${solid
+      ? "Arrastrala en el plano hasta donde está de verdad, aunque quede fuera del cantero. Tirá del punto de la esquina para darle su largo y su ancho."
+      : "Arrastrala en el plano para ubicarla donde está puesta. Tirá del punto de la esquina para agrandarla o achicarla."}</span></p>
     <div class="actions">
       <button class="btn icon danger" data-act="shade-remove" data-sid="${id}" aria-label="Quitar ${k.the}">${icon("trash")}</button>
       <button class="btn primary" data-act="close">Listo</button>
@@ -1621,28 +1959,51 @@ function refreshShadeSheet(sh) {
   $("#shd-sum").textContent = shadeSummary(sh);
   sheetBody.querySelectorAll('[data-act="shade-hours"]').forEach((b) => b.setAttribute("aria-pressed", +b.dataset.from === sh.from && +b.dataset.to === sh.to));
   sheetBody.querySelectorAll('[data-act="shade-pct"]').forEach((b) => b.setAttribute("aria-pressed", +b.dataset.v === sh.pct));
-  const f = $("#shd-from"), t = $("#shd-to");
+  sheetBody.querySelectorAll('[data-act="shade-height"]').forEach((b) => b.setAttribute("aria-pressed", +b.dataset.v === sh.h));
+  const f = $("#shd-from"), t = $("#shd-to"), hs = $("#shd-h");
   if (f) f.value = String(sh.from <= 0 ? 0 : sh.from);
   if (t) t.value = String(sh.to >= 24 ? 24 : sh.to);
+  if (hs) hs.innerHTML = heightOptions(sh.h);
   const ph = $("#shd-pct-hint"); if (ph) ph.textContent = pctHint(sh.pct);
   const err = $("#shd-err"); if (err) err.hidden = true;
 }
 
 function openShadeKinds() {
   openSheet(`
-    <div class="sh-head"><div class="grow"><h2>Agregar una sombra</h2><p class="muted">¿Qué le hace sombra a ${esc(space.name)}? Después la ubicás y le cambiás el tamaño en el plano.</p></div><button class="icon-btn" data-act="close" aria-label="Cerrar">${icon("x")}</button></div>
+    <div class="sh-head"><div class="grow"><h2>Agregar una sombra</h2><p class="muted">¿Qué le hace sombra a ${esc(space.name)}? Después la ubicás en el plano, aunque esté fuera del cantero.</p></div><button class="icon-btn" data-act="close" aria-label="Cerrar">${icon("x")}</button></div>
     <div class="panel glass" style="padding:0 6px">
       ${Object.entries(SHADE_KINDS).map(([kind, k]) => `<button class="row shd-kind" data-act="shade-add" data-kind="${kind}"><span class="shd-swatch shd-${kind}" aria-hidden="true"></span><span class="grow"><b>${k.name}</b><span>${k.hint}</span></span>${icon("plus", "sm")}</button>`).join("")}
     </div>
-    <p class="faint" style="font-size:12px">Las sombras quedan fijas en el plano. Saphi suma las horas de sol que le llegan a cada planta y te avisa si no le alcanzan.</p>`);
+    <p class="faint" style="font-size:12px">Saphi sigue al sol de tu zona hora por hora, suma las horas que le llegan a cada planta y te avisa si no le alcanzan.</p>`);
 }
 
-/* A new shade starts centred, at about half the bed, snapped to the grid. */
-function newShadeRect() {
+/* Which edge of the plan faces the midday sun (north in Mendoza, south
+   north of the equator, turned by the space's orientation). */
+function sunnyEdge() {
+  const [ux, uy] = sunDir(sunAtClock(SOLAR_NOON).az);
+  return Math.abs(uy) >= Math.abs(ux) ? (uy < 0 ? "top" : "bottom") : (ux < 0 ? "left" : "right");
+}
+/* Where a new shade starts. A wall runs along the sunny edge, just off the
+   bed (the medianera); a tree stands outside near that edge; a roof or a
+   cloth starts centred over about half the bed. Snapped to the grid. */
+function newShadeRect(kind = "cloth") {
   const c = space.cell, sn = (v) => Math.round(v / c) * c;
-  const w = clamp(sn(space.w * 0.45), Math.max(c, 10), space.w);
-  const l = clamp(sn(space.l * 0.35), Math.max(c, 10), space.l);
-  return { x: clamp(sn((space.w - w) / 2), 0, space.w - w), y: clamp(sn((space.l - l) / 2), 0, space.l - l), w, l };
+  const W = space.w, L = space.l, edge = sunnyEdge();
+  if (kind === "wall") {
+    const t = 20;
+    if (edge === "top") return { x: 0, y: -t, w: W, l: t };
+    if (edge === "bottom") return { x: 0, y: L, w: W, l: t };
+    if (edge === "left") return { x: -t, y: 0, w: t, l: L };
+    return { x: W, y: 0, w: t, l: L };
+  }
+  if (kind === "tree") {
+    const d = sn(clamp(Math.min(W, L) * 0.6, 150, 400)), r = d / 2;
+    const at = { top: [W * 0.7, -r - 40], bottom: [W * 0.7, L + r + 40], left: [-r - 40, L * 0.3], right: [W + r + 40, L * 0.3] }[edge];
+    return { x: sn(at[0] - r), y: sn(at[1] - r), w: d, l: d };
+  }
+  const w = clamp(sn(W * 0.45), Math.max(c, 10), W);
+  const l = clamp(sn(L * 0.35), Math.max(c, 10), L);
+  return { x: clamp(sn((W - w) / 2), 0, W - w), y: clamp(sn((L - l) / 2), 0, L - l), w, l };
 }
 
 /* ---------- details sheet ---------- */
@@ -1706,7 +2067,11 @@ function openDetails() {
       <div class="disc-body" id="sun-body"><div>
         <p style="font-size:14px">${sunSentence()}</p>
         ${shades.length ? `<div class="panel glass" style="padding:0 6px">${shades.map((sh) => `<button class="row shd-kind" data-act="shade-open" data-sid="${sh.id}"><span class="shd-swatch shd-${sh.kind}" aria-hidden="true"></span><span class="grow"><b>${SHADE_KINDS[sh.kind].name}</b><span>${shadeSummary(sh)}</span></span>${icon("chev", "sm go")}</button>`).join("")}</div>` : `<p class="muted" style="font-size:13px">Paredes, techos, árboles del vecino o una media sombra: dibujalos para saber cuánto sol le llega a cada planta.</p>`}
-        <button class="chip shd-add" data-act="shade-new">${icon("plus", "sm")}Agregar una sombra</button>
+        <div class="shd-acts">
+          <button class="btn sun-cta" data-act="sun-open">${icon("play", "sm")}Ver cómo se mueve la sombra</button>
+          <button class="chip shd-add" data-act="shade-new">${icon("plus", "sm")}Agregar una sombra</button>
+        </div>
+        <p class="muted" style="font-size:13px">${state.sun.season_label === "hoy" ? "Hoy" : state.sun.season_label.replace(/^./, (c) => c.toUpperCase())} el sol sale cerca de las ${clockLabel(SUNRISE)}, está más alto a las ${clockLabel(SOLAR_NOON)} y se esconde cerca de las ${clockLabel(SUNSET)}.</p>
         <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px">
           <span>Sombras del mediodía</span>
           <button class="switch" role="switch" aria-checked="${prefs.showShadows}" data-act="shadows" aria-label="Ver sombras del mediodía"></button>
@@ -1768,7 +2133,7 @@ const plantIn = (uid) => {
 };
 
 /* data-act values that write to the server — all blocked while offline. */
-const MUTATING = new Set(["place", "irrigation", "pot-on", "pot-mode", "dup", "remove", "shade-add", "shade-hours", "shade-pct", "shade-remove"]);
+const MUTATING = new Set(["place", "irrigation", "pot-on", "pot-mode", "dup", "remove", "shade-add", "shade-hours", "shade-height", "shade-pct", "shade-remove"]);
 
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-act]"); if (!b) return;
@@ -1800,19 +2165,27 @@ document.addEventListener("click", (e) => {
       const kind = b.dataset.kind, k = SHADE_KINDS[kind];
       if (!k) break;
       fail(async () => {
-        const res = await api(`/sombras/`, "POST", { kind, ...newShadeRect(), from: k.hours[0], to: k.hours[1], ...(kind === "cloth" ? { pct: 50 } : {}) });
+        const body = k.solid
+          ? { kind, ...newShadeRect(kind), h: k.heights[1]?.[1] ?? k.heights[0][1] }
+          : { kind, ...newShadeRect(kind), from: k.hours[0], to: k.hours[1], pct: 50 };
+        const res = await api(`/sombras/`, "POST", body);
         viewMode = "top";
         applyResponse(res);
         history.push({ t: "shade-created", id: res.shade.id }); updateUndoBtn();
         closeSheet(true);
         openShade(res.shade.id);
-        toast(`${k.name} en el plano. Arrastrala hasta donde cae la sombra.`);
+        toast(k.solid ? `${k.name} en el plano. Ubicala donde está y mirá cómo se mueve su sombra.` : `${k.name} en el plano. Arrastrala hasta donde está puesta.`);
       });
       break;
     }
     case "shade-hours": {
       const sh = shadeById(+b.dataset.sid);
       if (sh) saveShade(sh, { from: +b.dataset.from, to: +b.dataset.to });
+      break;
+    }
+    case "shade-height": {
+      const sh = shadeById(+b.dataset.sid);
+      if (sh && sh.h !== +b.dataset.v) saveShade(sh, { h: +b.dataset.v });
       break;
     }
     case "shade-pct": {
@@ -1853,6 +2226,9 @@ document.addEventListener("click", (e) => {
     case "roots":
       switchView(viewMode === "roots" ? "top" : "roots");
       break;
+    case "sun-open": startSunPath(); break;
+    case "sun-close": endSunPath(); break;
+    case "sun-play": if (sunAnim) stopSun(); else playSun(); break;
     case "rt-pick": { // tap a row in "Raíces en este corte": highlight that species
       const pid = plantByUid(uid)?.pid;
       selected = selected != null && plantByUid(selected)?.pid === pid ? null : uid;
@@ -1953,10 +2329,24 @@ document.addEventListener("click", (e) => {
   }
 });
 
+/* Scrubbing the sun path: paint the hour under the thumb; the sentence
+   saying which plants are in shade waits until the thumb rests. */
+document.addEventListener("input", (e) => {
+  if (e.target.id !== "sun-time" || sunClock == null) return;
+  if (sunAnim) { if (sunAnim.raf) cancelAnimationFrame(sunAnim.raf); if (sunAnim.timer) clearInterval(sunAnim.timer); sunAnim = null; setPlayBtn(false); }
+  paintSun(+e.target.value);
+  announceSun();
+});
+
 /* Exact hours for a shade: both selects send one PATCH; an impossible
    range ("from 18 to 9") is caught here with the same words as the API. */
 document.addEventListener("change", (e) => {
   const t = e.target;
+  if (t.id === "shd-h") {
+    const sh = shadeById(+t.dataset.sid);
+    if (sh && +t.value !== sh.h) saveShade(sh, { h: +t.value });
+    return;
+  }
   if (t.id !== "shd-from" && t.id !== "shd-to") return;
   const sh = shadeById(+t.dataset.sid); if (!sh) return;
   const from = +$("#shd-from").value, to = +$("#shd-to").value;

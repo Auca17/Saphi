@@ -13,6 +13,8 @@ Public API:
     hemisphere(space) / effective_latitude(space) / season_date(space)
     daylight_window(space) / is_summer(space) / sun_needs(plant)
     sun_hours_at(space, x, y) -> SunHours   (hand-drawn shade, S7)
+    solar_position / sun_position / shadow_vector / in_shadow / sun_times
+                                            (shade that moves with the sun, S7b)
 """
 
 from saphi_rules.geometry import (
@@ -29,13 +31,18 @@ from saphi_rules.sun import (
     daylight_window,
     effective_latitude,
     hemisphere,
+    in_shadow,
     is_summer,
     noon_elevation,
     season_date,
     season_label,
     shadow_len,
+    shadow_vector,
+    solar_position,
     sun_hours_at,
     sun_needs,
+    sun_position,
+    sun_times,
 )
 from saphi_rules.types import (
     CONF_DOCUMENTED,
@@ -43,6 +50,7 @@ from saphi_rules.types import (
     CONF_MEASURED,
     CONF_TRADITIONAL,
     MENDOZA_LATITUDE,
+    MENDOZA_SOLAR_NOON_H,
     OBSTACLE_KINDS,
     SEASON_SUMMER,
     SEASON_TODAY,
@@ -50,6 +58,7 @@ from saphi_rules.types import (
     SEVERITY_CRIT,
     SEVERITY_GOOD,
     SEVERITY_WARN,
+    SOLID_KINDS,
     Footprint,
     FreeSoil,
     FreeSpot,
@@ -68,6 +77,7 @@ __all__ = [
     "CONF_MEASURED",
     "CONF_TRADITIONAL",
     "MENDOZA_LATITUDE",
+    "MENDOZA_SOLAR_NOON_H",
     "OBSTACLE_KINDS",
     "SEASON_SUMMER",
     "SEASON_TODAY",
@@ -75,6 +85,7 @@ __all__ = [
     "SEVERITY_CRIT",
     "SEVERITY_GOOD",
     "SEVERITY_WARN",
+    "SOLID_KINDS",
     "Footprint",
     "FreeSoil",
     "FreeSpot",
@@ -94,13 +105,18 @@ __all__ = [
     "gap_between",
     "gap_between_ax",
     "hemisphere",
+    "in_shadow",
     "is_summer",
     "noon_elevation",
     "r_at",
     "season_date",
     "season_label",
     "shadow_len",
+    "shadow_vector",
+    "solar_position",
     "snap",
     "sun_hours_at",
     "sun_needs",
+    "sun_position",
+    "sun_times",
 ]

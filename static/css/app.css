@@ -903,10 +903,17 @@ a.fday { transition: background-color .15s, transform .1s var(--ease); }
 :root[data-mode="day"] { --shd: #0B1A12; --shd-a: .13; --shd-edge: rgba(27,38,32,.45); --sun-c: #D99A2B; }
 
 .shd { cursor: grab; outline: none; }
-/* walls and roofs take a CSS wash; cloth and tree keep their pattern fill */
+/* S7b: solid things are drawn as themselves (a wall in brick, a roof in
+   slate courses, a tree as its canopy); their shadow is a separate layer
+   that moves with the sun. The cloth keeps its mesh pattern fill. */
 .shd-body { stroke: var(--shd-edge); transition: fill-opacity .15s; }
-.shd-wall .shd-body, .shd-roof .shd-body { fill: var(--shd); fill-opacity: var(--shd-a); }
-.shd-roof .shd-body { fill-opacity: calc(var(--shd-a) * 1.6); }
+.shd-wall .shd-body { fill: var(--soil); fill-opacity: .9; stroke: var(--soil); }
+.roof-fill { fill: var(--ink-2); fill-opacity: .2; }
+.roof-line { stroke: var(--ink-2); stroke-opacity: .35; fill: none; }
+.shd-tree .shd-body { fill: var(--leaf); fill-opacity: .16; stroke: var(--leaf); stroke-opacity: .7; }
+.tree-trunk { fill: var(--soil); pointer-events: none; }
+.sun-shadows { opacity: min(1, calc(var(--shd-a) * 1.5)); pointer-events: none; }
+.obs-shadow { fill: var(--shd); }
 .shd-wash { fill: var(--shd); fill-opacity: var(--shd-a); }
 .shd-line { stroke: var(--shd-edge); fill: none; }
 .shd-gap { fill: var(--bed); fill-opacity: .55; }
@@ -928,6 +935,7 @@ a.fday { transition: background-color .15s, transform .1s var(--ease); }
 /* sheet glyph for each kind of shade: a corner of sun, the rest in shade */
 .shd-swatch { --sw-shade: color-mix(in srgb, var(--shd) calc(var(--shd-a) * 180%), var(--bed)); width: 28px; height: 28px; border-radius: 8px; flex: none; border: 1px solid var(--shd-edge); background: linear-gradient(135deg, var(--sun-c) 0 34%, var(--sw-shade) 34%); }
 .shd-swatch.shd-roof { --sw-shade: color-mix(in srgb, var(--shd) calc(var(--shd-a) * 260%), var(--bed)); }
+.shd-swatch.shd-wall { background: linear-gradient(135deg, var(--sun-c) 0 34%, var(--sw-shade) 34% 62%, var(--soil) 62%); }
 .shd-swatch.shd-tree { border-radius: 50%; background: radial-gradient(circle at 62% 64%, var(--bed) 0 2px, transparent 2.5px), radial-gradient(circle at 80% 40%, var(--bed) 0 1.6px, transparent 2px), linear-gradient(135deg, var(--sun-c) 0 34%, var(--sw-shade) 34%); }
 .shd-swatch.shd-cloth { background: linear-gradient(var(--shd-edge) 1px, transparent 1px) 0 0 / 5px 5px, linear-gradient(90deg, var(--shd-edge) 1px, transparent 1px) 0 0 / 5px 5px, linear-gradient(135deg, var(--sun-c) 0 34%, color-mix(in srgb, var(--sun-c) 45%, var(--sw-shade)) 34%); }
 .sh-head .shd-swatch { margin-top: 4px; }
@@ -957,3 +965,37 @@ a.fday { transition: background-color .15s, transform .1s var(--ease); }
 @media (prefers-reduced-motion: reduce) { .shd-body { transition: none; } }
 .shd-cta { flex: none; border-radius: var(--r-md); padding: 12px; }
 .ic.go { transform: rotate(-90deg); color: var(--ink-3); }
+
+/* Sun path (S7b): the sun walks its track around the plan, the shadows sweep */
+.sun-track { fill: none; stroke: var(--sun-c); stroke-opacity: .7; stroke-linecap: round; }
+.sun-end { font-family: var(--f-body); font-weight: 600; fill: var(--ink-2); paint-order: stroke; stroke: var(--paper); stroke-linejoin: round; }
+.sun-glow { fill: var(--sun-c); fill-opacity: .22; }
+.sun-rays { stroke: var(--sun-c); stroke-linecap: round; fill: none; }
+.sun-disc { fill: var(--sun-c); }
+.sun-path { pointer-events: none; }
+.sun-on .pl .pl-b { transition: filter .3s ease-out; }
+.pl.in-shade .pl-b { filter: brightness(.55) saturate(.6); }
+.shd-cloth.off { opacity: .35; }
+.sun-player { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: var(--r-md); margin-bottom: 10px; }
+.sp-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.sp-head h2 { font-size: 15px; }
+.sp-row { display: grid; grid-template-columns: 44px 1fr auto; gap: 10px; align-items: center; }
+.sp-play { width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--sun-c); color: #1B2620; box-shadow: 0 6px 14px -8px var(--sun-c); }
+.sp-play .ic { fill: currentColor; }
+.sp-play[aria-pressed="true"] .ic { fill: none; stroke-width: 2.4; }
+#sun-time { width: 100%; min-width: 0; height: 44px; accent-color: var(--sun-c); }
+#sun-clock { font-size: 17px; font-weight: 600; min-width: 3.2em; text-align: right; }
+.sp-marks { position: relative; display: flex; justify-content: space-between; font-size: 12px; color: var(--ink-3); min-height: 1.4em; }
+.sp-marks .sp-noon { position: absolute; top: 0; transform: translateX(-50%); }
+.sp-status { font-size: 14px; color: var(--ink-2); min-height: 2.6em; }
+.sun-cta { align-self: flex-start; gap: 8px; background: color-mix(in srgb, var(--sun-c) 22%, transparent); color: var(--ink); }
+.sun-cta .ic { fill: var(--sun-c); stroke: var(--sun-c); }
+.shd-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 6px; }
+.shd-heights { grid-template-columns: repeat(var(--n), 1fr); border-radius: 18px; }
+.shd-heights button { height: auto; min-height: 52px; padding: 6px 4px; flex-direction: column; gap: 1px; border-radius: 14px; font-size: 12.5px; line-height: 1.15; text-align: center; }
+.shd-heights button .mono { font-size: 11px; opacity: .8; }
+.shd-pick select:only-of-type { grid-column: 1 / -1; }
+@media (prefers-reduced-motion: reduce) { .sun-on .pl .pl-b { transition: none; } }
+/* a closed sheet hides everything in it, even an open disclosure inside
+   (its body sets visibility: visible, which would outlive the sheet) */
+.sheet:not(.open) .disc.open .disc-body > div { visibility: hidden; }

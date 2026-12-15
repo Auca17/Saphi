@@ -63,9 +63,38 @@ def test_undo_covers_shades():
 def test_shades_draw_under_the_plants_and_hours_show_with_ver_sombras():
     svg = _fn("sandboxSVG")
     assert svg.index("shadeObjectsSVG(") < svg.index('class="pl')
-    assert re.search(r"if \(prefs\.showShadows\) s \+= `<g class=\"sun-tags\">", svg)
+    assert re.search(
+        r"if \(prefs\.showShadows && sunClock == null\) s \+= `<g class=\"sun-tags\">", svg
+    )
 
 
 def test_plant_sheet_shows_the_sun_at_its_spot():
     assert "sunHereHTML(uid)" in _fn("openPlant")
     assert "Le falta sol" in JS and "Le alcanza" in JS
+
+
+def test_sun_path_is_reachable_from_ver_sombras_and_a_wall():
+    """S7b: the sweep is one tap away where the founder looks for shade."""
+    assert 'data-act="sun-open"' in _fn("openDetails")
+    assert 'data-act="sun-open"' in _fn("openShade")
+
+
+def test_sun_path_names_sunrise_noon_and_sunset():
+    player = _fn("sunPlayerHTML")
+    for word in ("Amanecer", "Mediodía", "Atardecer"):
+        assert word in player
+    assert 'aria-live="polite"' in player  # which plants are in shade, in words
+
+
+def test_sun_path_steps_instead_of_gliding_with_reduced_motion():
+    play = _fn("playSun")
+    assert play.index("reduceMotion()") < play.index("requestAnimationFrame")
+    assert "setInterval" in play.split("requestAnimationFrame", 1)[0]
+
+
+def test_solid_shades_take_a_height_cloth_keeps_its_hours():
+    sheet = _fn("openShade")
+    assert 'data-act="shade-height"' in sheet and 'data-act="shade-hours"' in sheet
+    assert "const hours = solid ?" in sheet  # hours only for the cloth
+    for preset in ("Pared baja", "Medianera", "Casa de 1 piso", "Árbol"):
+        assert f'["{preset}",' in JS

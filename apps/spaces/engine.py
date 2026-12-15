@@ -48,6 +48,7 @@ def to_rules_obstacle(sh: ShadeObject) -> rules.Obstacle:
         from_hour=sh.from_hour,
         to_hour=sh.to_hour,
         blocks_pct=sh.blocks_pct,
+        height_cm=sh.height_cm or 0,
     )
 
 
@@ -159,7 +160,17 @@ def sun_dict(space: Space, rs: rules.Space | None = None) -> dict:
         # day-of-year for the declination estimate
         "latitude": rules.effective_latitude(rs),
         "day_of_year": rules.season_date(rs).timetuple().tm_yday,
+        # local clock: the sun-path scrubber runs sunrise -> sunset
+        "solar_noon_h": rs.solar_noon_h,
+        **_sun_times(rs),
     }
+
+
+def _sun_times(rs: rules.Space) -> dict:
+    times = rules.sun_times(rs)
+    if times is None:  # polar day or night: keep a plain daytime span
+        return {"sunrise_h": 6.0, "sunset_h": 20.0}
+    return {"sunrise_h": round(times[0], 2), "sunset_h": round(times[1], 2)}
 
 
 def sun_hours_dict(rs: rules.Space) -> dict:
@@ -184,5 +195,7 @@ def sun_hours_dict(rs: rules.Space) -> dict:
             "min": need_min,
             "ideal": need_ideal,
             "covered": bool(sh.covered_by),
+            # per hour, the solid shade (pk) whose shadow sits on the plant
+            "by": [int(b) if b is not None else None for b in sh.blocker],
         }
     return out
