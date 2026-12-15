@@ -28,6 +28,15 @@
     </div>
   </div>
   {% endif %}
+  {% if watering %}
+  <div class="humidity glass">
+    <svg class="ic" aria-hidden="true"><use href="#i-drop"/></svg>
+    <div class="grow">
+      <b>{% translate "Agua que pierde la tierra" %} · <span class="num">{{ day.et0_mm|floatformat:0 }} mm</span></b>
+      <span><strong>{{ watering.label }}.</strong> {{ watering.tip }}</span>
+    </div>
+  </div>
+  {% endif %}
   {% for a in alerts %}
   <div class="issue warn">
     <svg class="ic" aria-hidden="true"><use href="#i-alert"/></svg>
