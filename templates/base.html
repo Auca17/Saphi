@@ -72,6 +72,9 @@ if ("serviceWorker" in navigator) {
 })();
 </script>
 {% block scripts %}{% endblock %}
+{% if not user.is_authenticated %}
+{% include "partials/clear_sw_caches.html" %}
+{% endif %}
 {% include "partials/install_prompt.html" %}
 </body>
 </html>

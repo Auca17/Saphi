@@ -16,6 +16,17 @@ def logged_client(client, django_user_model):
     return client
 
 
+class TestAnonymousClearsPrivateCaches:
+    def test_landing_includes_the_cache_clear(self, client):
+        html = client.get("/").content.decode()
+        assert "CLEAR_CACHES" in html
+        assert "caches.delete" in html
+
+    def test_logged_in_home_does_not_clear_caches(self, logged_client):
+        html = logged_client.get("/inicio/").content.decode()
+        assert "CLEAR_CACHES" not in html
+
+
 class TestServiceWorkerHeaders:
     def test_sw_is_no_cache_and_allowed_for_root_scope(self, client):
         response = client.get("/sw.js")
