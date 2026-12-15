@@ -44,8 +44,9 @@ NEW_KEYS = (
 def _catalog():
     from apps.catalog.seed_data import PLANTS
     from apps.catalog.seed_data_ar import PLANTS_AR
+    from apps.catalog.seed_data_v4 import PLANTS_V4
 
-    return PLANTS + PLANTS_AR
+    return PLANTS + PLANTS_AR + PLANTS_V4
 
 
 def _art_key(sci: str) -> str:

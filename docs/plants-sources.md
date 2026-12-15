@@ -72,3 +72,37 @@ rather than a record wild specimen.
 | Ají + zanahoria | good | Junín (pimiento) |
 | Ciboulette + zanahoria | good | traditional (like cebolla) |
 | Ciboulette + chaucha | bad | traditional (like cebolla) |
+
+# demo-v4: trees, sun hours, toxicity and root effects
+
+Migration `0006_v4_plant_data` fills new fields for the 42 species above;
+`0007_seed_v4` adds 23 species (13 common Mendoza trees, 10 crops). The data
+lives in `apps/catalog/seed_data_v4.py` and comes from the v4 research notes.
+Only data the research rates **alta** or **media** is stated as fact. Weaker
+or missing values use a conservative stand-in, and the plant's `sources`
+entry starts with "Aproximado", like the root ranges.
+
+| Field | Meaning | Source and confidence |
+|---|---|---|
+| `sun_hours_min` / `sun_hours_ideal` | Hours of direct sun to survive / to grow and produce well | Vegetables: [UC Placer MG](https://ucanr.edu/site/uc-master-gardeners-placer-county/article/growing-vegetables-less-6-hours-sun), [Iowa State](https://yardandgarden.extension.iastate.edu/how-to/growing-edible-plants-shady-areas) (alta). Ornamentals and trees: category default 6–8 h, marked approximate |
+| `afternoon_shade_helps` | Gains from shade after midday in a Cuyo summer | Lettuce, spinach, arugula, chard, parsley, strawberry, hydrangea, azalea (media) |
+| `toxic_people` / `toxic_pets` / `toxicity_note` | Plain-language warning | Paraíso fruit: [ASPCA](https://www.aspca.org/pet-care/animal-poison-control/toxic-and-non-toxic-plants/chinaberry-tree), [NC State](https://plants.ces.ncsu.edu/plants/all/melia-azedarach/) (alta). Azalea, hydrangea, solanaceous leaves: media, to confirm against ASPCA |
+| `allelopathy_radius_cm` | Reach of root chemicals from the trunk | Walnut only: canopy radius + ~5 m = 9.5 m (media). Juglone: [UW Madison](https://hort.extension.wisc.edu/articles/black-walnut-toxicity/) (alta for black walnut), [MDPI 2021](https://www.mdpi.com/2077-0472/11/8/784) (media for *Juglans regia*) |
+| `allelopathy_sensitive` | Held back by juglone | Tomato, pepper, ají, eggplant, potato, strawberry, blueberry, azalea (same sources). Tolerant crops (carrot, corn, onion, squash, bean) stay unflagged |
+| `keep_from_walls_cm` | Distance from walls and pipes | Morera 4 m, fresno 3 m, plátano 5 m, jacarandá 4 m, higuera 3 m, aguaribay 5 m. **Approximate** (baja); roots seek water and enter leaking pipes ([RHS](https://www.rhs.org.uk/plants/types/trees/near-buildings), alta) |
+| `local_fit` / `local_tips` | "Posible con condiciones" and the steps | Strawberry: [Los Andes](https://www.losandes.com.ar/fincas/frutillas-avanzan-inversiones-para-la-produccion-hidroponica), [SAGyP](https://www.argentina.gob.ar/sites/default/files/sagyp-informe-produccion-frutilla-enero-2023.pdf), [FAO salt tolerance](https://www.fao.org/4/Y4263E/y4263e0e.htm), [UMass](https://www.umass.edu/agriculture-food-environment/fruit/ne-small-fruit-management-guide/strawberries) (alta). Acid lovers (azalea, hydrangea, blueberry): [OSU EC1560](https://extension.oregonstate.edu/catalog/pub/ec1560), [UConn](https://homegarden-cahnr.media.uconn.edu/wp-content/uploads/sites/3479/2023/09/Some-like-it-acidic-9-11-23-HT.pdf) (alta) |
+
+Acid-loving plants reuse the existing pH range: `Plant.needs_acid_soil` is
+true when `ph_max` is under 6.6, the same threshold the sandbox's
+alkaline-soil rule uses.
+
+**Trees added:** nogal, morera, fresno, plátano, olivo, jacarandá, paraíso,
+higuera, granado, damasco, durazno, ciruelo, membrillo. Most frequent street
+trees in Gran Mendoza: [Plan de Forestación](https://www.mendoza.gov.ar/wp-content/uploads/sites/32/2018/06/Plan-de-Forestaci%C3%B3n-y-Reforestaci%C3%B3n-Urbana.pdf) (alta). Sizes: [San Diego street-tree guide](https://www.sandiego.gov/sites/default/files/street-tree-selection-guide.pdf), UF/IFAS fact sheets (media). Paraíso, fig, pomegranate and stone-fruit sizes have no verified primary sheet: they are approximate. Stone fruits and quince are marked `frostTender` because they flower early and late frosts burn the bloom.
+
+**Crops added:** papa, espinaca, rúcula, rabanito, remolacha, arveja, ajo,
+pepino, arándano, vid. Sun hours are alta (sources above). Spacing and root
+depth are approximate: the INTA ProHuerta planner could not be read
+reliably. Sowing months are left empty unless sourced (garlic: autumn).
+
+**Not added:** sauce, álamo, eucalipto (time). Aguaribay, eucalipto and paraíso leaf-litter allelopathy is lab-only evidence (media-baja), so no rule warns about it.
