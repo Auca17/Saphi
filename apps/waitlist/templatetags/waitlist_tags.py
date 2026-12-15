@@ -4,7 +4,7 @@ import phonenumbers
 from django import template
 from django.utils.safestring import mark_safe
 
-from apps.waitlist.landing_art import band_plants, beat_styles, roots_svg
+from apps.waitlist.landing_art import band_plants, underground_panels
 from saphi_art import TOP_D, top_marker_inner_svg
 
 register = template.Library()
@@ -31,23 +31,16 @@ def email_contact_active(context) -> bool:
     return bool(email.value() or email.errors)
 
 
-# --- landing v2 art -----------------------------------------------------
+# --- landing art -----------------------------------------------------
 # The SVGs below are generated from internal descriptors only (saphi_art and
 # apps.waitlist.landing_art) — no user input reaches the markup — so they are
 # safe to inline.
 
 
 @register.simple_tag
-def landing_roots():
-    """The scroll-drawn ground + roots: a narrow (phone) and a wide
-    (desktop) layout; CSS shows the one that fits."""
-    return mark_safe(roots_svg("narrow") + roots_svg("wide"))  # noqa: S308
-
-
-@register.simple_tag
-def landing_beats():
-    """Inline placement (both layouts) of each caption at its root tip."""
-    return beat_styles()
+def landing_under():
+    """The four underground panels: key, caption, tone and the SVG."""
+    return [{**p, "svg": mark_safe(p["svg"])} for p in underground_panels()]  # noqa: S308
 
 
 @register.simple_tag

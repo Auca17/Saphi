@@ -1,11 +1,10 @@
-"""Landing v2: a short scroll story with growing roots.
+"""Landing v2: install flow, waitlist placement and page craft.
 
 Pins the founder brief for the public landing (/, /v/<slug>/, /l/<slug>/):
-an Android download CTA in the hero that jumps to the end, one continuous
-root system drawn by scroll (CSS scroll timeline + JS fallback, fully drawn
-under reduced motion), indirect problem captions, framed product mockups,
-the install flow with a two-step fallback sheet, and the iOS waitlist that
-moved to the end. The BUILD.md copy pins stay in test_landing_art.py.
+an Android download CTA in the hero that jumps to the end, the install
+flow with a two-step fallback sheet, and the iOS waitlist that moved to
+the end. The scroll-drawn root story was replaced in v5 by the underground
+panels (test_landing_v5.py). The BUILD.md copy pins stay in test_landing_art.py.
 """
 
 import gzip
@@ -14,19 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from apps.waitlist.landing_art import (
-    NARROW,
-    STEMS,
-    WIDE,
-    WIDE_XMIN,
-    beat_styles,
-    caption_tips,
-    roots_svg,
-    segments,
-)
 from apps.waitlist.models import Nursery, Signup
-from saphi_art.render import W as CELL_W
-from saphi_art.scene import _PLANTS
 
 pytestmark = pytest.mark.django_db
 
@@ -131,7 +118,7 @@ class TestVariants:
     def test_nursery_variants_render_the_story(self, client, nursery, prefix, source):
         html = client.get(f"/{prefix}/alamos/").content.decode()
         assert "Te lo recomienda Vivero Los Álamos" in html
-        assert 'class="lv-roots' in html
+        assert 'class="lx-panels"' in html and "data-lx-demo" in html
         assert 'id="descargar"' in html
         assert html.index("Te lo recomienda") < html.index("<h1")
 
@@ -142,146 +129,7 @@ class TestVariants:
         assert Signup.objects.get().nursery == nursery
 
 
-LAYOUTS = ("narrow", "wide")
-
-
-def _r(p):
-    return (round(p[0]), round(p[1]))
-
-
-class TestRoots:
-    def test_one_ground_per_layout(self, html):
-        assert html.count('class="lv-roots-art') == 2
-        for name in LAYOUTS:
-            svg = re.search(
-                rf'<svg[^>]*class="lv-roots-art lv-roots-{name}"[\s\S]*?</svg>', html
-            ).group(0)
-            assert svg.count('class="r') >= 60
-            assert 'pathLength="1"' in svg
-            assert "<image" not in svg and "<script" not in svg
-
-    def test_taproots_start_at_the_hero_plant_stems(self):
-        """The patio and the roots share units: each stem is where the
-        scene draws the plant (cell-left + half the scaled cell)."""
-        scene_stems = sorted(round(x + CELL_W * s / 2, 1) for _, _, x, s in _PLANTS)
-        assert sorted(STEMS.values()) == scene_stems
-        for name in LAYOUTS:
-            starts = {_r(seg.start) for seg in segments(name)}
-            for x in STEMS.values():
-                assert (round(x), 0) in starts, (name, x)
-
-    @pytest.mark.parametrize("name", LAYOUTS)
-    def test_one_continuous_system(self, name):
-        """Every stroke starts at a stem on the soil line or on a point an
-        earlier stroke reached: nothing floats in the soil."""
-        stems = {(round(x), 0) for x in STEMS.values()}
-        reached = set()
-        for seg in segments(name):
-            assert _r(seg.start) in stems | reached, seg.d
-            reached.add(_r(seg.start))
-            reached.add(_r(seg.end))
-
-    @pytest.mark.parametrize("name", LAYOUTS)
-    def test_roots_taper_to_hairlines(self, name):
-        segs = segments(name)
-        for prev, seg in zip(segs, segs[1:], strict=False):
-            if _r(seg.start) == _r(prev.end) and "h" not in seg.cls.split():
-                assert seg.width <= prev.width + 1e-6, (prev.d, seg.d)
-        assert max(s.width for s in segs) >= 4  # thick at the top
-        assert min(s.width for s in segs) <= 0.5  # hairline at the tips
-        classes = {c for s in segs for c in s.cls.split()}
-        assert {"s", "h"} <= classes  # secondary rootlets and root hairs
-
-    @pytest.mark.parametrize("name", LAYOUTS)
-    def test_each_caption_is_where_a_root_tip_arrives(self, name):
-        ends = {_r(seg.end) for seg in segments(name)}
-        tips = caption_tips(name)
-        # four problem captions + the turn heading, the mockup, two benefits
-        assert len(tips) == 8
-        for tip in tips:
-            assert _r(tip) in ends
-
-    @pytest.mark.parametrize("lay", (NARROW, WIDE))
-    def test_two_root_systems_tangle_at_the_knot(self, lay):
-        kx, ky = lay.knot
-        near = {"a": 0, "b": 0}
-        for seg in segments(lay.name):
-            for x, y in (seg.start, seg.end):
-                if (x - kx) ** 2 + (y - ky) ** 2 < 44**2:
-                    near["b" if "b" in seg.cls.split() else "a"] += 1
-        assert near["a"] >= 4 and near["b"] >= 4, near
-        assert 'class="lv-knot"' in roots_svg(lay.name)
-
-    def test_captions_sit_at_their_tips_in_both_layouts(self):
-        styles = beat_styles()
-        assert len(styles) == 9  # 5 problems, heading, mockup, 2 benefits
-        for st in styles:
-            for var in ("--nx", "--ny", "--nw", "--wx", "--wy", "--ww"):
-                assert var + ":" in st
-
-    def test_wide_ground_fades_into_the_page(self):
-        """No hard rectangle: the wide ground dips under the hero copy,
-        feathers out on the sides and fades at the bottom."""
-        svg = roots_svg("wide")
-        assert 'mask="url(#lv-feather-wide)"' in svg
-        assert "stop-opacity:0" in svg
-        assert svg.count("<ellipse") >= 20  # pebbles
-        assert abs(WIDE.xmin - WIDE_XMIN) < 1e-9
-        # the patio is the right 58% of the wide ground
-        assert abs(360 / WIDE.width - 0.58) < 0.001
-
-    def test_scroll_timeline_with_js_fallback(self):
-        assert "animation-timeline" in CSS
-        assert "view-timeline" in CSS
-        assert re.search(r"@keyframes\s+root-draw\s*\{[^}]*stroke-dashoffset", CSS)
-        assert "@supports (animation-timeline" in CSS
-        # fallback: only when the timeline is unsupported, only while visible
-        assert re.search(r"CSS\.supports\([^)]*animation-timeline", PUBLIC_JS)
-        assert "IntersectionObserver" in PUBLIC_JS
-        assert "requestAnimationFrame" in PUBLIC_JS
-
-    def test_never_scroll_jacks(self):
-        for js in (PUBLIC_JS, INSTALL_JS):
-            assert "wheel" not in js
-            assert "scrollTo(" not in js
-
-    def test_roots_are_drawn_by_default(self):
-        """Without JS and without scroll timelines the roots show drawn:
-        only the @supports block or the JS class hides them first."""
-        base = re.search(r"\.lv-roots-art \.r\s*\{([^}]*)\}", CSS).group(1)
-        assert "stroke-dashoffset" not in base or "stroke-dashoffset: 0" in base
-
-
-class TestReducedMotion:
-    def test_reduced_motion_draws_the_roots_and_stops_parallax(self):
-        blocks = re.findall(r"@media \(prefers-reduced-motion: reduce\)\s*\{([\s\S]*?)\n\}", CSS)
-        body = "\n".join(blocks)
-        assert ".lv-root" in body
-        assert "stroke-dashoffset: 0" in body
-        assert "animation: none" in body
-
-    def test_scroll_animations_gated_on_no_preference(self):
-        at = CSS.index("@supports (animation-timeline")
-        assert "prefers-reduced-motion: no-preference" in CSS[at : at + 400]
-
-    def test_js_fallback_respects_reduced_motion(self):
-        assert "prefers-reduced-motion" in PUBLIC_JS
-
-
 class TestStory:
-    def test_five_indirect_captions(self, html):
-        story = section(html, 'class="lv-beats')
-        beats = re.findall(r'<li class="lv-beat[\s\S]*?</li>', story)
-        assert len(beats) == 5
-        text = " ".join(re.sub(r"<[^>]+>", " ", b) for b in beats)
-        for word in ("Zonda", "granizo", "helada", "raíces", "sombra"):
-            assert word in text
-
-    def test_captions_are_one_short_line(self, html):
-        story = re.search(r'<ol class="lv-beats"[\s\S]*?</ol>', html).group(0)
-        for cap in re.findall(r'<p class="lv-cap">([\s\S]*?)</p>', story):
-            assert len(cap.strip()) <= 60, cap
-
     def test_no_ai_slop_copy(self, html):
         visible = re.sub(r"<(script|style)[\s\S]*?</\1>", "", html)
         for word in ("Descubrí", "descubrí", "Potenciá", "potenciá", "Revolucion", "🌱"):
@@ -293,10 +141,11 @@ class TestCraft:
         assert re.search(r"\.app\.pub-landing\s*\{[^}]*max-width:\s*none", CSS)
         assert re.search(r"@media \(min-width: \d+(px|em)\)", CSS)
         assert re.search(r"\.lv-hero\s*\{[^}]*grid-template-columns", CSS)
-        # 42 / 58 split: the wide roots layout maps the patio onto 58%
-        assert "grid-template-columns: 42% 58%" in CSS
-        # the patio is cropped at its soil line; the ground below is ours
-        assert re.search(r"\.lv-hero \.patio\s*\{[^}]*aspect-ratio:\s*360 / 141", CSS)
+
+    def test_never_scroll_jacks(self):
+        for js in (PUBLIC_JS, INSTALL_JS):
+            assert "wheel" not in js
+            assert "scrollTo(" not in js
 
     def test_no_external_requests(self, html):
         assert "<img" not in html

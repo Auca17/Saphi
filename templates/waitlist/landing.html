@@ -3,19 +3,21 @@
 
 {% block app_class %}pub pub-landing{% endblock %}
 {% block extra_head %}<link rel="stylesheet" href="{% static 'css/public.css' %}">
-<script src="{% static 'js/public.js' %}" defer></script>{% endblock %}
+<link rel="stylesheet" href="{% static 'css/landing.css' %}">
+<script src="{% static 'js/public.js' %}" defer></script>
+<script src="{% static 'js/landing.js' %}" defer></script>{% endblock %}
 
 {% block content %}
-{% comment %}Landing v3: the roots are the spine of the page.
-1 hero (living patio, deep green) -> 2 the ground under it: the roots of
-those same plants grow with the scroll and every message hangs off a root
-tip — five hints of what goes wrong, the knot where two roots fight, then
-the turn (one product mockup, two benefits) -> 3 "Más plantas": a slow
-band of real catalog art -> 4 one big install button for this device
-(data-platform: android | desktop | ios; [data-only] shows the matching
-pieces), iPhone waitlist.
-The BUILD.md M1 copy (title, subtitle, benefit titles, form) is pinned in
-apps/waitlist/tests/test_landing_art.py.{% endcomment %}
+{% comment %}Landing v5: five sections, few words, the pictures explain.
+1 hero (living patio, deep green) -> 2 "Lo que no se ve": four underground
+cross-sections (landing_art.PANELS), one short line each -> 3 the sandbox
+in motion: one live plan with four things you can do (sun and shade, growth,
+roots, warnings; landing.js switches and autoplays them) and the weather +
+sowing extras as one quiet line -> 4 "Más plantas": a slow band of real
+catalog art -> 5 one big install button for this device (data-platform:
+android | desktop | ios; [data-only] shows the matching pieces), iPhone
+waitlist. The BUILD.md M1 copy (title, subtitle, benefit titles, form) is
+pinned in apps/waitlist/tests/test_landing_art.py.{% endcomment %}
 <div class="lv-page" data-platform="{{ platform }}">
 <div class="lv-deep">
 <header class="brand lv-sec">
@@ -45,79 +47,101 @@ apps/waitlist/tests/test_landing_art.py.{% endcomment %}
   <div class="patio" data-lv-wind>{% patio_scene 720 %}</div>
 </section>
 
-<section class="lv-story lv-sec" aria-labelledby="lv-story-h">
-  <div class="lv-ground">
-    <p class="lv-kicker" id="lv-story-h">{% translate "Lo que pasa abajo, el primer año" %}</p>
-    <div class="lv-roots" data-lv-roots>{% landing_roots %}</div>
-    {% landing_beats as beats %}
-    <ol class="lv-beats">
-      <li class="lv-beat" style="{{ beats.0 }}">
-        <span class="lv-fig" aria-hidden="true">{% plant_art "lavandula-angustifolia" "flor" size=40 %}</span>
-        <p class="lv-cap">{% translate "La lavanda pedía sol. Le tocó la sombra." %}</p>
-      </li>
-      <li class="lv-beat" style="{{ beats.1 }}">
-        <span class="lv-fig lv-wx" aria-hidden="true">{% include "weather/_wx_icon.html" with icon="wx-zonda" only %}</span>
-        <p class="lv-cap">{% translate "Un día de Zonda y el tomate amaneció seco." %}</p>
-      </li>
-      <li class="lv-beat" style="{{ beats.2 }}">
-        <span class="lv-fig lv-wx" aria-hidden="true">{% include "weather/_wx_icon.html" with icon="wx-hail" only %}</span>
-        <p class="lv-cap">{% translate "Diez minutos de granizo y chau lechugas." %}</p>
-      </li>
-      <li class="lv-beat" style="{{ beats.3 }}">
-        <span class="lv-fig lv-wx" aria-hidden="true">{% include "weather/_wx_icon.html" with icon="wx-frost" only %}</span>
-        <p class="lv-cap">{% translate "La helada llegó una semana antes." %}</p>
-      </li>
-      <li class="lv-beat lv-beat-knot" style="{{ beats.4 }}">
-        <span class="lv-fig lv-wx" aria-hidden="true"><svg class="ic"><use href="#i-sprout"/></svg></span>
-        <p class="lv-cap">{% translate "Y abajo, sin que se vea, dos raíces se pelean." %}</p>
-      </li>
-    </ol>
+<section class="lx-under lv-sec" aria-labelledby="lx-under-h">
+  <h2 id="lx-under-h">{% translate "Lo que no se ve, abajo de la tierra" %}</h2>
+  {% landing_under as panels %}
+  <div class="lx-panels" data-lx-under>
+    {% for p in panels %}
+    <figure class="lx-panel is-{{ p.tone }}" style="--i:{{ forloop.counter0 }}">
+      {{ p.svg }}
+      <figcaption><svg class="ic sm" aria-hidden="true"><use href="#{% if p.tone == "good" %}i-check{% else %}i-alert{% endif %}"/></svg>{% translate p.caption %}</figcaption>
+    </figure>
+    {% endfor %}
+  </div>
+</section>
 
-    <div class="lv-turn">
-      <h2 class="lv-at lv-turn-h" id="lv-turn-h" style="{{ beats.5 }}">{% translate "Saphi te lo muestra antes de que pase." %}</h2>
-
-      <figure class="lv-at lv-mock" style="{{ beats.6 }}" data-lv-reveal>
-        <div class="lv-screen">
-          <svg class="lv-plan" viewBox="0 0 260 160" role="img"
-               aria-label="{% translate "Un cantero visto desde arriba: el zapallito se corre 50 cm y deja de pisar al tomate" %}">
-            <rect x="4" y="4" width="252" height="152" rx="14" fill="var(--bed)" stroke="var(--bed-edge)" stroke-width="1.4"/>
-            <path d="M44 4v152M84 4v152M124 4v152M164 4v152M204 4v152M4 44h252M4 84h252M4 124h252" stroke="var(--bed-line)" stroke-width="1"/>
-            <g class="lv-fp">
-              <circle cx="78" cy="80" r="42" fill="var(--good-bg)" stroke="var(--leaf)" stroke-width="1.4" stroke-dasharray="4 3"/>
-              {% top_marker "solanum-lycopersicum" 78 80 46 %}
-            </g>
-            <g class="lv-fp lv-fp-move">
-              <circle class="lv-fp-bad" cx="128" cy="84" r="40" fill="var(--crit-bg)" stroke="var(--crit)" stroke-width="1.4" stroke-dasharray="4 3"/>
-              <circle class="lv-fp-ok" cx="128" cy="84" r="40" fill="var(--good-bg)" stroke="var(--leaf)" stroke-width="1.4" stroke-dasharray="4 3"/>
-              {% top_marker "cucurbita-pepo" 128 84 44 %}
-            </g>
-            <g class="lv-measure" stroke="var(--ink-3)" stroke-width="1.2" stroke-linecap="round" fill="none">
-              <path d="M132 142h52M132 138v8M184 138v8"/>
-            </g>
-            <text class="lv-measure" x="158" y="134" text-anchor="middle" font-size="11" font-weight="600" fill="var(--ink-2)">50 cm</text>
-          </svg>
-          <div class="lv-plan-bar">
-            <span class="lv-tool"><svg class="ic sm" aria-hidden="true"><use href="#i-sprout"/></svg>{% translate "Ver raíces" %}</span>
-            <p class="lv-tip-msg"><svg class="ic sm" aria-hidden="true"><use href="#i-check"/></svg>{% translate "Corré el zapallito 50 cm y entran los dos." %}</p>
-          </div>
-        </div>
-        <figcaption><span class="bfig" aria-hidden="true">{% scale_grid 36 %}</span>{% translate "Tu espacio a escala" %}</figcaption>
-      </figure>
-
-      <ul class="lv-goods">
-        <li class="lv-at lv-beat lv-good" style="{{ beats.7 }}">
-          <span class="lv-fig lv-wx" aria-hidden="true">{% include "weather/_wx_icon.html" with icon="wx-hail" only %}</span>
-          <p class="lv-cap"><b>{% translate "Avisos de granizo, Zonda y helada" %}</b>
-            <span>{% translate "Jueves a la tarde: tapá las lechugas." %}</span></p>
-        </li>
-        <li class="lv-at lv-beat lv-good" style="{{ beats.8 }}">
-          <span class="lv-fig" aria-hidden="true">{% sow_strip 48 %}</span>
-          <p class="lv-cap"><b>{% translate "Qué sembrar cada mes" %}</b>
-            <span>{% translate "Tomate: sembralo en septiembre." %}</span></p>
-        </li>
-      </ul>
+<section class="lx-demo lv-sec" aria-labelledby="lx-demo-h">
+  <div class="lx-demo-copy">
+    <h2 id="lx-demo-h">{% translate "Tu espacio a escala" %}</h2>
+    <p class="lx-demo-sub">{% translate "Dibujás tu patio con sus medidas y Saphi te muestra lo que va a pasar." %}</p>
+  </div>
+  <div class="lx-stage" data-lx-demo data-mode="sombra">
+    <div class="lx-device">
+      <div class="lx-bar">
+        <b>{% translate "Mi patio" %}</b>
+        <span class="lx-scale" aria-hidden="true">{% scale_grid 22 %}</span>
+        <span class="lx-scale-t">{% translate "1 cuadro = 1 m" %}</span>
+      </div>
+      <svg class="lx-plan" viewBox="0 0 320 230" role="img"
+           aria-label="{% translate "Un patio visto desde arriba: un durazno y un cantero con tomate, zapallito y lechugas" %}">
+        <defs>
+          <clipPath id="lx-bed-clip"><rect x="146" y="112" width="154" height="98" rx="8"/></clipPath>
+          <clipPath id="lx-plan-clip"><rect x="6" y="6" width="308" height="218" rx="16"/></clipPath>
+        </defs>
+        <rect x="6" y="6" width="308" height="218" rx="16" fill="var(--bed)" stroke="var(--bed-edge)" stroke-width="1.4"/>
+        <path d="M36 6v218M66 6v218M96 6v218M126 6v218M156 6v218M186 6v218M216 6v218M246 6v218M276 6v218M306 6v218M6 36h308M6 66h308M6 96h308M6 126h308M6 156h308M6 186h308M6 216h308" stroke="var(--bed-line)" stroke-width="1"/>
+        <rect x="146" y="112" width="154" height="98" rx="8" fill="var(--good-bg)" stroke="var(--bed-edge)" stroke-width="1.4"/>
+        <g class="lx-l" data-layer="sombra">
+          <path d="M296 60A297 297 0 0 0 24 60" fill="none" stroke="var(--warn)" stroke-width="1.2" stroke-dasharray="2 5" opacity=".6"/>
+          <text x="300" y="76" text-anchor="end" font-size="10" fill="var(--ink-3)">8 h</text>
+          <text x="20" y="76" font-size="10" fill="var(--ink-3)">20 h</text>
+          <g class="lx-shade"><ellipse cx="74" cy="128" rx="44" ry="50" fill="#051009" opacity=".34"/></g>
+          <g class="lx-sun"><circle cx="160" cy="27" r="13" fill="var(--warn)" opacity=".22"/><circle cx="160" cy="27" r="7.5" fill="var(--warn)"/></g>
+        </g>
+        <g class="lx-l" data-layer="raices">
+          <rect x="6" y="6" width="308" height="218" rx="16" fill="var(--soil)" opacity=".13"/>
+          <g clip-path="url(#lx-plan-clip)">
+            <g class="lx-reach" style="--d:0s"><circle cx="74" cy="96" r="100" fill="none" stroke="var(--soil)" stroke-width="1.4" stroke-dasharray="4 4"/></g>
+          </g>
+          <g clip-path="url(#lx-bed-clip)">
+            <g class="lx-reach" style="--d:.4s"><circle cx="74" cy="96" r="100" fill="var(--crit)" fill-opacity=".24" stroke="var(--crit)" stroke-width="1.6" stroke-dasharray="4 4"/></g>
+          </g>
+          <g class="lx-spread" fill="none" stroke="var(--soil)" stroke-width="1.2" stroke-dasharray="3 3">
+            <circle cx="190" cy="146" r="20"/><circle cx="232" cy="150" r="24"/><circle cx="186" cy="188" r="9"/><circle cx="212" cy="188" r="9"/>
+          </g>
+        </g>
+        <g class="lx-l" data-layer="crece" fill="none" stroke="var(--leaf)" stroke-width="1.3" stroke-dasharray="4 3">
+          <circle cx="74" cy="96" r="48"/><circle cx="190" cy="146" r="12"/><circle cx="232" cy="150" r="18"/><circle cx="186" cy="188" r="6"/><circle cx="212" cy="188" r="6"/>
+        </g>
+        <g class="lx-g" style="--o:74px 96px">{% top_marker "prunus-persica" 74 96 96 %}</g>
+        <g class="lx-g" style="--o:190px 146px">{% top_marker "solanum-lycopersicum" 190 146 24 %}</g>
+        <g class="lx-g" style="--o:186px 188px">{% top_marker "lactuca-sativa" 186 188 12 %}</g>
+        <g class="lx-g" style="--o:212px 188px">{% top_marker "lactuca-sativa" 212 188 12 %}</g>
+        <g class="lx-zap">
+          <circle class="lx-bad" cx="232" cy="150" r="18" fill="var(--crit-bg)" stroke="var(--crit)" stroke-width="1.4" stroke-dasharray="4 3"/>
+          <g class="lx-g" style="--o:232px 150px">{% top_marker "cucurbita-pepo" 232 150 36 %}</g>
+        </g>
+        <g class="lx-l" data-layer="avisos">
+          <circle cx="190" cy="146" r="12" fill="none" stroke="var(--leaf)" stroke-width="1.3" stroke-dasharray="4 3"/>
+          <circle class="lx-ok" cx="232" cy="150" r="18" fill="none" stroke="var(--leaf)" stroke-width="1.4" stroke-dasharray="4 3"/>
+          <g class="lx-measure" stroke="var(--ink-2)" stroke-width="1.2" stroke-linecap="round" fill="none"><path d="M217 124h15M217 120v8M232 120v8"/></g>
+          <text class="lx-measure" x="224.5" y="116" text-anchor="middle" font-size="9" font-weight="600" fill="var(--ink-2)">50 cm</text>
+        </g>
+      </svg>
+      <p class="lx-say" aria-live="polite">
+        <span data-say="sombra">{% translate "Mirá cómo se mueve la sombra, del amanecer al atardecer." %}</span>
+        <span data-say="crece">{% translate "Mirá cuánto lugar va a ocupar cada planta cuando sea grande." %}</span>
+        <span data-say="raices">{% translate "Mirá hasta dónde llegan las raíces, aunque no se vean." %}</span>
+        <span data-say="avisos">{% translate "Si una planta pisa a otra, te avisa y te dice cuánto correrla." %}</span>
+      </p>
+    </div>
+    <div class="lx-modes" role="group" aria-label="{% translate "Qué podés hacer" %}">
+      <button type="button" class="lx-mode" aria-pressed="true" data-mode="sombra"><svg class="ic sm" aria-hidden="true"><use href="#i-sun"/></svg>{% translate "Sombra" %}</button>
+      <button type="button" class="lx-mode" aria-pressed="false" data-mode="crece"><svg class="ic sm" aria-hidden="true"><use href="#i-ruler"/></svg>{% translate "Crecimiento" %}</button>
+      <button type="button" class="lx-mode" aria-pressed="false" data-mode="raices"><svg class="ic sm" aria-hidden="true"><use href="#i-sprout"/></svg>{% translate "Raíces" %}</button>
+      <button type="button" class="lx-mode" aria-pressed="false" data-mode="avisos"><svg class="ic sm" aria-hidden="true"><use href="#i-alert"/></svg>{% translate "Avisos" %}</button>
     </div>
   </div>
+  <ul class="lx-extras">
+    <li>
+      <span class="lx-wx" aria-hidden="true">{% include "weather/_wx_icon.html" with icon="wx-hail" only %}{% include "weather/_wx_icon.html" with icon="wx-zonda" only %}{% include "weather/_wx_icon.html" with icon="wx-frost" only %}</span>
+      <p><b>{% translate "Avisos de granizo, Zonda y helada" %}</b> {% translate "Jueves a la tarde: tapá las lechugas." %}</p>
+    </li>
+    <li>
+      <span class="lx-sow" aria-hidden="true">{% sow_strip 48 %}</span>
+      <p><b>{% translate "Qué sembrar cada mes" %}</b> {% translate "Tomate: sembralo en septiembre." %}</p>
+    </li>
+  </ul>
 </section>
 </div>
 

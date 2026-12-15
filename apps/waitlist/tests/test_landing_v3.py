@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 from apps.waitlist import devices
-from apps.waitlist.landing_art import band_plants, caption_tips, segments
+from apps.waitlist.landing_art import band_plants
 from saphi_art.descriptors import SPECIES
 
 pytestmark = pytest.mark.django_db
@@ -183,47 +183,6 @@ class TestPlantBand:
         assert re.search(
             r"prefers-reduced-motion: reduce[\s\S]*\.lv-band-track[^{]*\{[^}]*animation: none", CSS
         )
-
-
-class TestRootsCarryTheStory:
-    def test_one_mockup_no_grid_of_boxes(self, client):
-        html = client.get("/").content.decode()
-        assert html.count('class="lv-at lv-mock"') == 1
-        assert "lv-mocks" not in html
-
-    def test_turn_messages_hang_off_root_tips(self, client):
-        html = client.get("/").content.decode()
-        turn = re.search(r'<div class="lv-turn">[\s\S]*?</ul>', html).group(0)
-        # heading, mockup and the two benefits are placed at a root tip
-        assert turn.count('class="lv-at') == 4
-        assert turn.count("--nx:") == 4 and turn.count("--wx:") == 4
-        for title in (
-            "Tu espacio a escala",
-            "Avisos de granizo, Zonda y helada",
-            "Qué sembrar cada mes",
-        ):
-            assert title in turn
-
-    @pytest.mark.parametrize("name", ("narrow", "wide"))
-    def test_roots_reach_below_the_knot_to_the_turn(self, name):
-        tips = caption_tips(name)
-        deepest = max(s.end[1] for s in segments(name))
-        assert deepest > max(y for _, y in tips)
-        assert len([t for t in tips if t[1] > 600]) >= 4
-
-    def test_messages_appear_as_the_roots_reach_them(self):
-        at = CSS.index("@supports (animation-timeline")
-        block = CSS[at : at + 1200]
-        assert re.search(
-            r"\.lv-beat, \.lv-at\s*\{[^}]*animation-timeline: view\(block 0% 22%\)", block
-        )
-        # the same 78% reading line as the roots
-        assert "view-timeline-inset: 0% 22%" in CSS
-
-    def test_reduced_motion_shows_everything(self):
-        m = re.findall(r"@media \(prefers-reduced-motion: reduce\)\s*\{([\s\S]*?)\n\}", CSS)
-        body = "\n".join(m)
-        assert ".lv-at" in body and "stroke-dashoffset: 0" in body and "opacity: 1" in body
 
 
 class TestGreen:
