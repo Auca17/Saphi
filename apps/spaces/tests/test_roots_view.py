@@ -21,11 +21,28 @@ def roots_fn() -> str:
     return m.group(1)
 
 
-def test_names_are_attached_to_each_plant():
+def test_names_sit_in_place_at_the_root_tip():
+    """Founder: no names stacked above the chart. Each plant's name and
+    depth sit on its root tip ("Hortensia · 60 cm"), moved by a
+    collision search with a leader line when the tip is crowded."""
     body = roots_fn()
-    assert "labelZone" not in body, "the detached label band above the chart is back"
-    assert 'class="rt-name"' in body
-    assert "stackLabels(" in body, "plant names must stack per plant, not in a global row"
+    assert "labelZone" not in body and 'class="rt-name"' not in body
+    assert "stackLabels(" not in body
+    assert 'class="rt-tag' in body
+    assert "placeTag(" in body
+    assert re.search(r"· \$\{[^}]*root_depth_cm\} cm", body)
+
+
+def test_roots_are_drawn_per_root_type_not_as_art_blobs():
+    body = roots_fn()
+    assert "rootStrokes(" in body
+    assert "f.svg" not in body
+
+
+def test_list_groups_species_and_moves_to_the_panel_on_desktop():
+    assert "groupRoots(" in JS
+    info = re.search(r"function drawInfo\(\) \{([\s\S]*?)\n\}\n", JS).group(1)
+    assert "rootsListHTML(" in info
 
 
 def test_ground_line_and_sky():
@@ -36,8 +53,7 @@ def test_ground_line_and_sky():
 
 def test_roots_end_at_a_labelled_depth():
     body = roots_fn()
-    assert 'class="rt-tip"' in body
-    assert re.search(r"\$\{it\.root_depth_cm\} cm", body), "the tip must say its depth in cm"
+    assert 'class="rt-tipdot"' in body
 
 
 def test_depth_scale_on_the_side():

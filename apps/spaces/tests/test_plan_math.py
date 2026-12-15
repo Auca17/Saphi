@@ -1,5 +1,5 @@
 """Pure layout helpers of static/js/sandbox.js (S2 axis step, S2 minimum
-marker size, S4 roots label stacking), run for real under node.
+marker size, S4 roots strokes, tag placement and species grouping), run for real under node.
 
 sandbox.js is a browser module with top-level DOM code, so the test
 slices the marked "pure layout helpers" block out of it and evaluates
@@ -60,25 +60,6 @@ class TestMarkerRadius:
         assert run("markerRadius(120, 0.5)") == 60
 
 
-class TestStackLabels:
-    def test_labels_sharing_a_row_never_overlap(self):
-        boxes = [{"cx": x, "w": 60} for x in (10, 30, 50, 70, 200, 215)]
-        rows = run(f"stackLabels({json.dumps(boxes)}, 3, 4)")
-        placed = [(b, r) for b, r in zip(boxes, rows, strict=True) if r >= 0]
-        for i, (a, ra) in enumerate(placed):
-            for b, rb in placed[i + 1 :]:
-                if ra == rb:
-                    assert abs(a["cx"] - b["cx"]) >= (a["w"] + b["w"]) / 2 + 4
-
-    def test_lone_labels_stay_on_the_first_row(self):
-        rows = run('stackLabels([{"cx": 10, "w": 40}, {"cx": 200, "w": 40}], 3, 4)')
-        assert rows == [0, 0]
-
-    def test_overflow_is_reported_not_stacked_forever(self):
-        boxes = [{"cx": 50, "w": 80}] * 5
-        assert run(f"stackLabels({json.dumps(boxes)}, 3, 4)") == [0, 1, 2, -1, -1]
-
-
 class TestDepthStep:
     def test_depth_ticks_are_round_and_readable(self):
         # 120 cm of soil drawn in ~360 px -> 3 px/cm: a tick every 10 cm
@@ -86,3 +67,101 @@ class TestDepthStep:
         # a deep tree root (6 m) in the same height: every half metre
         assert run("depthStep(0.6, 22)") == 50
         assert all(s * k >= 22 for s, k in run("[0.3, 1, 2, 5].map((k) => [depthStep(k, 22), k])"))
+
+
+POINTS = (
+    r"const pts = (svg) => [...svg.matchAll(/[ML](-?[\d.]+) (-?[\d.]+)/g)]"
+    ".map((m) => [+m[1], +m[2]]);"
+)
+
+
+def strokes(kind: str, expr: str):
+    """rootStrokes(kind, x=100, gy=0, depthPx=120, halfSpreadPx=40, color, seed=7)."""
+    return run(
+        f"(() => {{ {POINTS} const s = rootStrokes('{kind}', 100, 0, 120, 40, '#3a7', 7);"
+        f" const p = pts(s); return {expr}; }})()"
+    )
+
+
+class TestRootStrokes:
+    """S4: roots are drawn as tapered strokes per root type, to real depth."""
+
+    def test_every_root_type_reaches_its_depth_and_no_deeper(self):
+        for kind in ("pivotante", "fasciculada", "rizoma", "bulbo", "tuberosa", ""):
+            deepest = strokes(kind, "Math.max(...p.map((q) => q[1]))")
+            assert 108 <= deepest <= 121, (kind, deepest)
+
+    def test_strokes_taper(self):
+        widths = strokes(
+            "pivotante",
+            "[...s.matchAll(/stroke-width=.([0-9.]+)./g)].map((m) => +m[1])",
+        )
+        assert max(widths) >= 3 * min(widths)
+
+    def test_taproot_has_one_dominant_root_down_the_middle(self):
+        mid = strokes("pivotante", "p.filter((q) => q[1] > 100).map((q) => q[0])")
+        assert mid and all(abs(x - 100) < 20 for x in mid)
+
+    def test_rhizome_runs_sideways_as_thin_runners(self):
+        span = strokes(
+            "rizoma",
+            "(() => { const r = p.filter((q) => q[1] < 20); "
+            "return [Math.min(...r.map((q) => q[0])), Math.max(...r.map((q) => q[0]))]; })()",
+        )
+        assert span[0] <= 70 and span[1] >= 130
+        thick = strokes(
+            "rizoma",
+            "Math.max(...[...s.matchAll(/stroke-width=.([0-9.]+)./g)].map((m) => +m[1]))",
+        )
+        assert thick <= 2.5
+
+    def test_deterministic_per_seed(self):
+        a = run("rootStrokes('fasciculada', 50, 10, 80, 30, '#000', 3)")
+        b = run("rootStrokes('fasciculada', 50, 10, 80, 30, '#000', 3)")
+        c = run("rootStrokes('fasciculada', 50, 10, 80, 30, '#000', 4)")
+        assert a == b and a != c
+
+
+class TestPlaceTag:
+    BOUNDS = {"x0": 0, "x1": 300, "y0": 0, "y1": 300}
+
+    def place(self, tips):
+        return run(
+            f"(() => {{ const placed = []; return {json.dumps(tips)}.map(([x, y, w]) => "
+            f"placeTag(x, y, w, 16, placed, {json.dumps(self.BOUNDS)})); }})()"
+        )
+
+    def test_a_lone_tag_sits_right_beside_its_tip(self):
+        (b,) = self.place([[100, 100, 80]])
+        assert b["x"] == pytest.approx(108) and b["dy"] == 0
+
+    def test_crowded_tags_never_overlap_and_stay_inside(self):
+        boxes = self.place([[100 + i * 6, 100, 90] for i in range(6)])
+        for i, a in enumerate(boxes):
+            assert 0 <= a["x"] and a["x"] + 90 <= 300 and 0 <= a["y"] and a["y"] + 16 <= 300
+            for b in boxes[i + 1 :]:
+                assert (
+                    a["x"] + 90 <= b["x"]
+                    or b["x"] + 90 <= a["x"]
+                    or a["y"] + 16 <= b["y"]
+                    or b["y"] + 16 <= a["y"]
+                )
+
+    def test_tip_near_the_right_edge_flips_left(self):
+        (b,) = self.place([[280, 100, 80]])
+        assert b["x"] + 80 <= 272
+
+
+class TestGroupRoots:
+    def test_same_species_folds_into_one_row_with_a_count(self):
+        items = [
+            {"uid": 1, "pid": "lavanda", "name": "Lavanda", "pot": None},
+            {"uid": 2, "pid": "romero", "name": "Romero", "pot": None},
+            {"uid": 3, "pid": "lavanda", "name": "Lavanda", "pot": 30},
+        ]
+        rows = run(f"groupRoots({json.dumps(items)})")
+        assert [(r["name"], r["count"], r["uids"]) for r in rows] == [
+            ("Lavanda", 2, [1, 3]),
+            ("Romero", 1, [2]),
+        ]
+        assert rows[0]["pots"] == 1

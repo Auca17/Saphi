@@ -245,13 +245,19 @@ select.input { height: 44px; border-radius: 12px; border: 1px solid var(--line);
 /* S4: touching root zones are tinted warm with a dashed edge */
 .overlap { fill: color-mix(in srgb, var(--warn) 22%, transparent); stroke: var(--warn); stroke-width: 1.2; stroke-dasharray: 4 3; pointer-events: none; }
 .ground { pointer-events: none; }
-.rt-name { font-family: var(--f-body); font-weight: 600; fill: var(--ink); paint-order: stroke; stroke: var(--paper); stroke-width: 3px; stroke-linejoin: round; }
 .rt-stem { stroke: var(--ink-3); stroke-width: .8; stroke-dasharray: 2 2; opacity: .7; }
-.rt-tip { font-family: var(--f-mono); font-weight: 600; fill: var(--ink-2); paint-order: stroke; stroke: var(--bed); stroke-width: 3px; stroke-linejoin: round; }
+/* S4 tags on the root tips: a small glass pill, species dot, name · depth */
+.rt-tag { pointer-events: none; }
+.rt-tag rect { fill: var(--glass-strong); stroke: var(--glass-edge); stroke-width: 1; }
+.rt-tag text { font-family: var(--f-body); font-weight: 600; fill: var(--ink); }
+.rt-tag .rt-n { fill: var(--ink-2); }
+.rt-tag.on rect { stroke: var(--leaf); stroke-width: 1.5; }
+.rt-roots { opacity: .92; }
+.rt.on .rt-roots { opacity: 1; }
+.rt-tipdot { stroke: var(--bed); stroke-width: 1; }
 .depth-unit { font-family: var(--f-mono); font-weight: 600; fill: var(--ink-2); }
 .rt .rt-art { transition: transform .2s var(--ease); transform-box: fill-box; transform-origin: 50% 100%; }
 @media (hover: hover) { .rt:hover .rt-art { transform: scale(1.08); } }
-.rt.on .rt-name { fill: var(--forest); }
 .rt:focus { outline: none; }
 .rt:focus-visible .rt-art { filter: drop-shadow(0 0 2px var(--leaf)); }
 .roots-list { padding-top: 8px; }
@@ -297,6 +303,9 @@ select.input { height: 44px; border-radius: 12px; border: 1px solid var(--line);
   .sbx .stage { padding-top: 4px; }
   /* the tool rail leads the plan: a long plan scrolls, the tools don't hide under the nav */
   .sbx .tools { order: -1; align-self: flex-start; }
+  /* Ver raíces: the species list sits in the side panel, scrolling inside */
+  .sbx #space-info .roots-list { padding: 10px 8px; border-radius: var(--r-md); max-height: calc(100vh - 230px); overflow-y: auto; }
+  .sbx #space-info .roots-list h2 { padding: 2px 8px 6px; }
   .sbx .dchip { transition: background-color .15s, transform .1s var(--ease); }
   .sbx .dchip:hover { background: color-mix(in srgb, var(--leaf) 16%, var(--line)); }
 
