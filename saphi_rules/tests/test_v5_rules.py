@@ -192,9 +192,28 @@ class TestToxicOverhang:
         assert i.type_label == "Cuidado al cosechar"
         assert i.placement_ids == ("peach", "lettuce")
         assert i.message == (
-            "El durazno tiene partes tóxicas y su copa cubre a la lechuga: hojas o frutos "
+            "El durazno tiene partes tóxicas y su copa queda sobre la lechuga: hojas o frutos "
             "pueden caer y mezclarse con la cosecha. Revisá bien lo que juntás o corré "
             "la lechuga fuera de la copa."
+        )
+
+    def test_masculine_crop_reads_naturally(self):
+        s = self._space(
+            placement("peach", 500, 500, sx=450, sy=450, h=450, plant=_peach()),
+            placement(
+                "tomato",
+                600,
+                500,
+                sx=50,
+                sy=50,
+                h=60,
+                plant=spec("tomato", name="Tomate", gender="m", kind="harvest"),
+            ),
+        )
+        (i,) = [i for i in compute_issues(s) if i.kind == "toxic_overhang"]
+        assert "a el " not in i.message
+        assert i.message.startswith(
+            "El durazno tiene partes tóxicas y su copa queda sobre el tomate:"
         )
 
     def test_crop_outside_the_canopy_is_fine(self):

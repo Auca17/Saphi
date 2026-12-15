@@ -549,7 +549,7 @@ def _toxic_overhang(a: Placement, b: Placement, tree: Placement, crop: Placement
         fix=None,
         params={"tree": _The(tree), "crop": _the(crop)},
         message=(
-            f"{_The(tree)} tiene partes tóxicas y su copa cubre a {_the(crop)}: hojas o "
+            f"{_The(tree)} tiene partes tóxicas y su copa queda sobre {_the(crop)}: hojas o "
             "frutos pueden caer y mezclarse con la cosecha. Revisá bien lo que juntás o "
             f"corré {_the(crop)} fuera de la copa."
         ),

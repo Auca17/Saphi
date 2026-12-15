@@ -47,7 +47,7 @@ seeded spaces):
 |---|---|---|---|---|---|
 | `undersized` | Va a crecer | warn | Medido | per plant, in the ground, drawn more than 2 cm under the catalog adult size on either side (a row: only its short side) | "Dibujaste el/la X más chic{o/a} de lo que va a crecer: de adult{o/a} ocupa unos {sx} × {sy} cm. Volvé a su tamaño adulto para ver si le alcanza el lugar." |
 | `row_crowded` | Fila apretada | warn | Medido | per plant with count > 1 and a catalog spacing: `count × spacing` > the long side + 2 cm | "Para {n} plantas de x hacen falta unos {need} cm de fila (una cada {spacing} cm) y dibujaste {long} cm. Alargá la fila o poné menos plantas." |
-| `toxic_overhang` | Cuidado al cosechar | warn | Documentado | pair overlapping > 2 cm, one plant `toxic_people`, at least twice as tall, over a different `harvest` plant | "El/La T tiene partes tóxicas y su copa cubre a el/la C: hojas o frutos pueden caer y mezclarse con la cosecha. Revisá bien lo que juntás o corré el/la C fuera de la copa." |
+| `toxic_overhang` | Cuidado al cosechar | warn | Documentado | pair overlapping > 2 cm, one plant `toxic_people`, at least twice as tall, over a different `harvest` plant | "El/La T tiene partes tóxicas y su copa queda sobre el/la C: hojas o frutos pueden caer y mezclarse con la cosecha. Revisá bien lo que juntás o corré el/la C fuera de la copa." |
 
 `undersized` and `row_crowded` are emitted right after rule 2 for each plant;
 `toxic_overhang` right after `soil_ph` for each pair. The walnut reach rule
