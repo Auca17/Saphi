@@ -445,36 +445,64 @@ def _tree(sp, p, stage, out, cls, rng):
 # --- Potato, blueberry, grapevine -----------------------------------------------------
 
 
+# the potato hill: overlapping lumps, and leaflets crowding its face
+_PAPA_MOUND = ((-22, 10, 10), (-9, 18, 13), (6, 20, 13), (20, 12, 10), (0, 12, 11))
+_PAPA_FACE = (
+    (-24, 12, -60),
+    (-14, 22, -30),
+    (-2, 26, 10),
+    (12, 24, 35),
+    (24, 14, 70),
+    (-8, 12, -20),
+    (8, 12, 25),
+)
+
+
 def _papa(sp, p, stage, out, cls, rng):
-    """A leafy mound of compound leaves; white-lilac stars at flor; at
-    harvest the haulm yellows and the tubers sit at the soil line."""
-    sc = 0.6 if stage == "crecimiento" else 1.0
-    color = p.leaf
-    stems = ""
-    tips = []
+    """Potato: a low, dense mound of compound leaves (a big end leaflet
+    over pairs of smaller ones) on stems that arch out from the hill;
+    clusters of white-lilac stars with a yellow cone on top while
+    flowering; at harvest the haulm browns and slumps and the tubers sit
+    at the soil line."""
+    young = stage == "crecimiento"
+    sc = 0.62 if young else 1.0
+    ripe = stage == "fruto"
+    leaf, dark = p.leaf, p.leaf_d
+    # the hilled-up mound the plant grows out of
+    K.blob(
+        out,
+        mix(shade(leaf, 0.4), "#9A7E3A", 0.5) if ripe else shade(leaf, 0.4),
+        [(CX + dx * sc, SY - dy * sc, r * sc) for dx, dy, r in _PAPA_MOUND],
+    )
+    stems, tips, specs = "", [], []
     for i in range(7):
-        a = (i - 3) * 17 + rng(-5, 5)
-        ln = (52 - abs(i - 3) * 6) * sc
+        a = (i - 3) * 21 + rng(-5, 5)
+        ln = (50 - abs(i - 3) * 4) * sc * (0.9 if ripe else 1)
+        droop = (10 if ripe else 3) * (1 if a > 0 else -1)
         x, y = polar(CX, SY, a, ln)
-        stems += f"M{CX} {SY}Q{K.P(CX + (x - CX) * 0.3, SY - ln * 0.6)} {K.P(x, y)}"
+        x += droop * 0.6
+        y += abs(droop) * 0.8
+        stems += f"M{CX} {SY}Q{K.P(CX + (x - CX) * 0.35, SY - ln * 0.75)} {K.P(x, y)}"
         tips.append((x, y, a))
-    out.line(p.stem, stems, 1.6)
+        # one compound leaf per stem: terminal leaflet plus two pairs
+        specs.append((x, y, a, 10 * sc, 6.4 * sc))
+        for t, ln_ in ((0.8, 7.5), (0.6, 6.5)):
+            mx, my = CX + (x - CX) * t, SY + (y - SY) * t - 4 * sc * t
+            specs += [(mx, my, a - 70, ln_ * sc, 4.4 * sc), (mx, my, a + 70, ln_ * sc, 4.4 * sc)]
+    out.line(p.stem, stems, 1.5)
+    # leaflets crowding the face of the mound
+    specs += [(CX + dx * sc, SY - dy * sc, a, 7 * sc, 4.6 * sc) for dx, dy, a in _PAPA_FACE]
     out.z = 1
-    specs = []
-    for x, y, a in tips:
-        specs.append((x, y, a, 11 * sc, 6 * sc))
-        for t in (0.62,):
-            mx, my = CX + (x - CX) * t, SY + (y - SY) * t
-            specs += [(mx, my, a - 60, 8 * sc, 4.4 * sc), (mx, my, a + 60, 8 * sc, 4.4 * sc)]
-    K.leaves(out, color, shade(color, 0.3), specs, "ovate")
+    K.leaves(out, leaf, dark, specs, "ovate")
     out.z = 0
     heads = Ink()
     if stage == "flor":
-        for x, y, _ in tips[1:-1]:
-            _star(heads, p.fl, p.fl_d, x, y - 5, 3.4, ang=rng(0, 70), inner=0.5)
-            heads.dots("#E8C43A", [(x, y - 5)], 0.9)
-    elif stage == "fruto":
-        tubers = [(CX - 14, SY + 1), (CX - 2, SY + 2), (CX + 11, SY + 1)]
+        for x, y, _a in tips[1:-1:2]:
+            for dx, dy in ((-3.4, -6), (3, -7.4), (0, -10.6)):
+                _star(heads, p.fl, p.fl_d, x + dx, y + dy, 3.1, ang=rng(0, 70), inner=0.5)
+                heads.dots("#E8C43A", [(x + dx, y + dy)], 0.9)
+    elif ripe:
+        tubers = [(CX - 15, SY + 1), (CX - 3, SY + 2), (CX + 10, SY + 1), (CX + 20, SY + 2)]
         heads.line(p.fr_d, "".join(f"M{K.P(x - 2.4, y + 0.6)}h5.6" for x, y in tubers), 8.4)
         heads.line(p.fr, "".join(f"M{K.P(x - 2.4, y)}h4.8" for x, y in tubers), 7.4)
         heads.dots(

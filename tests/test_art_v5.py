@@ -117,3 +117,13 @@ class TestTreePlanSignatures:
         assert count_color(_top_grid(sp.key, "flor"), sp.flower_color) >= 1.6 * count_color(
             _top_grid("melia-azedarach", "flor"), get_species("melia-azedarach").flower_color
         )
+
+
+class TestCropPersonality:
+    @pytest.mark.parametrize("stage", ["crecimiento", "flor"])
+    def test_potato_is_a_leafy_mound_not_a_fan_of_sticks(self, stage):
+        from saphi_art.raster import bbox, ink_count
+
+        mask = rasterize(plant_svg("solanum-tuberosum", stage))
+        x0, y0, x1, y1 = bbox(mask)
+        assert ink_count(mask) / ((x1 - x0 + 1) * (y1 - y0 + 1)) >= 0.45
