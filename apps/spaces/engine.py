@@ -117,12 +117,21 @@ def issue_objects(
     return rules.compute_issues(rs, pairs if pairs is not None else all_pair_specs())
 
 
-def compute_issues(space: Space, rs: rules.Space | None = None) -> list[dict]:
+def compute_issues(
+    space: Space,
+    rs: rules.Space | None = None,
+    *,
+    linker: GlossLinker | None = None,
+    pairs: list[rules.PairSpec] | None = None,
+) -> list[dict]:
     # One GlossLinker per call: a term links only on its first occurrence
     # across the whole issues list — they all render on the same page.
-    linker = GlossLinker()
+    # Batch callers that never show text_html may pass one linker and one
+    # pair list for every space (one query each instead of one per space).
+    linker = linker if linker is not None else GlossLinker()
     rs = rs if rs is not None else to_rules_space(space)
-    return [issue_dict(i, linker) for i in rules.compute_issues(rs, all_pair_specs())]
+    pairs = pairs if pairs is not None else all_pair_specs()
+    return [issue_dict(i, linker) for i in rules.compute_issues(rs, pairs)]
 
 
 def stats_dict(

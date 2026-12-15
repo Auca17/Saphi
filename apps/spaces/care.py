@@ -7,10 +7,14 @@ unresolved for a week. There are no watering reminders: the app has no
 sensor and inventing a schedule would be a lie (CR-8).
 """
 
+from django.db.models import prefetch_related_objects
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
+
+from apps.catalog.glosslink import GlossLinker
+from apps.catalog.rules_adapter import all_pair_specs
 
 from . import engine
 from .models import CareTaskState, IssueSighting, Space
@@ -107,7 +111,14 @@ def _derive(user, today, spaces=None) -> list[dict]:
     if spaces is None:
         spaces = user_spaces(user)
     cosecha_url = reverse("cosecha")
+    # The issue pass below reads each space's shades, owner, glossary and
+    # pair table; load them once for every space instead of once per space.
+    # Only kind/ids/type_label of the issues are used here, so one shared
+    # glossary linker is safe (its link HTML is never shown).
+    prefetch_related_objects(spaces, "shades")
+    linker, pairs = GlossLinker(), all_pair_specs()
     for space in spaces:
+        space.user = user
         if space.kind == Space.Kind.HARVEST:
             # Only harvest placements get the '¿Ya plantaste?' task: the
             # Cosecha tab has the inline date form that resolves it; the
@@ -137,7 +148,8 @@ def _derive(user, today, spaces=None) -> list[dict]:
                             today,
                         )
                     )
-        issues = engine.compute_issues(space)
+        rs = engine.to_rules_space(space, space.placements.all())
+        issues = engine.compute_issues(space, rs, linker=linker, pairs=pairs)
         record_sightings(space, issues, today)
         for s in space.issue_sightings.all():
             days = (today - s.first_seen).days

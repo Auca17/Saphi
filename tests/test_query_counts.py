@@ -31,6 +31,7 @@ MAX_QUERIES = {
     "plant-detail": 6,
     "glossary": 4,
     "inicio": 12,  # +1: care tasks (harvest PR) read the user's placements once
+    "inicio-two-spaces": 22,  # S6: was 27; care pass shares rows, shades, glossary, pairs
     "jardin": 7,  # +1: placements__plant prefetch for the card plan previews
     "sandbox": 12,
     "api-space": 12,
@@ -140,6 +141,21 @@ class TestAppPages:
         client.force_login(user)
         assert_max_queries(
             django_assert_max_num_queries, client, "GET", "/inicio/", MAX_QUERIES["inicio"]
+        )
+
+    def test_inicio_with_spaces(self, client, user, forecast, django_assert_max_num_queries):
+        # The fixture-free test above never runs the per-space care pass;
+        # a real user has both example spaces (the seeded demo measured 35-47).
+        seed_example(user, Space.Kind.GARDEN)
+        seed_example(user, Space.Kind.HARVEST)
+        client.force_login(user)
+        client.get("/inicio/")  # first visit writes the issue sightings
+        assert_max_queries(
+            django_assert_max_num_queries,
+            client,
+            "GET",
+            "/inicio/",
+            MAX_QUERIES["inicio-two-spaces"],
         )
 
     def test_jardin(self, client, user, garden, django_assert_max_num_queries):

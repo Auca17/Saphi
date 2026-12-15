@@ -10,7 +10,7 @@ from decimal import Decimal, InvalidOperation
 
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
-from django.http import JsonResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.translation import gettext as _
@@ -22,6 +22,7 @@ from .engine import compute_issues, find_free_spot, stats_dict, sun_hours_dict, 
 from .models import HarvestEntry, Placement, ShadeObject, Space
 from .serializers import (
     harvest_dict,
+    marker_set,
     placement_dict,
     roots_payload,
     shade_dict,
@@ -83,6 +84,21 @@ def _refresh(space, extra=None):
     if extra:
         out.update(extra)
     return out
+
+
+@require_GET
+def markers_view(request, kind):
+    """Every drawing a space of `kind` can place (S6). Public catalog art,
+    versioned by content: the current ?v= is cached for a year."""
+    if kind not in Space.Kind.values:
+        raise Http404
+    body, version = marker_set(kind)
+    res = HttpResponse(body, content_type="application/json")
+    if request.GET.get("v") == version:
+        res["Cache-Control"] = "public, max-age=31536000, immutable"
+    else:
+        res["Cache-Control"] = "no-cache"
+    return res
 
 
 @login_required
