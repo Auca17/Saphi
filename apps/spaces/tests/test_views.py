@@ -100,6 +100,10 @@ class TestSandbox:
         assert res.status_code == 200
         assert "js/sandbox.js" in body
         assert 'id="saphi-state"' in body
+        assert 'type="application/json" nonce="' in body
+        state = body.split('id="saphi-state"', 1)[1].split("</script>", 1)[0]
+        assert "&quot;" not in state
+        assert '"space"' in state
         assert 'name="csrf"' in body
         assert 'data-act="roots"' in body  # Ver raíces tool
         assert "hortensia" in body  # catalog embedded

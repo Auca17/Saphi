@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n static %}
+{% load i18n static csp_tags %}
 
 {% block app_class %}has-nav{% endblock %}
 {% block title %}{{ space.name }} · Saphi{% endblock %}
@@ -57,7 +57,7 @@
     <button class="btn primary" data-act="coach-done">{% translate "Entendido" %}</button>
   </div>
 </div>
-<script>
+<script nonce="{{ csp_nonce }}">
 /* One-time coach mark: the dismiss POST clears user.coach_mark. */
 (function () {
   var box = document.getElementById("coach");
@@ -75,7 +75,7 @@
 </script>
 {% endif %}
 
-{{ state|json_script:"saphi-state" }}
+{% json_script_nonce state "saphi-state" %}
 {% endblock %}
 
 {% block nav %}{% include "partials/nav.html" %}{% endblock %}

@@ -16,7 +16,7 @@ coach card alone measured CLS 0.084). Latin-ext subsets stay lazy.{% endcomment 
 <link rel="stylesheet" href="{% static 'css/tokens.css' %}">
 <link rel="stylesheet" href="{% static 'css/fonts.css' %}">
 <link rel="stylesheet" href="{% static 'css/app.css' %}">
-<script>
+<script nonce="{{ csp_nonce }}">
 /* Theme before first paint: stored choice, else auto by local time (07:00-19:00 = day). */
 (function () {
   var m = null;
@@ -53,7 +53,7 @@ coach card alone measured CLS 0.084). Latin-ext subsets stay lazy.{% endcomment 
 {% comment %}One toast for every page (sandbox, Hoy, sheets): slides from the
 top, optional undo action, announced politely.{% endcomment %}
 <div class="toast" id="toast" role="status" aria-live="polite"><span id="toast-msg"></span><button type="button" id="toast-act" hidden>{% translate "Deshacer" %}</button></div>
-<script>
+<script nonce="{{ csp_nonce }}">
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("/sw.js");
 }

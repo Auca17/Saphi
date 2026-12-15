@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="{% static 'css/app.css' %}">
 <link rel="stylesheet" href="{% static 'css/share.css' %}">
 <link rel="stylesheet" href="{% static 'css/public.css' %}">
-<script>
+<script nonce="{{ csp_nonce }}">
 /* Same day/night rule as the app: query param, stored choice, else 07:00-19:00. */
 (function () {
   var m = null;
