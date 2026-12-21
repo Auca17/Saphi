@@ -1,0 +1,79 @@
+# HANDOFF — 2026-12-20
+
+## Qué es el proyecto
+Saphi: app web instalable (PWA) de jardinería para principiantes de Mendoza/Cuyo. Django 5.2 + HTMX + JS vanilla.
+Usuario objetivo: "gente que no tiene mucha idea, y les gustaria un patio lindo, sin la incertidumbre si las plantas que planto alrededor no se estan matando, por debajo, en las raices o las sombras."
+
+## Estado actual
+- Rama `main` limpia en `fb3771b`. La ronda demo-v5 está terminada y mergeada (PRs #45 a #49):
+  - #45: dibujos de plantas con más personalidad (maíz, papa, copas de árboles).
+  - #46: landing nueva (4 paneles bajo tierra y plano en vivo con modos Sombra/Crecimiento/Raíces/Avisos).
+  - #47: carga más rápida (página del plano: Lighthouse 78→95, HTML 64→20 KB gzip).
+  - #48: tamaños reales de plantas, línea de crecimiento ("hoy chica → adulta en ~N días"), plantas chicas como punto, avisos `undersized`, `row_crowded` y `toxic_overhang`.
+  - #49: las plantas comestibles muestran "Qué parte es tóxica" sin la etiqueta roja.
+- No hay nada a medio hacer.
+- `odd/` y `db.sqlite3` no se suben al repo: lo importante de esos archivos está resumido acá.
+
+## Decisiones tomadas y por qué
+- **Etiqueta "Tóxica"** (#49):
+  - Durazno, damasco, ciruelo, tomate, papa y berenjena no la llevan; solo tienen una nota que nombra la parte tóxica. No tiene sentido asustar con un durazno.
+  - Las ornamentales (paraíso, acacia blanca, azalea, hortensia) mantienen la etiqueta y la nota.
+  - Consecuencia: el aviso "Cuidado al cosechar" ya no salta con frutales. En la práctica no salta nunca, porque jardín y huerta no comparten espacio.
+- **Plantas venenosas para la cosecha:** según la auditoría, ninguna planta del catálogo envenena la cosecha vecina por la tierra. La alelopatía baja el rendimiento, no hace insegura la comida. Los riesgos reales son hojas o frutos tóxicos que caen en la cosecha.
+- **Tamaño en el plano:** el plano dibuja la planta adulta (`spread_x/y_cm_max`); `spacing_cm` no se usa.
+- **Cambios de datos del catálogo:** van en migraciones nuevas con valores congelados (ver 0009 y 0010). Las migraciones de siembra 0002, 0004, 0006 y 0007 importan los `seed_data*.py` en vivo, así que no hay que editar datos viejos contando con ellas.
+- **Diferencias con el prototipo:** `prototype/` no se edita. Si el texto difiere a propósito, se registra en `INTENTIONAL_DIVERGENCES` (`saphi_rules/tests/test_parity.py`).
+- **CSP:** los scripts inline llevan nonce; nada de handlers inline.
+
+## Lo que descartamos o rechazó el usuario
+- La etiqueta roja "Tóxica" en plantas que se comen.
+- El mensaje "achicá su tamaño" en el aviso de amontonamiento: se sacó a pedido, porque la planta igual crece.
+- Una landing con muchas tarjetas: el pedido fue "no poner tantas cartas al pedo".
+
+## Preferencias de trabajo en este proyecto
+- Respuestas cortas en español rioplatense, una pregunta por vez.
+- Commits convencionales, sin firma ni atribución de IA.
+- Nunca subir `.env`, `db.sqlite3`, `odd/` ni `.atl/`.
+- No tocar `prototype/`, `docs/PRD*.md`, `docs/adr/` ni `saphi-startup/`.
+- Para UI/UX le gusta usar un subagente con la skill `impeccable`.
+- Trabajo en ramas `feat/...` con PR; Claude revisa y mergea.
+- Preguntar antes de borrar o publicar algo.
+- Nunca matar procesos por nombre de imagen, porque cierra su Chrome; solo por PID propio.
+- Nunca pedirle contraseñas por chat.
+
+## Próximos pasos
+1. **Investigar hosting gratis** para poner Saphi online. Ya hay un `render.yaml` como punto de partida. Este es el primero.
+2. Configurar el mail de login en producción (ver Pendientes del usuario).
+3. Backups de la base y cron del pronóstico (`fetch_forecast`, ver `docs/weather.md`).
+4. Arreglos chicos:
+   - el marcador del zapallito se ve torcido;
+   - la papa grande se ve rara;
+   - falta dar más personalidad a las demás verduras;
+   - falta marcar el ceibo como tóxico;
+   - hay que confirmar con fuentes los `years_to_adult`.
+5. Más adelante:
+   - separar región y localidad (para sumar otras provincias);
+   - notificaciones push (VAPID);
+   - aliviar el arte de la lista del catálogo (~54 KB gzip).
+
+## Cómo correrlo
+```
+uv sync
+uv run python manage.py migrate
+uv run python manage.py createsuperuser
+uv run python manage.py runserver 0.0.0.0:8000
+uv run python manage.py fetch_forecast            # clima en /inicio/
+uv run python manage.py dev_qa_seed --email qa@saphi.test   # espacio demo
+uv run ruff check . && uv run ruff format --check .
+DEBUG=True uv run pytest -q                        # ~9170 tests
+```
+- El login en `/entrar/` es sin contraseña. En desarrollo, el código de 6 dígitos sale en la consola del server.
+- Variables de entorno, solo nombres:
+  - `DJANGO_SECRET_KEY`, `DEBUG`, `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`, `DATABASE_URL`, `SITE_URL`;
+  - mail: `EMAIL_URL` o `EMAIL_HOST`/`EMAIL_PORT`/`EMAIL_HOST_USER`/`EMAIL_HOST_PASSWORD`/`EMAIL_USE_TLS`, y `DEFAULT_FROM_EMAIL`.
+
+## Pendientes del usuario
+- Crear una cuenta de Gmail dedicada y una contraseña de aplicación, y cargarlas en el `.env` (nunca en el chat).
+- Decidir: PWA o empaquetarla como `.exe` o APK.
+- Decidir: cambiar "Mendoza" por "Cuyo" en el subtítulo de la landing.
+- Aprobar el borrado de las carpetas de trabajo viejas fuera del repo (`wt-v3-*`, `wt-v4-*`, `wt-v5-*` y las de qa). Solo existen en la PC vieja.
