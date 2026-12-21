@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>{{ space.name }} · Saphi</title>
-<meta name="description" content="{% translate "Un espacio planificado con Saphi, la app para armar tu jardín o huerta en Mendoza." %}">
+{% translate "Un espacio planificado con Saphi, la app para armar tu jardín o huerta en Mendoza." as share_description %}{% translate "Postal del espacio con el plano de sus plantas" as postal_alt %}{% include "partials/link_preview.html" with seo_title=space.name|add:" · Saphi" seo_description=share_description seo_image=postal_url seo_image_alt=postal_alt %}
 <link rel="stylesheet" href="{% static 'css/tokens.css' %}">
 <link rel="stylesheet" href="{% static 'css/fonts.css' %}">
 <link rel="stylesheet" href="{% static 'css/app.css' %}">

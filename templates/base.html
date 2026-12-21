@@ -6,7 +6,7 @@
 {% comment %}HTMX re-stamps scripts in swapped fragments with the page CSP nonce.{% endcomment %}
 <meta name="htmx-config" content="{&quot;inlineScriptNonce&quot;: &quot;{{ csp_nonce }}&quot;}">
 <title>{% block title %}Saphi{% endblock %}</title>
-<meta name="description" content="{% translate "Saphi te ayuda a planificar tu jardín o huerta y cuidar tus plantas con el clima de Mendoza." %}">
+{% block link_preview %}{% include "partials/link_preview.html" %}{% endblock %}
 <link rel="manifest" href="/manifest.webmanifest">
 {% include "partials/pwa_head.html" %}
 {% comment %}First-paint latin faces: preloading makes them available before

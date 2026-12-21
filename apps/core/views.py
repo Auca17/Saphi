@@ -27,6 +27,38 @@ def healthz(request):
     return HttpResponse("ok", content_type="text/plain")
 
 
+# Private areas crawlers should skip: signed-in screens, the API, auth,
+# admin and shared spaces (those are unlisted links, also sent noindex).
+ROBOTS_DISALLOW = [
+    "/admin/",
+    "/api/",
+    "/entrar/",
+    "/salir/",
+    "/salida/",
+    "/inicio/",
+    "/jardin/",
+    "/cosecha/",
+    "/espacios/",
+    "/perfil/",
+    "/guia/",
+    "/clima/",
+    "/cuenta-borrada/",
+    "/p/",
+    "/v/",
+    "/l/",
+    "/offline/",
+]
+
+
+@require_GET
+def robots_txt(request):
+    """robots.txt: keep private areas out of search, point to the sitemap."""
+    lines = ["User-agent: *"]
+    lines += [f"Disallow: {path}" for path in ROBOTS_DISALLOW]
+    lines += ["", f"Sitemap: {request.build_absolute_uri('/sitemap.xml')}", ""]
+    return HttpResponse("\n".join(lines), content_type="text/plain; charset=utf-8")
+
+
 @require_GET
 def manifest(request):
     """PWA manifest, served from the site root."""
