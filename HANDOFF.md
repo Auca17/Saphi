@@ -42,7 +42,12 @@ Usuario objetivo: "gente que no tiene mucha idea, y les gustaria un patio lindo,
 - Nunca pedirle contraseñas por chat.
 
 ## Próximos pasos
-1. **Investigar hosting gratis** para poner Saphi online. Ya hay un `render.yaml` como punto de partida. Este es el primero.
+Lanzamiento previsto: principios de enero de 2027.
+
+1. **Hosting**: tiene que cargar en menos de 5 a 7 segundos, así que el plan gratis de Render (se duerme, ~1 min en despertar) no sirve para el lanzamiento. Ya hay un `render.yaml` como punto de partida. Este es el primero.
+1b. **Marca "Saphi"**: buscar en INPI (Argentina) si alguien la registró en las clases 9, 42 o 44 antes del lanzamiento.
+1c. **Catálogo de viveros de Mendoza**: el usuario va a pasar fotos de plantas que se venden en los viveros locales. Hay que sumar esas plantas con sus nombres.
+1d. **Fotos reales en la ficha de cada planta**: además del dibujo, mostrar fotos reales (hoja, flor, planta entera) en el detalle, junto a la toxicidad. Las fotos las pasa el usuario más adelante. Revisar licencias y peso de las imágenes.
 2. Configurar el mail de login en producción (ver Pendientes del usuario).
 3. Backups de la base y cron del pronóstico (`fetch_forecast`, ver `docs/weather.md`).
 4. Arreglos chicos:
@@ -51,6 +56,7 @@ Usuario objetivo: "gente que no tiene mucha idea, y les gustaria un patio lindo,
    - falta dar más personalidad a las demás verduras;
    - falta marcar el ceibo como tóxico;
    - hay que confirmar con fuentes los `years_to_adult`.
+4b. Hecho en `feat/seo-share-preview`: `sitemap.xml`, `robots.txt`, vista previa de links (Open Graph) con `static/icons/share-card.png`, postal del jardín como vista previa de los links compartidos, datos estructurados en la landing y HSTS de 1 hora por defecto en producción.
 5. Más adelante:
    - separar región y localidad (para sumar otras provincias);
    - notificaciones push (VAPID);
@@ -76,4 +82,6 @@ DEBUG=True uv run pytest -q                        # ~9170 tests
 - Crear una cuenta de Gmail dedicada y una contraseña de aplicación, y cargarlas en el `.env` (nunca en el chat).
 - Decidir: PWA o empaquetarla como `.exe` o APK.
 - Decidir: cambiar "Mendoza" por "Cuyo" en el subtítulo de la landing.
+- Crear cuentas para monitoreo de errores (Sentry, plan gratis) y analítica sin cookies (Plausible o Umami), si se quieren antes del lanzamiento. Las claves van en el `.env` del hosting.
+- Cuando el dominio final esté andando: subir `SECURE_HSTS_SECONDS` a 31536000 y cargar `/sitemap.xml` en Google Search Console (ver `docs/DEPLOY.md`).
 - Aprobar el borrado de las carpetas de trabajo viejas fuera del repo (`wt-v3-*`, `wt-v4-*`, `wt-v5-*` y las de qa). Solo existen en la PC vieja.
