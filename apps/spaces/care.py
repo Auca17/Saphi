@@ -20,7 +20,7 @@ from apps.catalog.rules_adapter import all_pair_specs
 from . import engine
 from .growth import next_stage_due
 from .models import CareTaskState, IssueSighting, Space
-from .timeline import timeline_rows
+from .timeline import rows_once
 
 # How long an issue sits before it becomes a task.
 ISSUE_TASK_AFTER_DAYS = 7
@@ -154,7 +154,7 @@ def _derive(user, today, spaces=None) -> list[dict]:
                             today,
                         )
                     )
-            for row in timeline_rows(space, today):
+            for row in rows_once(space, today):
                 if row["in_window"]:
                     tasks.append(
                         _task(
@@ -168,6 +168,7 @@ def _derive(user, today, spaces=None) -> list[dict]:
                     )
         rs = engine.to_rules_space(space, space.placements.all())
         issues = engine.compute_issues(space, rs, linker=linker, pairs=pairs)
+        space.to_review = sum(1 for i in issues if i["sev"] != "good")
         record_sightings(space, issues, today)
         for s in space.issue_sightings.all():
             days = (today - s.first_seen).days

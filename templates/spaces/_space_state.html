@@ -1,0 +1,3 @@
+{% load i18n %}{% if s.to_review %}<p class="space-state warn"><svg class="ic sm" aria-hidden="true"><use href="#i-alert"/></svg>{% blocktranslate count n=s.to_review %}{{ n }} cosa para revisar{% plural %}{{ n }} cosas para revisar{% endblocktranslate %}</p>
+{% elif s.placements.all %}<p class="space-state good"><svg class="ic sm" aria-hidden="true"><use href="#i-check"/></svg>{% translate "Todo en orden" %}</p>
+{% else %}<p class="space-state">{% translate "Todavía sin plantas" %}</p>{% endif %}

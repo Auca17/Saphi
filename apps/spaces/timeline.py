@@ -119,6 +119,70 @@ def timeline_rows(space: Space, today: date | None = None) -> list[dict]:
     return sorted(rows, key=order)
 
 
+def rows_once(space: Space, today: date | None = None) -> list[dict]:
+    """timeline_rows, computed once per loaded space: Inicio needs it for the
+    care tasks and again for the next harvests."""
+    if not hasattr(space, "_timeline"):
+        space._timeline = timeline_rows(space, today)
+    return space._timeline
+
+
+def add_months(first: date, n: int) -> date:
+    i = first.year * 12 + first.month - 1 + n
+    return date(i // 12, i % 12 + 1, 1)
+
+
+def harvest_calendar(timelines: list[dict], start: date, today: date, months: int = 3) -> dict:
+    """When each crop can be picked, on a real calendar of ``months`` from
+    ``start`` (a first of month). A bar is the harvest window: planting day
+    plus the catalog's days to harvest, clipped to the months on screen."""
+    end = add_months(start, months)
+    whole = (end - start).days
+
+    def pct(day):
+        return _pct((day - start).days, whole)
+
+    bars = []
+    for t in timelines:
+        for r in t["rows"]:
+            if "days_left" not in r:
+                continue
+            opens = r["planted"] + timedelta(days=r["days_min"])
+            closes = r["planted"] + timedelta(days=r["days_max"] + 1)
+            if closes <= start or opens >= end:
+                continue
+            left, right = pct(opens), pct(closes)
+            bars.append(
+                {
+                    **r,
+                    "space": t["space"],
+                    "opens": opens,
+                    "closes": closes - timedelta(days=1),
+                    "left": left,
+                    "width": right - left,
+                    # a short window has no room for its name: it goes beside
+                    # the bar, on the side with more space
+                    "fit": "tight" if right - left < 24 else "mid" if right - left < 52 else "",
+                    "flip": 100 - right < 32,
+                    "offset": 100 - right,
+                    "cut_start": opens < start,
+                    "cut_end": closes > end,
+                }
+            )
+    bars.sort(key=lambda b: (b["opens"], b["name"]))
+    return {
+        "months": [
+            {"first": add_months(start, i), "left": pct(add_months(start, i))}
+            for i in range(months)
+        ],
+        "bars": bars,
+        "today": pct(today) if start <= today < end else None,
+        "prev": add_months(start, -1),
+        "next": add_months(start, 1),
+        "last": add_months(start, months - 1),
+    }
+
+
 def next_harvests(timelines: list[dict], limit: int = 3) -> list[dict]:
     """What to pick next across every space: ready crops, then the closest
     ones, each with the day its window opens."""

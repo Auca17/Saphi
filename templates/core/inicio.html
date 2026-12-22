@@ -1,9 +1,11 @@
 {% extends "base.html" %}
-{% load i18n art_tags weather_extras %}
+{% load i18n static art_tags weather_extras %}
 
 {% block app_class %}has-nav{% endblock %}
 {% block view_class %} home{% endblock %}
 {% block title %}{% translate "Inicio" %} · Saphi{% endblock %}
+
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/sections.css' %}">{% endblock %}
 
 {% block backdrop %}{% include "core/_greet_sky.html" with kind=sky_kind tint=sky_alert %}{% endblock %}
 
@@ -11,12 +13,15 @@
 <header class="greet appbar">
   <div>
     <h1>{{ greeting }}</h1>
-    <p class="muted hide-stuck">{{ date_str }}</p>
+    <p class="muted hide-stuck">{{ date_str }}{% if zone_label %}<span class="desk"> · {{ zone_label }}</span>{% endif %}</p>
   </div>
+  <form class="find desk" action="{% url "catalog-index" %}" role="search">
+    <svg class="ic sm" aria-hidden="true"><use href="#i-search"/></svg>
+    <input type="search" name="q" placeholder="{% translate "Buscá una planta" %}" aria-label="{% translate "Buscar en el catálogo" %}">
+  </form>
 </header>
 
-<div class="home-col">
-<section class="section" aria-labelledby="today-h">
+<section class="section h-today" aria-labelledby="today-h">
   <div class="section-head">
     <h2 id="today-h">{% translate "Hoy" %}</h2>
   </div>
@@ -65,7 +70,7 @@
 </section>
 
 {% if home_spaces %}
-<section class="section" aria-labelledby="spaces-h">
+<section class="section h-spaces" aria-labelledby="spaces-h">
   <div class="section-head">
     <h2 id="spaces-h">{% translate "Tus espacios" %}</h2>
   </div>
@@ -74,8 +79,12 @@
     <article class="home-space glass">
       <a class="hs-open" href="{% url "sandbox" s.pk %}">
         <span class="hs-thumb" aria-hidden="true">{{ s.preview }}</span>
-        <h3>{{ s.name }}</h3>
+        <span class="hs-text">
+          <h3>{{ s.name }}</h3>
+          <span class="muted desk">{{ s.dims_label }} · {% blocktranslate count n=s.placements.all|length %}{{ n }} planta{% plural %}{{ n }} plantas{% endblocktranslate %}</span>
+        </span>
       </a>
+      {% include "spaces/_space_state.html" %}
       <a class="hs-roots" href="{% url "sandbox" s.pk %}?vista=raices"
          aria-label="{% blocktranslate with name=s.name %}Ver raíces de {{ name }}{% endblocktranslate %}">
         <svg class="ic sm" aria-hidden="true"><use href="#i-sprout"/></svg><span>{% translate "Ver raíces" %}</span>
@@ -86,9 +95,7 @@
 </section>
 {% endif %}
 
-</div>
-
-<div class="home-col">
+<div class="home-col h-wx">
 <section class="section" aria-labelledby="wx-h">
   <div class="section-head">
     <h2 id="wx-h">{% translate "Clima" %}</h2>
@@ -122,7 +129,7 @@
            aria-label="{{ d.aria }}">
           <b>{{ d.label }}</b>
           {% include "weather/_wx_icon.html" with icon=d.icon %}
-          <span class="num">{{ d.hi|floatformat:0 }}° / {{ d.lo|floatformat:0 }}°</span>
+          <span class="num">{{ d.hi|floatformat:0 }}°&nbsp;/&nbsp;{{ d.lo|floatformat:0 }}°</span>
           {% if d.alerts %}
             <span class="tag">{{ d.primary }}</span>
           {% else %}
@@ -138,26 +145,45 @@
   {% endif %}
 </section>
 
-{% if sow %}
-<section class="section" aria-labelledby="sow-h">
-  <div class="section-head">
-    <h2 id="sow-h">{% blocktranslate %}Sembrá en {{ month }}{% endblocktranslate %}</h2>
-  </div>
-  <div class="sow">
-    {% for s in sow %}
-      <a class="glass" href="{% url "plant-detail" s.plant.slug %}" style="--i:{{ forloop.counter0 }}">
-        {% if s.art %}
-          <span class="sow-art" aria-hidden="true">{% plant_art s.art "fruto" size=30 crop=True %}</span>
-        {% else %}
-          <span class="swatch" style="--c:{{ s.plant.color }}"></span>
-        {% endif %}
-        {{ s.plant.name }}
-      </a>
+{% if outside %}
+<section class="section desk" aria-labelledby="out-h">
+  <a class="panel glass outside" href="{% url "weather-day" outside.day.date|date:"Y-m-d" %}"
+     hx-get="{% url "weather-day" outside.day.date|date:"Y-m-d" %}" hx-target="#day-sheet-body" hx-swap="innerHTML">
+    <h2 id="out-h">{% translate "Hoy afuera" %}</h2>
+    <span class="gauge"><svg class="ic" aria-hidden="true"><use href="#i-cloud"/></svg><span class="grow"><b>{{ outside.air.label }}</b><i><i style="width:{{ outside.day.humidity_min_pct|stringformat:".0f" }}%"></i></i></span><span class="num">{{ outside.day.humidity_min_pct|floatformat:0 }}&nbsp;%</span></span>
+    {% if outside.water %}<span class="gauge"><svg class="ic" aria-hidden="true"><use href="#i-drop"/></svg><span class="grow"><b>{{ outside.water.label }}</b><i><i style="width:{{ outside.water_pct }}%"></i></i></span><span class="num">{{ outside.day.et0_mm|floatformat:0 }}&nbsp;mm</span></span>{% endif %}
+    <span class="gauge"><svg class="ic" aria-hidden="true"><use href="#i-wind"/></svg><span class="grow"><b>{% translate "Ráfagas de viento" %}</b><i><i style="width:{{ outside.wind_pct }}%"></i></i></span><span class="num">{{ outside.day.wind_gusts_kmh|floatformat:0 }}&nbsp;km/h</span></span>
+  </a>
+</section>
+{% endif %}
+
+{% if upcoming %}
+<section class="section" aria-labelledby="next-h">
+  <div class="section-head"><h2 id="next-h">{% translate "Próximas cosechas" %}</h2><a class="link" href="{% url "cosecha" %}">{% translate "Ver todas" %}</a></div>
+  <div class="panel glass">
+    {% for r in upcoming %}
+    <a class="crop{% if r.in_window %} ready{% endif %}" href="{% url "sandbox" r.space.pk %}?planta={{ r.uid }}">{% produce_icon r.art_key 40 %}<span class="grow crop-name"><b>{{ r.name }}</b><span class="muted">{% if r.in_window %}{% translate "Lista para cosechar" %}{% else %}{% blocktranslate count n=r.days_left %}Falta {{ n }} día{% plural %}Faltan {{ n }} días{% endblocktranslate %}{% endif %}</span></span></a>
     {% endfor %}
   </div>
 </section>
 {% endif %}
 </div>
+
+{% if sow %}
+<section class="section h-sow" aria-labelledby="sow-h">
+  <div class="section-head">
+    <h2 id="sow-h">{% blocktranslate %}Sembrá en {{ month }}{% endblocktranslate %}</h2>
+  </div>
+  <div class="sow">
+    {% for p in sow %}
+      <a class="glass" href="{% url "plant-detail" p.slug %}" style="--i:{{ forloop.counter0 }}">
+        <span class="sow-art" aria-hidden="true">{% produce_icon p.art_key 44 %}</span>
+        {{ p.name }}
+      </a>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
 {% endblock %}
 
 {% block nav %}{% include "partials/nav.html" %}

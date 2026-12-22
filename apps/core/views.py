@@ -6,18 +6,18 @@ from django.http import HttpResponse
 from django.shortcuts import render
 from django.utils import timezone
 from django.utils.formats import date_format
-from django.utils.text import slugify
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_GET
 
-from apps.catalog.models import Plant
+from apps.catalog.sowing import sowable
 from apps.spaces import care
 from apps.spaces.miniplan import mini_plan_svg
+from apps.spaces.models import Space
+from apps.spaces.timeline import next_harvests, rows_once
 from apps.waitlist.models import Zone
 from apps.weather import services as wx
 from apps.weather import views as wx_views
 from apps.weather.models import Forecast
-from saphi_art.descriptors import SPECIES
 
 from .pwa import SHELL_STATIC, SHORTCUT_URLS, sw_version
 
@@ -153,13 +153,23 @@ def inicio(request):
     pending = [i for i in items if not i["done"]]
     done_items = [i for i in items if i["done"]]
 
-    # Crops sowable this month (southern hemisphere months are stored as-is).
-    # Filtered in Python — JSONField contains works on Postgres, not SQLite.
-    sow = []
-    for p in Plant.objects.all():
-        if today.month in (p.sowing_months or []):
-            art_key = slugify(p.scientific_name)
-            sow.append({"plant": p, "art": art_key if art_key in SPECIES else None})
+    # What to pick next, from the rows the care tasks already computed.
+    upcoming = next_harvests(
+        [{"space": s, "rows": rows_once(s, today)} for s in spaces if s.kind == Space.Kind.HARVEST]
+    )
+    # Desktop has room for the three readings that decide the watering.
+    now = days[0] if days and days[0].date == today else None
+    outside = (
+        {
+            "day": now,
+            "air": wx.humidity_note(now),
+            "water": wx.watering_note(now),
+            "wind_pct": min(100, round(now.wind_gusts_kmh)),
+            "water_pct": min(100, round((now.et0_mm or 0) * 10)),
+        }
+        if now
+        else None
+    )
 
     return render(
         request,
@@ -180,7 +190,9 @@ def inicio(request):
             "pending_count": len(pending),
             "expanded": expanded,
             "done_count": sum(1 for i in items if i["done"]),
-            "sow": sow[:5],
+            "sow": sowable(today.month)[:6],
+            "upcoming": upcoming,
+            "outside": outside,
             "month": date_format(today, "F"),
             "home_spaces": spaces[:4],
         },

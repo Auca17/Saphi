@@ -1,0 +1,24 @@
+{% load i18n art_tags %}
+<section class="panel glass empty-cta">
+  <div class="empty-art" aria-hidden="true">
+    {% if kind == "garden" %}
+      {% plant_art "lavandula-angustifolia" "flor" size=52 %}
+      {% plant_art "hydrangea-macrophylla" "flor" size=42 %}
+      {% plant_art "agapanthus-praecox" "flor" size=48 %}
+    {% else %}
+      {% plant_art "solanum-lycopersicum" "fruto" size=52 %}
+      {% plant_art "lactuca-sativa" "fruto" size=42 %}
+      {% plant_art "fragaria-x-ananassa" "fruto" size=48 %}
+    {% endif %}
+  </div>
+  <div>
+    <h2>{% if kind == "garden" %}{% translate "Todavía no dibujaste tu jardín" %}{% else %}{% translate "Todavía no dibujaste tu huerta" %}{% endif %}</h2>
+    <p class="muted">{% translate "Creá tu primer espacio en un minuto, o mirá cómo funciona con un ejemplo." %}</p>
+  </div>
+  <form method="post" action="{% url "space-example" kind %}">
+    {% csrf_token %}
+    <button class="btn" type="submit"><svg class="ic sm" aria-hidden="true"><use href="#i-sprout"/></svg>
+      {% blocktranslate %}Ver el ejemplo “{{ example_name }}”{% endblocktranslate %}
+    </button>
+  </form>
+</section>

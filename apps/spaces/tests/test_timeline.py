@@ -246,7 +246,8 @@ class TestCosechaPage:
         assert "Faltan 2 fechas de siembra" in html
         assert html.count("uándo la plantaste") == 1
         assert f'name="date-{a.pk}"' in html and f'name="date-{b.pk}"' in html
-        assert "Calendario de cosecha" not in html  # nothing dated to draw yet
+        assert "acá vas a ver cuándo se cosecha" in html  # nothing dated to draw yet
+        assert 'class="cal-bar' not in html
 
     def test_next_harvest_comes_first(self, logged, space):
         pl = mk_placed(space, "tomate", days_ago=77)
@@ -419,3 +420,116 @@ class TestSetPlanted:
         )
         pl.refresh_from_db()
         assert pl.planted_at is None
+
+
+class TestCalendar:
+    START = date(2027, 1, 1)
+
+    def bars(self, *rows, today=date(2027, 1, 10)):
+        cal = timeline.harvest_calendar([{"space": "S", "rows": list(rows)}], self.START, today)
+        return cal, cal["bars"]
+
+    @staticmethod
+    def row(name, planted, dmin, dmax):
+        return {
+            "name": name,
+            "planted": planted,
+            "days_min": dmin,
+            "days_max": dmax,
+            "days_left": 1,
+        }
+
+    def test_bar_spans_the_real_harvest_window(self):
+        cal, bars = self.bars(self.row("a", date(2026, 12, 2), 60, 89))
+        # opens Jan 31, last day Mar 1; the calendar is Jan 1 - Mar 31 (90 days)
+        assert bars[0]["opens"] == date(2027, 1, 31)
+        assert bars[0]["closes"] == date(2027, 3, 1)
+        assert bars[0]["left"] == pytest.approx(30 / 90 * 100)
+        assert bars[0]["width"] == pytest.approx(30 / 90 * 100)
+        assert cal["today"] == pytest.approx(10.0)
+        assert [m["first"].month for m in cal["months"]] == [1, 2, 3]
+
+    def test_windows_are_clipped_and_outsiders_dropped(self):
+        _cal, bars = self.bars(
+            self.row("past", date(2026, 1, 1), 10, 20),
+            self.row("later", date(2027, 3, 1), 60, 90),
+            self.row("across", date(2026, 12, 1), 10, 400),
+            {"name": "undated", "ask_date": True},
+        )
+        assert [b["name"] for b in bars] == ["across"]
+        assert bars[0]["cut_start"] and bars[0]["cut_end"]
+        assert (bars[0]["left"], bars[0]["width"]) == (0, 100)
+
+    def test_today_only_shows_inside_the_months(self):
+        cal, _bars = self.bars(today=date(2026, 12, 31))
+        assert cal["today"] is None
+
+    def test_add_months_crosses_years(self):
+        assert timeline.add_months(date(2026, 12, 1), 1) == date(2027, 1, 1)
+        assert timeline.add_months(date(2027, 1, 1), -1) == date(2026, 12, 1)
+
+    @pytest.mark.parametrize("desde", ["", "nada", "2027-13", "1900-01", "9999-12"])
+    def test_any_start_answers(self, client, user, space, desde):
+        mk_placed(space, "tomate", days_ago=77)
+        client.force_login(user)
+        response = client.get("/cosecha/", {"desde": desde})
+        assert response.status_code == 200
+        assert abs((response.context["calendar"]["prev"] - TODAY).days) < 430
+
+
+class TestHarvestNote:
+    URL = "/cosecha/anotar/"
+
+    @pytest.fixture
+    def logged(self, client, user):
+        client.force_login(user)
+        return client
+
+    def test_saves_the_entry_and_shows_it(self, logged, space):
+        pl = mk_placed(space, "tomate", days_ago=77)
+        response = logged.post(
+            self.URL, {"crop": pl.pk, "amount": "1,5", "unit": "kg", "date": TODAY.isoformat()}
+        )
+        assert response.status_code == 302 and response.url == "/cosecha/"
+        entry = pl.harvests.get()
+        assert (float(entry.amount), entry.unit, entry.date) == (1.5, "kg", TODAY)
+        html = logged.get("/cosecha/").content.decode()
+        assert "1,5 kg" in html and "Cosechas por mes" in html
+
+    def test_amount_is_optional(self, logged, space):
+        pl = mk_placed(space, "tomate", days_ago=77)
+        logged.post(self.URL, {"crop": pl.pk, "amount": "", "unit": "unidades", "date": ""})
+        assert pl.harvests.get().amount is None
+
+    @pytest.mark.parametrize(
+        "bad",
+        [
+            {"amount": "mucho"},
+            {"amount": "-1"},
+            {"amount": "nan"},
+            {"amount": "inf"},
+            {"date": "2026-02-31"},
+            {"date": (TODAY + timedelta(days=1)).isoformat()},
+            {"crop": "x"},
+            {"crop": ""},
+        ],
+    )
+    def test_bad_values_come_back_in_the_open_form(self, logged, space, bad):
+        pl = mk_placed(space, "tomate", days_ago=77)
+        response = logged.post(self.URL, {"crop": pl.pk, "amount": "1", "unit": "kg", **bad})
+        assert response.status_code == 400
+        html = response.content.decode()
+        assert '<details class="note-box" open' in html and 'aria-invalid="true"' in html
+        assert not HarvestEntry.objects.exists()
+
+    def test_only_own_harvest_plants(self, logged, user, other_user):
+        foreign = Space.objects.create(
+            user=other_user, kind=Space.Kind.HARVEST, name="Ajena", width_cm=120, length_cm=300
+        )
+        garden = Space.objects.create(
+            user=user, kind=Space.Kind.GARDEN, name="Frente", width_cm=400, length_cm=600
+        )
+        for space in (foreign, garden):
+            pl = mk_placed(space, "tomate", days_ago=77)
+            assert logged.post(self.URL, {"crop": pl.pk, "unit": "kg"}).status_code == 400
+        assert not HarvestEntry.objects.exists()

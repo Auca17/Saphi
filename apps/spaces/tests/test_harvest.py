@@ -107,7 +107,7 @@ class TestCreate:
     def test_bad_unit_rejected(self, logged, harvest_space, tomato):
         assert _post(logged, harvest_space, tomato, {"unit": "litros"}).status_code == 400
 
-    @pytest.mark.parametrize("amount", [0, -3, 100000])
+    @pytest.mark.parametrize("amount", [0, -3, 100000, float("nan")])
     def test_bad_amount_rejected(self, logged, harvest_space, tomato, amount):
         assert _post(logged, harvest_space, tomato, {"amount": amount}).status_code == 400
 

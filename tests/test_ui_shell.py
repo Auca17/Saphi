@@ -131,8 +131,8 @@ class TestSpaceCards:
     def test_card_shows_a_mini_plan_preview(self, logged, user):
         seed_example(user, Space.Kind.GARDEN)
         html = logged.get("/jardin/").content.decode()
-        assert 'class="space-thumb"' in html
-        thumb = html.split('class="space-thumb"', 1)[1]
+        assert 'class="plot-plan"' in html
+        thumb = html.split('class="plot-plan"', 1)[1]
         assert "<svg" in thumb.split("</a>", 1)[0]
         assert 'fill="var(--bed)"' in thumb
 
@@ -201,3 +201,38 @@ class TestLoginAndOnboarding:
         assert "@keyframes tap-dot" in css and "@keyframes tap-ring" in css
         # the reduced-motion block silences both
         assert ".coach.try .coach-light::before, .coach.try .coach-light::after" in css
+
+
+class TestDesktop:
+    """The wide layout: side panel, blurred leaves, three columns."""
+
+    def test_side_panel_has_brand_person_and_library(self, logged):
+        nav = logged.get("/inicio/").content.decode().split('<nav class="nav', 1)[1]
+        nav = nav.split("</nav>", 1)[0]
+        assert "nav-brand" in nav and 'class="nav-me"' in nav
+        assert 'href="/catalogo/"' in nav and 'href="/glosario/"' in nav
+
+    def test_side_panel_extras_stay_off_phones_and_the_plan(self):
+        css = CSS.read_text(encoding="utf-8")
+        assert ".nav-brand, .nav-me, .nav-more { display: none; }" in css
+        assert ".app:not(.sbx) .nav-more { display: flex;" in css
+
+    def test_leaves_ship_blurred_and_small(self):
+        # blurred before it ships: no filter runs behind the glass
+        assert Path("static/backdrop/leaves.webp").stat().st_size < 30_000
+
+    def test_home_shows_only_measured_weather(self, logged, user):
+        assert "Hoy afuera" not in logged.get("/inicio/").content.decode()
+        Forecast.objects.create(
+            zone=Zone.CAPITAL,
+            date=timezone.localdate(),
+            temperature_max_c=31.0,
+            temperature_min_c=18.0,
+            precipitation_mm=0.0,
+            wind_gusts_kmh=31.0,
+            humidity_min_pct=22.0,
+            weather_code=1,
+        )
+        html = logged.get("/inicio/").content.decode()
+        assert "Hoy afuera" in html and "31&nbsp;km/h" in html
+        assert "&nbsp;mm</span></span>" not in html  # no ET0 in this forecast

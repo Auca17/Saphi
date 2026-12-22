@@ -12,10 +12,11 @@ def _rules(css_file):
     return (STATIC / css_file).read_text(encoding="utf-8")
 
 
-def test_space_rows_are_styled_on_the_list_pages():
-    # Jardín/Cosecha lists do not load sandbox.css; .space-row rendered as a
-    # default blue underlined link when its rules lived there.
-    assert re.search(r"^\.space-row\s*\{", _rules("app.css"), re.M)
+def test_space_cards_are_styled_on_the_list_pages():
+    # Jardín/Cosecha do not load sandbox.css; their links rendered as default
+    # blue underlined text when the rules lived there.
+    for selector in (r"\.plot", r"\.bed-open", r"\.crop"):
+        assert re.search(rf"^{selector}\s*\{{", _rules("sections.css"), re.M), selector
 
 
 def test_todo_title_text_is_one_flex_item():

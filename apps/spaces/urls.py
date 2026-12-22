@@ -5,6 +5,7 @@ from django.urls import path
 from . import api, views
 
 urlpatterns = [
+    path("cosecha/anotar/", views.harvest_note, name="harvest-note"),
     path("cosecha/fechas/", views.planted_dates, name="planted-dates"),
     path("espacios/nuevo/", views.space_create, name="space-create"),
     path("espacios/ejemplo/<str:kind>/", views.space_example, name="space-example"),

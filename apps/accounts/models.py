@@ -81,6 +81,11 @@ class User(AbstractBaseUser, PermissionsMixin):
     def __str__(self):
         return self.email
 
+    @property
+    def handle(self):
+        """What the side menu calls the person: the email before the @."""
+        return self.email.partition("@")[0]
+
 
 class EmailLoginCode(models.Model):
     """A one-time 6-digit sign-in code for an email address.

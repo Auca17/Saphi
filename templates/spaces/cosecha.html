@@ -1,0 +1,214 @@
+{% extends "base.html" %}
+{% load i18n static art_tags %}
+
+{% block app_class %}has-nav{% endblock %}
+{% block view_class %} wide harvest-page{% endblock %}
+{% block title %}{{ page_title }} · Saphi{% endblock %}
+
+{% block extra_head %}
+<meta name="csrf" content="{{ csrf_token }}">
+<link rel="stylesheet" href="{% static 'css/share.css' %}">
+<link rel="stylesheet" href="{% static 'css/sections.css' %}">
+{% endblock %}
+
+{% block content %}
+<header class="topbar appbar page-top">
+  <div class="title-row"><h1>{{ page_title }}</h1></div>
+  {% if crop_total %}
+  <ul class="facts">
+    {% if ready_total %}<li class="good"><svg class="ic sm" aria-hidden="true"><use href="#i-basket"/></svg>{% blocktranslate count n=ready_total %}<b>{{ n }}</b> lista para cosechar{% plural %}<b>{{ n }}</b> listas para cosechar{% endblocktranslate %}</li>{% endif %}
+    <li><svg class="ic sm" aria-hidden="true"><use href="#i-sprout"/></svg>{% blocktranslate count n=crop_total %}<b>{{ n }}</b> cultivo{% plural %}<b>{{ n }}</b> cultivos{% endblocktranslate %}</li>
+  </ul>
+  {% with e=harvest_form.errors v=harvest_form.values %}
+  <details class="note-box"{% if e %} open{% endif %}>
+    <summary class="btn"><svg class="ic sm" aria-hidden="true"><use href="#i-plus"/></svg>{% translate "Anotar cosecha" %}</summary>
+    <form class="glass" method="post" action="{% url "harvest-note" %}">
+      {% csrf_token %}
+      <div class="field{% if e.crop %} invalid{% endif %}">
+        <label for="h-crop">{% translate "Qué cosechaste" %}</label>
+        <select id="h-crop" class="input" name="crop" required{% if e.crop %} aria-invalid="true" aria-describedby="h-crop-err"{% endif %}>
+          {% for t in timelines %}<optgroup label="{{ t.space.name }}">{% for r in t.rows %}<option value="{{ r.uid }}"{% if v.crop == r.uid|stringformat:"d" %} selected{% endif %}>{{ r.name }}</option>{% endfor %}</optgroup>{% endfor %}
+        </select>
+        {% if e.crop %}<p class="field-err" id="h-crop-err">{{ e.crop }}</p>{% endif %}
+      </div>
+      <div class="note-amount">
+        <div class="field{% if e.amount %} invalid{% endif %}">
+          <label for="h-amount">{% translate "Cuánto (opcional)" %}</label>
+          <input id="h-amount" name="amount" inputmode="decimal" autocomplete="off" value="{{ v.amount|default:"" }}"{% if e.amount %} aria-invalid="true" aria-describedby="h-amount-err"{% endif %}>
+        </div>
+        <div class="field">
+          <label for="h-unit">{% translate "Medida" %}</label>
+          <select id="h-unit" class="input" name="unit">{% for value, label in units %}<option value="{{ value }}"{% if v.unit == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+        </div>
+      </div>
+      {% if e.amount %}<p class="field-err" id="h-amount-err">{{ e.amount }}</p>{% endif %}
+      <div class="field{% if e.date %} invalid{% endif %}">
+        <label for="h-date">{% translate "Cuándo" %}</label>
+        <input id="h-date" type="date" name="date" max="{{ today|date:"Y-m-d" }}" value="{{ v.date|default:"" }}{% if not v.date %}{{ today|date:"Y-m-d" }}{% endif %}"{% if e.date %} aria-invalid="true" aria-describedby="h-date-err"{% endif %}>
+        {% if e.date %}<p class="field-err" id="h-date-err">{{ e.date }}</p>{% endif %}
+      </div>
+      <button class="btn primary" type="submit">{% translate "Guardar" %}</button>
+    </form>
+  </details>
+  {% endwith %}
+  {% endif %}
+</header>
+
+{% if upcoming %}
+<section class="section next-up" aria-labelledby="next-h">
+  <div class="section-head"><h2 id="next-h">{% translate "Lo próximo a cosechar" %}</h2></div>
+  <div class="next-list">
+    {% for r in upcoming %}
+    <a class="next-card{% if r.in_window %} ready{% endif %}" href="{% url "sandbox" r.space.pk %}?planta={{ r.uid }}" style="--c:{{ r.color }}">
+      <span class="next-art" aria-hidden="true">{% produce_icon r.art_key 64 %}</span>
+      <span class="next-text">
+        <b>{{ r.name }}</b>
+        {% if r.in_window %}<strong>{% translate "Lista para cosechar" %}</strong>
+        {% else %}<strong>{% blocktranslate count n=r.days_left %}Falta {{ n }} día{% plural %}Faltan {{ n }} días{% endblocktranslate %}</strong>{% endif %}
+        <span class="muted">{% if not r.in_window %}{% blocktranslate with d=r.ready_on|date:"j/n" %}Cerca del {{ d }}{% endblocktranslate %} · {% endif %}{{ r.space.name }}</span>
+      </span>
+    </a>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{% if asks %}
+<details class="ask-box">
+  <summary>
+    <svg class="ic" aria-hidden="true"><use href="#i-sprout"/></svg>
+    <span class="grow"><b>{% blocktranslate count n=asks|length %}Falta {{ n }} fecha de siembra{% plural %}Faltan {{ n }} fechas de siembra{% endblocktranslate %}</b>
+      <span>{% translate "Con la fecha te decimos cuándo cosechar." %}</span></span>
+    <svg class="ic sm" aria-hidden="true"><use href="#i-plus"/></svg>
+  </summary>
+  <form method="post" action="{% url "planted-dates" %}">
+    {% csrf_token %}
+    <p class="muted">{% translate "¿Cuándo la plantaste? Completá las que sepas; una fecha aproximada sirve." %}</p>
+    {% for r in asks %}
+    <div class="ask-row">
+      <label for="pl-{{ r.uid }}">{{ r.name }}{% if spaces|length > 1 %} <span class="faint">{{ r.space.name }}</span>{% endif %}</label>
+      <input id="pl-{{ r.uid }}" type="date" name="date-{{ r.uid }}" max="{{ today|date:"Y-m-d" }}">
+    </div>
+    {% endfor %}
+    <button class="btn primary" type="submit">{% translate "Guardar fechas" %}</button>
+  </form>
+</details>
+{% endif %}
+
+{% if spaces %}
+<div class="crop-cols">
+<section class="panel-col glass" aria-labelledby="beds-h">
+  <h2 id="beds-h">{% translate "Tus canteros" %}</h2>
+  {% for t in timelines %}{% with s=t.space %}
+  <article class="bed">
+    <header>
+      <a class="bed-open" href="{% url "sandbox" s.pk %}">
+        <span class="space-thumb" aria-hidden="true">{{ s.preview }}</span>
+        <span class="grow">
+          <b>{{ s.name }}</b>
+          <span class="muted">{{ s.dims_label }} · {% blocktranslate count n=s.plant_count %}{{ n }} planta{% plural %}{{ n }} plantas{% endblocktranslate %}</span>
+        </span>
+      </a>
+      <button class="icon-btn share-btn" data-share="{{ s.pk }}" aria-haspopup="dialog"
+        aria-label="{% blocktranslate with name=s.name %}Compartir {{ name }}{% endblocktranslate %}">
+        <svg class="ic" aria-hidden="true"><use href="#i-share"/></svg>
+      </button>
+    </header>
+    {% include "spaces/_space_state.html" %}
+    {% for r in t.rows %}
+    <a class="crop{% if r.in_window %} ready{% endif %}" href="{% url "sandbox" s.pk %}?planta={{ r.uid }}">
+      {% produce_icon r.art_key 40 %}
+      <span class="grow">
+        <span class="crop-name"><b>{{ r.name }}{% if r.count and r.count > 1 %} <span class="faint">×{{ r.count }}</span>{% endif %}</b>
+        <span class="muted">{% if r.ask_date %}{% translate "Falta la fecha de siembra" %}{% elif r.no_estimate %}{% translate "Sin fecha estimada" %}{% elif r.in_window %}{% translate "Lista para cosechar" %}{% elif r.past_window %}{% translate "Pasó la ventana" %}{% else %}{% blocktranslate count n=r.days_left %}Falta {{ n }} día{% plural %}Faltan {{ n }} días{% endblocktranslate %}{% endif %}</span></span>
+        {% if r.planted %}
+        <span class="tl-track" role="img"
+              aria-label="{% blocktranslate with name=r.name age=r.age dmin=r.days_min dmax=r.days_max %}{{ name }}: día {{ age }} de {{ dmin }} a {{ dmax }}{% endblocktranslate %}">
+          <i class="tl-window" style="left:{{ r.window_start_pct|stringformat:".1f" }}%;width:{{ r.window_width_pct|stringformat:".1f" }}%"></i>
+          <i class="tl-fill{% if r.in_window %} ready{% endif %}" style="width:{{ r.today_pct|stringformat:".1f" }}%"></i>
+          {% for e in r.entries %}<i class="tl-dot" style="left:{{ e.pct|stringformat:".1f" }}%"></i>{% endfor %}
+        </span>
+        {% endif %}
+      </span>
+    </a>
+    {% endfor %}
+    {% if t.summary %}
+    <div class="tl-sum">
+      <h3>{% translate "Cosechas esta temporada" %}</h3>
+      {% for x in t.summary %}
+        <p>{{ x.name }}: {{ x.parts|join:" · " }}{% if x.uncounted %}
+          {% blocktranslate count n=x.uncounted %} (+{{ n }} registro sin cantidad){% plural %} (+{{ n }} registros sin cantidad){% endblocktranslate %}{% endif %}</p>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </article>
+  {% endwith %}{% endfor %}
+</section>
+
+{% if crop_total %}
+<section class="panel-col glass" id="calendario" aria-labelledby="cal-h">
+  <header class="cal-head">
+    <h2 id="cal-h">{% translate "Calendario de cosecha" %}</h2>
+    <nav aria-label="{% translate "Meses del calendario" %}">
+      <a class="icon-btn" href="?desde={{ calendar.prev|date:"Y-m" }}" hx-get="?desde={{ calendar.prev|date:"Y-m" }}" hx-select="#calendario" hx-target="#calendario" hx-swap="outerHTML" aria-label="{% translate "Mes anterior" %}"><svg class="ic back" aria-hidden="true"><use href="#i-chev"/></svg></a>
+      <a class="icon-btn" href="?desde={{ calendar.next|date:"Y-m" }}" hx-get="?desde={{ calendar.next|date:"Y-m" }}" hx-select="#calendario" hx-target="#calendario" hx-swap="outerHTML" aria-label="{% translate "Mes siguiente" %}"><svg class="ic fwd" aria-hidden="true"><use href="#i-chev"/></svg></a>
+    </nav>
+  </header>
+  <div class="cal">
+    <div class="cal-months" aria-hidden="true">{% for m in calendar.months %}<span style="left:{{ m.left|stringformat:".1f" }}%"><b>{{ m.first|date:"F"|capfirst }}</b><abbr>{{ m.first|date:"M"|capfirst }}</abbr></span>{% endfor %}</div>
+    {% for m in calendar.months %}{% if not forloop.first %}<i class="cal-line" style="left:{{ m.left|stringformat:".1f" }}%"></i>{% endif %}{% endfor %}
+    {% if calendar.today is not None %}<i class="cal-today" style="left:{{ calendar.today|stringformat:".1f" }}%"><span>{% translate "Hoy" %}</span></i>{% endif %}
+    {% if calendar.bars %}
+    <ul>
+      {% for b in calendar.bars %}
+      <li>
+        <a href="{% url "sandbox" b.space.pk %}?planta={{ b.uid }}" class="cal-bar {{ b.fit }}{% if b.flip %} flip{% endif %}{% if b.cut_start %} cut-l{% endif %}{% if b.cut_end %} cut-r{% endif %}" style="--c:{{ b.color }};--l:{{ b.left|stringformat:".1f" }}%;--w:{{ b.width|stringformat:".1f" }}%;--r:{{ b.offset|stringformat:".1f" }}%">
+          {% produce_icon b.art_key 36 %}<span class="cal-label"><b>{{ b.name }}</b> <span class="muted">{% if b.in_window %}{% blocktranslate with d=b.closes|date:"j/n" %}Lista, hasta el {{ d }}{% endblocktranslate %}{% else %}{% blocktranslate with d=b.opens|date:"j/n" f=b.closes|date:"j/n" %}{{ d }} al {{ f }}{% endblocktranslate %}{% endif %}</span></span>
+        </a>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="muted cal-none">{% if asks and not upcoming %}{% translate "Con la fecha de siembra, acá vas a ver cuándo se cosecha cada cosa." %}{% else %}{% translate "En estos meses no hay cosechas previstas." %}{% endif %}</p>
+    {% endif %}
+  </div>
+  {% if sow %}
+  <div class="sow-now">
+    <h3>{% blocktranslate with m=today|date:"F" %}Para sembrar en {{ m }}{% endblocktranslate %}</h3>
+    <div class="sow-chips">{% for p in sow %}<a href="{% url "plant-detail" p.slug %}">{% produce_icon p.art_key 28 %}{{ p.name }}</a>{% endfor %}</div>
+  </div>
+  {% endif %}
+</section>
+
+<section class="panel-col glass" aria-labelledby="past-h">
+  <h2 id="past-h">{% translate "Lo que cosechaste" %}</h2>
+  {% if recent %}
+  <ul class="past">
+    {% for e in recent %}
+    <li>{% produce_icon e.placement.plant.art_key 36 %}<span class="grow"><b>{{ e.placement.plant.name }}</b>{% if e.amount %}<span class="muted">{{ e.amount|floatformat }} {{ e.get_unit_display }}</span>{% endif %}</span><time class="muted" datetime="{{ e.date|date:"Y-m-d" }}">{{ e.date|date:"j M"|lower }}</time></li>
+    {% endfor %}
+  </ul>
+  {% if by_month %}
+  <h3>{% translate "Cosechas por mes" %}</h3>
+  <ol class="months">
+    {% for m in by_month %}<li><span class="num">{{ m.n|default:"" }}</span><i style="height:{{ m.pct }}%"></i><span class="muted">{{ m.month|date:"M"|lower }}</span><span class="visually-hidden">: {{ m.n }}</span></li>{% endfor %}
+  </ol>
+  {% endif %}
+  {% else %}
+  <p class="muted">{% translate "Todavía no anotaste ninguna. Cuando saques la primera, tocá “Anotar cosecha”." %}</p>
+  {% endif %}
+</section>
+{% endif %}
+</div>
+{% else %}
+{% include "spaces/_empty.html" %}
+{% endif %}
+
+{% include "spaces/_new_space.html" %}
+{% endblock %}
+
+{% block nav %}{% include "partials/nav.html" %}{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'js/share.js' %}" defer></script>
+{% endblock %}

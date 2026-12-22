@@ -17,6 +17,8 @@ SHELL_STATIC = (
     "css/fonts.css",
     "css/app.css",
     "css/sandbox.css",
+    "css/sections.css",
+    "backdrop/leaves.webp",
     "vendor/htmx.min.js",
     "js/sandbox.js",
     "css/catalog.css",

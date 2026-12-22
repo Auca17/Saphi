@@ -244,8 +244,6 @@ p { margin: 0; }
 .search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; }
 input::placeholder { color: var(--ink-3); opacity: 1; }
 .search input::placeholder { color: var(--ink-3); }
-.space-row { width: 100%; box-sizing: border-box; text-align: left; text-decoration: none; color: inherit; }
-.space-row:hover { background: var(--line); }
 /* a live miniature of the plan — same bed/pot/footprint grammar as the
    sandbox, themed by the tokens' CSS vars */
 .space-thumb {
@@ -712,10 +710,10 @@ details.field.disclose[open] > summary.disclose-sum { grid-column: 1 / -1; }
 
 /* press feedback for every tappable control: a 100 ms squeeze, plus a
    quiet background on rows that are links (hover devices only) */
-:where(button, a.link, .btn, a.icon-btn, a.chip, .nav a, a.fday, .sow a, a.space-row, .more-btn, .home-space a, summary, label.consent, .seg a) {
+:where(button, a.link, .btn, a.icon-btn, a.chip, .nav a, a.fday, .sow a, .more-btn, .home-space a, summary, label.consent, .seg a) {
   transition: transform .1s var(--ease), background-color .15s, color .15s;
 }
-:where(button, a.link, .btn, a.icon-btn, a.chip, .nav a, a.fday, .sow a, a.space-row, .more-btn, .home-space a, summary, label.consent, .seg a):active:not(:disabled) { transform: scale(.96); }
+:where(button, a.link, .btn, a.icon-btn, a.chip, .nav a, a.fday, .sow a, .more-btn, .home-space a, summary, label.consent, .seg a):active:not(:disabled) { transform: scale(.96); }
 @media (hover: hover) {
   .stg > .row:hover, .done-list > .row:hover, .more-btn:hover, .sow a:hover { background: color-mix(in srgb, var(--line) 70%, transparent); }
 }
@@ -726,15 +724,6 @@ details.field.disclose[open] > summary.disclose-sum { grid-column: 1 / -1; }
 }
 
 /* harvest timeline (Cosecha tab, ports the prototype's .tl/.bar idea) */
-.tl-space { font-size: 15px; }
-.tl-row { display: flex; gap: 12px; align-items: flex-start; }
-.tl-row + .tl-row { border-top: 1px solid var(--line); padding-top: 12px; }
-.tl-art { width: 36px; flex: none; margin-top: 2px; }
-.tl-art svg { display: block; }
-.tl-swatch { margin-top: 10px; }
-.tl-row .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-.tl-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-.tl-head h3 { font-size: 14px; }
 .tl-track { position: relative; height: 8px; border-radius: 4px; background: var(--line); margin-top: 4px; }
 .tl-window { position: absolute; top: 0; bottom: 0; border-radius: 4px;
   background: color-mix(in srgb, var(--soil) 32%, transparent); }
@@ -747,8 +736,6 @@ details.field.disclose[open] > summary.disclose-sum { grid-column: 1 / -1; }
 /* "Lista para cosechar" reads as a plain pill — no pulsing halo */
 .tl-dot { position: absolute; top: -4px; width: 8px; height: 8px; margin-left: -6px;
   border-radius: 50%; background: var(--soil); border: 2px solid var(--paper); }
-.tl-today { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px;
-  background: var(--ink); border-radius: 1px; }
 /* Cosecha: what to pick next, then one notice for the missing dates */
 .next-list { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
 .next-card { display: flex; align-items: center; gap: 14px; padding: 12px 16px 12px 12px; border-radius: 22px; text-decoration: none; color: inherit; background: color-mix(in srgb, var(--c) 12%, var(--paper-2)); }
@@ -774,10 +761,8 @@ details.field.disclose[open] > summary.disclose-sum { grid-column: 1 / -1; }
 .ask-row input { height: 44px; padding: 0 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); }
 .ask-box .btn { align-self: flex-start; }
 .space-state { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 14px; color: var(--ink-2); }
-.space-row > .ic { transform: rotate(-90deg); }
-@media (max-width: 359px) { .space-row > .ic { display: none; } }
-.space-row .space-state.warn { color: var(--warn); }
-.space-row .space-state.good { color: var(--good); }
+.space-state.warn { color: var(--warn); }
+.space-state.good { color: var(--good); }
 .tl-sum { border-top: 1px solid var(--line); padding-top: 10px; }
 .tl-sum h3 { font-size: 13px; color: var(--ink-2); }
 .tl-sum p { font-size: 14px; margin-top: 4px; }
@@ -950,23 +935,8 @@ a.fday { transition: background-color .15s, transform .1s var(--ease); }
   /* the dock already says where you are */
   .has-nav ~ .mini-bar, .has-nav .mini-bar { display: none; }
 
-  .home { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 28px 32px; align-items: start; }
-  .home > .appbar { grid-column: 1 / -1; }
   .home-col { gap: 28px; }
-  /* with room to spare the spaces wrap: no sideways scroll with a mouse */
-  .home-spaces, .home-spaces:has(> :only-child) { grid-auto-flow: row; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); overflow: visible; }
-  .home .sow { flex-wrap: wrap; overflow: visible; }
-  .home .hs-thumb { height: 180px; }
-  .me-page > .level p { margin-top: 8px; }
 
-  /* spaces: wide cards with a plan you can actually read */
-  .space-list.panel { background: none; border: 0; box-shadow: none; padding: 0; -webkit-backdrop-filter: none; backdrop-filter: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 16px; }
-  .space-list .space-card { border-radius: var(--r-lg); background: var(--glass); border: 1px solid var(--glass-edge); box-shadow: var(--shadow); }
-  .space-list .space-row { height: 100%; gap: 20px; padding: 14px 64px 14px 14px; border-radius: inherit; }
-  .space-list .space-row > .ic { display: none; }
-  .space-list .space-thumb { width: 180px; height: 150px; padding: 8px; }
-  .space-list > :only-child .space-thumb { width: 300px; height: 210px; }
-  .space-list h2 { font-family: var(--f-display); font-size: 21px; font-weight: 650; }
   .wide > .disclose > form { width: 100%; max-width: 640px; margin-inline: auto; }
 
   /* the day sheet is a centred dialog: same content, no phone gesture */
@@ -980,14 +950,42 @@ a.fday { transition: background-color .15s, transform .1s var(--ease); }
   #day-sheet .grab { display: none; }
   #day-sheet .sheet-body { padding: 22px 24px 26px; }
 }
-/* wide enough for the dock to sit in the margin: center on the window */
-@media (width >= 1330px) { .app.has-nav:not(.sbx) { padding-right: var(--rail); } }
+/* leaves out of focus behind the glass: one small picture, blurred before
+   it ships, mirrored for the right corner */
+.nav-brand, .nav-me, .nav-more { display: none; }
+@media (width >= 900px) {
+  .app.has-nav::before, .app.has-nav::after {
+    content: ""; position: fixed; z-index: -1; pointer-events: none; bottom: -40px; width: min(38vw, 560px); aspect-ratio: 525 / 570;
+    background: url("../backdrop/leaves.webp") 0 100% / contain no-repeat; opacity: .42;
+  }
+  .app.has-nav::before { left: -30px; }
+  .app.has-nav::after { right: -30px; transform: scaleX(-1); opacity: .3; }
+  :root[data-mode="day"] .app.has-nav::before { opacity: .34; }
+  :root[data-mode="day"] .app.has-nav::after { opacity: .24; }
+}
+/* room for a side panel: brand, person, the four tabs, the library */
+@media (width >= 1200px) {
+  .app.has-nav:not(.sbx) { --rail: 262px; }
+  .has-nav:not(.sbx) .screens { max-width: 1560px; padding: 34px 34px 56px; }
+  .app:not(.sbx) .nav, .app:not(.sbx):has(.sheet.open) .nav {
+    inset: 18px auto 18px 18px; width: 232px; transform: none;
+    display: flex; flex-direction: column; gap: 6px; padding: 18px 14px 14px; border-radius: 26px; background: var(--glass);
+  }
+  .app:not(.sbx) .nav a { flex-direction: row; justify-content: flex-start; gap: 12px; min-height: 48px; padding: 0 14px; font-size: 16px; border-radius: 15px; }
+  .app:not(.sbx) .navpill { border-radius: 15px; border: 1px solid color-mix(in srgb, var(--leaf) 45%, transparent); }
+  .app:not(.sbx) .nav-brand { display: flex; align-items: center; gap: 10px; padding: 2px 10px 16px; font-family: var(--f-display); font-size: 24px; font-weight: 650; letter-spacing: -.02em; }
+  .nav-brand .ic { width: 30px; height: 30px; color: var(--leaf); }
+  .app:not(.sbx) .nav-me { display: flex; align-items: center; gap: 10px; min-width: 0; margin-bottom: 10px; padding: 14px 10px; border-block: 1px solid var(--line); }
+  .nav-me span { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--forest); color: var(--forest-ink); font-weight: 700; }
+  .nav-me b { min-width: 0; max-height: 2.9em; overflow: hidden; overflow-wrap: anywhere; font-weight: 600; }
+  .app:not(.sbx) .nav-more { display: flex; flex-direction: column; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--line); }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .check.just, .check.just path, .done-moment, .done-moment.show .ring, .done-moment.show path,
   .spark, .toast, .mini-bar, .view.enter .stg > *, .appbar h1, .field.nudge { animation: none !important; transition: none !important; }
   .spark { display: none; }
-  :where(button, a.link, .btn, a.icon-btn, a.chip, .nav a, a.fday, .sow a, a.space-row, .more-btn, .home-space a, summary, label.consent, .seg a):active:not(:disabled) { transform: none; }
+  :where(button, a.link, .btn, a.icon-btn, a.chip, .nav a, a.fday, .sow a, .more-btn, .home-space a, summary, label.consent, .seg a):active:not(:disabled) { transform: none; }
 }
 
 /* Day sheet: air humidity in plain words (demo-v4 S6). */

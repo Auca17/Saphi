@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% load i18n static art_tags %}
+
+{% block app_class %}has-nav{% endblock %}
+{% block view_class %} wide garden-page{% endblock %}
+{% block title %}{{ page_title }} · Saphi{% endblock %}
+
+{% block extra_head %}
+<meta name="csrf" content="{{ csrf_token }}">
+<link rel="stylesheet" href="{% static 'css/share.css' %}">
+<link rel="stylesheet" href="{% static 'css/sections.css' %}">
+{% endblock %}
+
+{% block content %}
+<header class="topbar appbar page-top">
+  <div class="title-row"><h1>{{ page_title }}</h1></div>
+  {% if spaces %}
+  <ul class="facts">
+    <li><svg class="ic sm" aria-hidden="true"><use href="#i-ruler"/></svg>{% blocktranslate count n=spaces|length %}<b>{{ n }}</b> espacio{% plural %}<b>{{ n }}</b> espacios{% endblocktranslate %}</li>
+    <li><svg class="ic sm" aria-hidden="true"><use href="#i-sprout"/></svg>{% blocktranslate count n=plant_total %}<b>{{ n }}</b> planta{% plural %}<b>{{ n }}</b> plantas{% endblocktranslate %}</li>
+    {% if review_total %}<li class="warn"><svg class="ic sm" aria-hidden="true"><use href="#i-alert"/></svg>{% blocktranslate with n=review_total %}<b>{{ n }}</b> para revisar{% endblocktranslate %}</li>{% endif %}
+    <li class="desk"><b>{{ area_total|floatformat }}</b> m²</li>
+  </ul>
+  {% endif %}
+</header>
+
+{% if spaces %}
+<div class="plots{% if spaces|length == 1 %} one{% endif %}">
+  {% for s in spaces %}
+  <article class="plot glass">
+    <header>
+      <div class="grow">
+        <h2><a href="{% url "sandbox" s.pk %}">{{ s.name }}</a></h2>
+        <p class="muted">{{ s.dims_label }} · {% blocktranslate count n=s.plant_count %}{{ n }} planta{% plural %}{{ n }} plantas{% endblocktranslate %}</p>
+        {% include "spaces/_space_state.html" %}
+      </div>
+      <button class="icon-btn share-btn" data-share="{{ s.pk }}" aria-haspopup="dialog"
+        aria-label="{% blocktranslate with name=s.name %}Compartir {{ name }}{% endblocktranslate %}">
+        <svg class="ic" aria-hidden="true"><use href="#i-share"/></svg>
+      </button>
+    </header>
+    <a class="plot-plan" href="{% url "sandbox" s.pk %}" tabindex="-1" aria-hidden="true">{{ s.preview }}</a>
+    <footer>
+      <a class="btn" href="{% url "sandbox" s.pk %}"><svg class="ic sm" aria-hidden="true"><use href="#i-ruler"/></svg>{% translate "Abrir plano" %}</a>
+      <a class="btn" href="{% url "sandbox" s.pk %}?vista=raices"><svg class="ic sm" aria-hidden="true"><use href="#i-sprout"/></svg>{% translate "Ver raíces" %}</a>
+    </footer>
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+{% include "spaces/_empty.html" %}
+{% endif %}
+
+{% include "spaces/_new_space.html" %}
+{% endblock %}
+
+{% block nav %}{% include "partials/nav.html" %}{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'js/share.js' %}" defer></script>
+{% endblock %}

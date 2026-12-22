@@ -1,0 +1,55 @@
+{% load i18n %}
+{% comment %}The space form: closed until asked for, open again on errors.{% endcomment %}
+{% with e=form.errors v=form.values %}
+<details class="section disclose"{% if e %} open{% endif %}>
+  <summary class="disclose-sum"><svg class="ic sm" aria-hidden="true"><use href="#i-plus"/></svg>{% translate "Otro espacio" %}</summary>
+  {% comment %}S1: limits live here once — data-min/data-max drive the
+  instant check in app.js, the server (apps/spaces/validation.py) re-checks
+  and re-renders this same form with the message under the bad field.{% endcomment %}
+  <form class="panel glass sheet-panel" method="post" action="{% url "space-create" %}" data-validate novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="kind" value="{{ kind }}">
+    {% if e %}<p class="form-alert" role="alert"><svg class="ic sm" aria-hidden="true"><use href="#i-alert"/></svg>{% translate "Revisá lo marcado y probá de nuevo." %}</p>{% endif %}
+    <div class="form">
+      <div class="field full{% if e.name %} invalid{% endif %}">
+        <label for="f-name">{% translate "Nombre" %}</label>
+        <input id="f-name" name="name" maxlength="60" value="{{ v.name|default:"" }}" placeholder="{% if kind == "garden" %}Frente de casa{% else %}Cantero del fondo{% endif %}" required data-msg="{% translate "Poné un nombre para el espacio." %}"{% if e.name %} aria-invalid="true" aria-describedby="f-name-err" autofocus{% endif %}>
+        <p class="field-err" id="f-name-err"{% if not e.name %} hidden{% endif %}>{{ e.name }}</p>
+      </div>
+      <div class="field{% if e.w_m %} invalid{% endif %}">
+        <label for="f-w">{% translate "Ancho (m)" %}</label>
+        <input id="f-w" name="w_m" inputmode="decimal" value="{{ v.w_m|default:"" }}" placeholder="3,5" required data-min="0.3" data-max="100" data-msg="{% translate "Tiene que medir entre 0,3 y 100 m." %}"{% if e.w_m %} aria-invalid="true" aria-describedby="f-w-err"{% if not e.name %} autofocus{% endif %}{% endif %}>
+        <span class="hint">{{ hint_side }}</span>
+        <p class="field-err" id="f-w-err"{% if not e.w_m %} hidden{% endif %}>{{ e.w_m }}</p>
+      </div>
+      <div class="field{% if e.l_m %} invalid{% endif %}">
+        <label for="f-l">{% translate "Largo (m)" %}</label>
+        <input id="f-l" name="l_m" inputmode="decimal" value="{{ v.l_m|default:"" }}" placeholder="6" required data-min="0.3" data-max="100" data-msg="{% translate "Tiene que medir entre 0,3 y 100 m." %}"{% if e.l_m %} aria-invalid="true" aria-describedby="f-l-err"{% if not e.name and not e.w_m %} autofocus{% endif %}{% endif %}>
+        <span class="hint">{{ hint_side }}</span>
+        <p class="field-err" id="f-l-err"{% if not e.l_m %} hidden{% endif %}>{{ e.l_m }}</p>
+      </div>
+      <details class="field full disclose"{% if e.depth_cm %} open{% endif %}>
+        <summary class="disclose-sum">{% translate "Más datos" %}</summary>
+        <div class="field{% if e.depth_cm %} invalid{% endif %}">
+          <label for="f-d">{% translate "Profundidad de tierra (cm, opcional)" %}</label>
+          <input id="f-d" name="depth_cm" inputmode="numeric" value="{{ v.depth_cm|default:"" }}" placeholder="40" data-min="1" data-max="300" data-int data-msg="{% translate "La profundidad va de 1 a 300 cm." %}"{% if e.depth_cm %} aria-invalid="true" aria-describedby="f-d-err"{% if not e.name and not e.w_m and not e.l_m %} autofocus{% endif %}{% endif %}>
+          <span class="hint">{{ hint_depth }}. {% translate "Sirve para canteros elevados y macetas." %}</span>
+          <p class="field-err" id="f-d-err"{% if not e.depth_cm %} hidden{% endif %}>{{ e.depth_cm }}</p>
+        </div>
+        <div class="field">
+          <label for="f-o">{% translate "Orientación (opcional)" %}</label>
+          <select class="input" id="f-o" name="orientation">
+            <option value="">{% translate "No sé / no importa" %}</option>
+            <option value="0">{% translate "El borde de arriba mira al norte" %}</option>
+            <option value="90">{% translate "El borde de arriba mira al este" %}</option>
+            <option value="180">{% translate "El borde de arriba mira al sur" %}</option>
+            <option value="270">{% translate "El borde de arriba mira al oeste" %}</option>
+          </select>
+          <span class="hint">{% translate "Con la orientación Saphi calcula mejor las sombras." %}</span>
+        </div>
+      </details>
+    </div>
+    <button class="btn primary" type="submit"><svg class="ic sm" aria-hidden="true"><use href="#i-plus"/></svg>{% translate "Crear espacio" %}</button>
+  </form>
+</details>
+{% endwith %}
