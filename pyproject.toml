@@ -44,6 +44,7 @@ ignore = [
 "**/tests/**" = ["S", "T20"]
 "**/migrations/**" = ["E501"]
 "scripts/**" = ["T20"]
+"scripts/build_produce.py" = ["E501"] # path data
 "apps/catalog/seed_glossary.py" = ["E501"] # prose definitions, not code
 
 [tool.pytest.ini_options]

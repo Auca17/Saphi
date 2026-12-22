@@ -7,7 +7,13 @@
 {% plant_roots "daucus-carota" %}          (stage optional)
 """
 
+from functools import cache
+from pathlib import Path
+
 from django import template
+from django.conf import settings
+from django.templatetags.static import static
+from django.utils.html import format_html
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext
 
@@ -21,6 +27,7 @@ from saphi_art import (
     sow_strip_svg,
 )
 from saphi_art import stage_label as _stage_label
+from saphi_art.descriptors import SPECIES
 
 register = template.Library()
 
@@ -37,6 +44,28 @@ def plant_art(species_key: str, stage: str, size: int = 96, crop: bool = False) 
     if crop:
         return _safe(plant_thumb_svg(species_key, stage, size=size))
     return _safe(plant_svg(species_key, stage, size=size))
+
+
+@cache
+def _produce() -> frozenset[str]:
+    """Species with a produce icon (static/produce, scripts/build_produce.py)."""
+    return frozenset(p.stem for p in (Path(settings.BASE_DIR) / "static/produce").glob("*.svg"))
+
+
+@register.simple_tag
+def produce_icon(species_key: str, size: int = 40) -> str:
+    """What you pick from a crop (a tomato, not the tomato plant); any other
+    species keeps its plant drawing. Decorative: the name is always beside it."""
+    if species_key in _produce():
+        return format_html(
+            '<img class="produce" src="{}" width="{}" height="{}" alt="" loading="lazy">',
+            static(f"produce/{species_key}.svg"),
+            size,
+            size,
+        )
+    if species_key in SPECIES:
+        return _safe(plant_thumb_svg(species_key, "fruto", size=size))
+    return ""
 
 
 @register.simple_tag
