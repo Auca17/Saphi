@@ -59,7 +59,8 @@
 
 <section class="section" id="ajustes" aria-labelledby="set-h">
   <div class="section-head"><h2 id="set-h">{% translate "Ajustes" %}</h2></div>
-  <div class="panel glass">
+  <div class="set-groups">
+  <div class="panel glass set-group">
     {% comment %}S5: dark is the app default; the choice lives in
     localStorage "saphi-mode" (read before first paint in base.html), so
     the control only works with JS and stays hidden without it.{% endcomment %}
@@ -102,6 +103,8 @@
       </div>
       <p class="faint">{% translate "Un paseo corto por tu plano." %}</p>
     </div>
+  </div>
+  <div class="panel glass set-group">
     <div class="setting">
       <div class="between"><h3>{% translate "Email" %}</h3><span class="muted">{{ request.user.email }}</span></div>
     </div>
@@ -119,14 +122,17 @@
         <button type="submit" class="btn">{% translate "Cerrar sesión" %}</button>
       </form>
     </div>
-    <div class="setting danger-zone">
-      <div class="between">
-        <h3>{% translate "Borrar mi cuenta" %}</h3>
-        <a class="btn danger" href="{% url "perfil-borrar" %}">{% translate "Borrar mi cuenta" %}</a>
-      </div>
-      <p class="faint">{% translate "Se borran tu cuenta, tus espacios y tus plantas. No hay vuelta atrás." %}</p>
-    </div>
   </div>
+  </div>
+</section>
+
+{% comment %}Kept away from everyday settings, last on the page.{% endcomment %}
+<section class="danger-zone" aria-labelledby="del-h">
+  <div>
+    <h2 id="del-h">{% translate "Borrar mi cuenta" %}</h2>
+    <p class="muted">{% translate "Se borran tu cuenta, tus espacios y tus plantas. No hay vuelta atrás." %}</p>
+  </div>
+  <a class="btn danger" href="{% url "perfil-borrar" %}">{% translate "Borrar mi cuenta" %}</a>
 </section>
 {% endblock %}
 

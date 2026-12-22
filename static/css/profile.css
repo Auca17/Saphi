@@ -121,7 +121,15 @@
 .setting { display: flex; flex-direction: column; gap: 8px; padding: 12px 10px; }
 .setting + .setting { border-top: 1px solid var(--line); }
 .setting .between { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-.setting.danger-zone h3 { color: var(--crit); }
+.set-groups { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.set-groups .between { flex-wrap: wrap; }
+.danger-zone { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin-top: 28px; padding: 20px 10px 0; border-top: 1px solid var(--line); }
+.danger-zone h2 { font-size: 16px; }
+@media (width >= 900px) {
+  .set-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .me-page .herb { grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); }
+  .me-page { gap: 32px; }
+}
 .zone-form { display: flex; gap: 8px; }
 .zone-form select { flex: 1; min-width: 0; height: 44px; padding: 0 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); }
 .btn.danger { color: var(--crit); background: var(--crit-bg); }

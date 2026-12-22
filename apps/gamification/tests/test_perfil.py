@@ -145,3 +145,9 @@ class TestSettings:
         assert 'href="/perfil/borrar/"' in html
         assert "Descargar mis datos" in html
         assert "Borrar mi cuenta" in html
+
+    def test_deleting_the_account_sits_apart_at_the_end(self, logged_client):
+        html = logged_client.get("/perfil/").content.decode()
+        assert html.index('id="coll-h"') < html.index('id="set-h"') < html.index("Cerrar sesión")
+        assert html.index("Cerrar sesión") < html.index('class="danger-zone"')
+        assert html.count('href="/perfil/borrar/"') == 1
