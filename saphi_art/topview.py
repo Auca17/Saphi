@@ -163,6 +163,11 @@ _TOP_PATHS = {
     "heart": "M0 0Q-3-1-6.4-2.4L-4.6-5.4-7.2-8.6-3.6-9Q-2.4-12.6 0-14Q2.4-12.6 3.6-9"
     "L7.2-8.6 4.6-5.4 6.4-2.4Q3-1 0 0Z",
     "pair": "M0 0Q-4.6-.6-5-3.6Q-4.6-6.6-1.4-5.4L-.4-2.6ZM0 0Q4.6-.6 5-3.6Q4.6-6.6 1.4-5.4L.4-2.6Z",
+    # a broad squash leaf with five round lobes; a potato leaf: a big end
+    # leaflet over a pair of smaller ones
+    "squash": "M0 0Q-4-1-7-3.6L-5.4-6-8-9.6-4.4-10.4Q-3-14.6 0-15Q3-14.6 4.4-10.4L8-9.6 5.4-6"
+    " 7-3.6Q4-1 0 0Z",
+    "potato": "M0 0L-.5-9Q-6-13 0-18Q6-13 .5-9ZM0-4Q-3-9-7-8Q-5-3 0-4ZM0-4Q3-9 7-8Q5-3 0-4Z",
     # a fine frond: a midrib with four pairs of pinnae, drawn as a stroke
     "feathery": "M0 0V-18M0-3-3-6M0-3 3-6M0-7-3-10M0-7 3-10M0-11-2.4-14M0-11 2.4-14M0-14-1.8-17"
     "M0-14 1.8-17",
@@ -179,6 +184,8 @@ _LEAF_LEN.update(
         "chard": 17.6,
         "heart": 14,
         "pair": 6,
+        "squash": 15,
+        "potato": 18,
     }
 )
 
@@ -289,6 +296,10 @@ def _accents(sp: Species, stage: str) -> str:
     shoulder of a root crop peeking out of the soil at its center."""
     if sp.key in _ACCENTS_BY_KEY:
         return _ACCENTS_BY_KEY[sp.key](sp, stage)
+    return _default_accents(sp, stage)
+
+
+def _default_accents(sp: Species, stage: str) -> str:
     color = _accent_color(sp, stage)
     if color is None:
         return ""
@@ -881,6 +892,65 @@ def _staked(sp: Species) -> str:
     return outer + inner + stake
 
 
+def _bush_squash(sp: Species) -> str:
+    """Zapallito de tronco: a bush, not a runner — broad leaves on visible
+    stalks all around one crown, with the fruit sitting next to it."""
+    stalk = "".join(
+        f"M{N(_C)} {N(_C)}L{N(_C + 15 * math.cos(a))} {N(_C + 15 * math.sin(a))}"
+        for a in (math.radians(k * 72 - 90) for k in range(5))
+    )
+    return (
+        f'<path d="{stalk}" fill="none" stroke="{_shade(sp.leaf_color, 1.35)}" stroke-width="1.6"/>'
+        + _ring(sp, 5, 14, 0.98, "bs1", shape="squash", a0=54, tone=0.88)
+        + _ring(sp, 5, 4, 0.66, "bs2", shape="squash", a0=36, tone=1.14)
+    )
+
+
+def _bush_squash_accents(sp: Species, stage: str) -> str:
+    """Flowers open between the leaves; the round fruits grow
+    against the crown, never loose on the soil."""
+    if stage != "fruto":
+        return _default_accents(sp, stage)
+    rim, lit = _shade(sp.fruit_color, 0.5), _shade(sp.fruit_color, 1.65)
+    out = ""
+    for deg in (20, 140, 260):
+        a = math.radians(deg)
+        x, y = _C + 7 * math.cos(a), _C + 7 * math.sin(a)
+        out += (
+            f'<circle cx="{N(x)}" cy="{N(y)}" r="4.7" fill="{_shade(sp.fruit_color, 1.25)}"'
+            f' stroke="{rim}" stroke-width=".7"/>'
+            f'<circle cx="{N(x - 1.6)}" cy="{N(y - 1.8)}" r="1.4" fill="{lit}"/>'
+            f'<circle cx="{N(x + 0.6)}" cy="{N(y + 0.6)}" r=".9" fill="{rim}"/>'
+        )
+    return out
+
+
+def _potato(sp: Species) -> str:
+    """Potato: compound leaves arching out of the hill, younger ones on top."""
+    return (
+        _disc(_C, _C, 13, _shade(sp.leaf_color, 0.62))
+        + _ring(sp, 7, 8, 1.2, "po1", shape="potato", tone=0.86)
+        + _ring(sp, 5, 5, 0.95, "po2", shape="ovate", a0=26, tone=0.98)
+        + _ring(sp, 4, 0, 0.72, "po3", shape="ovate", tone=1.14)
+    )
+
+
+def _potato_accents(sp: Species, stage: str) -> str:
+    """Small tubers showing at the edge of the hill at harvest."""
+    if stage != "fruto":
+        return _default_accents(sp, stage)
+    rim = _shade(sp.fruit_color, 0.6)
+    out = ""
+    for deg, r in ((35, 20), (62, 23), (170, 21), (290, 22)):
+        a = math.radians(deg)
+        x, y = _C + r * math.cos(a), _C + r * math.sin(a)
+        out += (
+            f'<ellipse cx="{N(x)}" cy="{N(y)}" rx="4.2" ry="3" fill="{sp.fruit_color}"'
+            f' stroke="{rim}" stroke-width=".6" transform="rotate({deg + 70} {N(x)} {N(y)})"/>'
+        )
+    return out
+
+
 def _corn(sp: Species) -> str:
     """Maize from above: two ranks of long ribbon blades (corn leaves
     alternate on opposite sides of the stalk, so from above they make a
@@ -966,6 +1036,8 @@ _TOP_KIND = {
     "pisum-sativum": "peas",
     "cucumis-sativus": "cucumber",
     "zea-mays": "corn",
+    "cucurbita-pepo": "bush-squash",
+    "solanum-tuberosum": "potato",
 }
 
 
@@ -1023,6 +1095,8 @@ _DRAWERS = {
     "peas": _peas,
     "cucumber": _cucumber,
     "corn": _corn,
+    "bush-squash": _bush_squash,
+    "potato": _potato,
     "spikes": lambda sp: (
         _ring(sp, 6, 4, 1.85, "spk", shape="lanceolate")
         + _disc(_C, _C, 3, _shade(sp.leaf_color, 0.7))
@@ -1030,7 +1104,11 @@ _DRAWERS = {
 }
 
 
-_ACCENTS_BY_KEY = {"zea-mays": _corn_accents}
+_ACCENTS_BY_KEY = {
+    "zea-mays": _corn_accents,
+    "cucurbita-pepo": _bush_squash_accents,
+    "solanum-tuberosum": _potato_accents,
+}
 
 
 @cache

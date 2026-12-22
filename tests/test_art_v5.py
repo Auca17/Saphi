@@ -127,3 +127,32 @@ class TestCropPersonality:
         mask = rasterize(plant_svg("solanum-tuberosum", stage))
         x0, y0, x1, y1 = bbox(mask)
         assert ink_count(mask) / ((x1 - x0 + 1) * (y1 - y0 + 1)) >= 0.45
+
+    @pytest.mark.parametrize("key", ["cucurbita-pepo", "solanum-tuberosum"])
+    def test_bush_crops_grow_evenly_around_their_center(self, key):
+        # the zapallito used to fan out to one side of its own footprint
+        mask = _top(key, "crecimiento", 64)
+        cells = [(x, y) for y, row in enumerate(mask) for x, v in enumerate(row) if v]
+        cx = sum(x for x, _ in cells) / len(cells)
+        cy = sum(y for _, y in cells) / len(cells)
+        assert math.hypot(cx - 31.5, cy - 31.5) < 3
+
+    def test_zapallito_fruit_grows_on_the_plant_not_on_the_soil(self):
+        plant = _top("cucurbita-pepo", "crecimiento", 64)
+        ripe = _top("cucurbita-pepo", "fruto", 64)
+        loose = sum(
+            1 for a, b in zip(plant, ripe, strict=True) for p, r in zip(a, b, strict=True) if r > p
+        )
+        assert loose < 0.05 * sum(map(sum, plant))
+
+    def test_potato_harvest_shows_several_small_tubers(self):
+        # it used to be one huge ball in the middle of the plant
+        from saphi_art.topview import top_marker_parts
+
+        acc = top_marker_parts("solanum-tuberosum")["acc"]
+        assert acc["fruto"].count("<ellipse") >= 4
+        assert "<ellipse" not in acc["flor"]
+
+    @pytest.mark.parametrize("other", ["cucurbita-maxima", "cucumis-sativus", "solanum-melongena"])
+    def test_zapallito_reads_apart_from_its_relatives(self, other):
+        assert iou(_top("cucurbita-pepo"), _top(other)) < 0.6

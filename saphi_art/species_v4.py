@@ -446,13 +446,16 @@ def _tree(sp, p, stage, out, cls, rng):
 
 
 # the potato hill: overlapping lumps, and leaflets crowding its face
-_PAPA_MOUND = ((-22, 10, 10), (-9, 18, 13), (6, 20, 13), (20, 12, 10), (0, 12, 11))
+_PAPA_MOUND = ((-20, 8, 8), (-9, 13, 11), (6, 14, 11), (19, 8, 8))
+# leaflets over the whole face of the mound, so it reads as foliage
 _PAPA_FACE = (
-    (-24, 12, -60),
-    (-14, 22, -30),
-    (-2, 26, 10),
-    (12, 24, 35),
-    (24, 14, 70),
+    (-27, 8, -70),
+    (-11, 9, -30),
+    (-10, 20, -20),
+    (0, 24, 5),
+    (9, 19, 30),
+    (20, 17, 50),
+    (28, 10, 75),
 )
 
 
@@ -469,7 +472,7 @@ def _papa(sp, p, stage, out, cls, rng):
     # the hilled-up mound the plant grows out of
     K.blob(
         out,
-        mix(shade(leaf, 0.4), "#9A7E3A", 0.5) if ripe else shade(leaf, 0.4),
+        mix(dark, "#9A7E3A", 0.3) if ripe else shade(leaf, 0.24),
         [(CX + dx * sc, SY - dy * sc, r * sc) for dx, dy, r in _PAPA_MOUND],
     )
     stems, tips, specs = "", [], []
@@ -482,14 +485,14 @@ def _papa(sp, p, stage, out, cls, rng):
         y += abs(droop) * 0.8
         stems += f"M{CX} {SY}Q{K.P(CX + (x - CX) * 0.35, SY - ln * 0.75)} {K.P(x, y)}"
         tips.append((x, y, a))
-        # one compound leaf per stem: terminal leaflet plus two pairs
-        specs.append((x, y, a, 10 * sc, 6.4 * sc))
-        for t, ln_ in ((0.74, 7.5),):
+        # one compound leaf per stem: terminal leaflet plus one pair
+        specs.append((x, y, a, 11 * sc, 7.4 * sc))
+        for t, ln_ in ((0.74, 8.6),):
             mx, my = CX + (x - CX) * t, SY + (y - SY) * t - 4 * sc * t
-            specs += [(mx, my, a - 70, ln_ * sc, 4.4 * sc), (mx, my, a + 70, ln_ * sc, 4.4 * sc)]
+            specs += [(mx, my, a - 70, ln_ * sc, 5.2 * sc), (mx, my, a + 70, ln_ * sc, 5.2 * sc)]
     out.line(p.stem, stems, 1.5)
     # leaflets crowding the face of the mound
-    specs += [(CX + dx * sc, SY - dy * sc, a, 7 * sc, 4.6 * sc) for dx, dy, a in _PAPA_FACE]
+    specs += [(CX + dx * sc, SY - dy * sc, a, 8.4 * sc, 5.8 * sc) for dx, dy, a in _PAPA_FACE]
     out.z = 1
     K.leaves(out, leaf, dark, specs, "ovate")
     out.z = 0
