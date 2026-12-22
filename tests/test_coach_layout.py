@@ -40,3 +40,22 @@ def test_toolbar_waits_for_the_drawn_plan():
 
     css = (Path(settings.BASE_DIR) / "static" / "css" / "app.css").read_text(encoding="utf-8")
     assert ".stage:empty + .tools { visibility: hidden; }" in css
+
+
+def _css(name):
+    from pathlib import Path
+
+    from django.conf import settings
+
+    return (Path(settings.BASE_DIR) / "static/css" / name).read_text(encoding="utf-8")
+
+
+def test_an_open_sheet_hides_the_tab_bar():
+    """The bar painted over the sheet and covered "Listo" and the bin."""
+    assert ".app:has(.sheet.open) .nav {" in _css("app.css")
+
+
+def test_the_view_tilt_cannot_widen_the_page():
+    """Plan -> roots swings past the screen edge; phones grew the page to
+    fit and the roots chart redrew itself twice as wide."""
+    assert ".sbx { overflow-x: clip; }" in _css("sandbox.css")

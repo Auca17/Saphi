@@ -10,11 +10,13 @@ being pending except the funnel bookkeeping.
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.translation import gettext as _
-from django.views.decorators.http import require_http_methods, require_POST
+from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
+from apps.spaces.models import Space
 from apps.waitlist.models import Zone
 from saphi_art.descriptors import SPECIES
 
@@ -238,9 +240,20 @@ def guide_skip(request):
 
 
 @login_required
+@require_GET
+def guide_tutorial(request):
+    """Replay the plan tour (from Perfil) on the user's first space; with no
+    space yet, the guided setup is the way to get one."""
+    space = Space.objects.filter(user=request.user).order_by("pk").first()
+    if space is None:
+        return redirect("guide")
+    return redirect(f"{reverse('sandbox', args=[space.pk])}?tutorial=1")
+
+
+@login_required
 @require_POST
 def guide_coach_seen(request):
-    """The sandbox coach-mark dismiss button cleared the one-time flag."""
+    """The plan tour was finished or skipped: clear the one-time flag."""
     request.user.coach_mark = False
     request.user.save(update_fields=["coach_mark"])
     return JsonResponse({"ok": True})

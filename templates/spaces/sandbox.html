@@ -59,30 +59,23 @@
 make it the containing block of this fixed overlay, which then jumped from
 the top of the page to the bottom when the animation ended (CLS 0.3).{% endcomment %}
 {% if show_coach %}
-<div class="coach" role="dialog" aria-modal="true" aria-labelledby="coach-title" id="coach">
+<div class="coach" role="dialog" aria-labelledby="coach-title" aria-describedby="coach-text" id="coach" data-seen="{% url "guide-coach-seen" %}" hidden>
+  <div class="coach-light" aria-hidden="true"></div>
   <div class="coach-card">
-    <h2 id="coach-title">{% translate "Tu primer espacio" %}</h2>
-    <p>{% translate "Tocá una planta para ver cómo cuidarla." %}</p>
-    <button class="btn primary" data-act="coach-done">{% translate "Entendido" %}</button>
+    <div class="dots" role="img"></div>
+    <div aria-live="polite">
+      <h2 id="coach-title"></h2>
+      <p id="coach-text"></p>
+    </div>
+    <div class="coach-nav">
+      <button type="button" class="link" data-act="coach-done">{% translate "Saltar" %}</button>
+      <button type="button" class="btn primary" id="coach-next">{% translate "Siguiente" %}</button>
+    </div>
   </div>
 </div>
-<script nonce="{{ csp_nonce }}">
-/* One-time coach mark: the dismiss POST clears user.coach_mark. */
-(function () {
-  var box = document.getElementById("coach");
-  var btn = box && box.querySelector('[data-act="coach-done"]');
-  if (!btn) return;
-  btn.addEventListener("click", function () {
-    fetch("{% url 'guide-coach-seen' %}", {
-      method: "POST",
-      headers: { "X-CSRFToken": document.querySelector('meta[name="csrf"]').content },
-    }).then(function (r) {
-      if (r.ok) box.remove();
-    });
-  });
-})();
-</script>
 {% endif %}
 <script type="module" src="{% static 'js/sandbox.js' %}"></script>
+{% comment %}A module too: it runs after sandbox.js has drawn the plan.{% endcomment %}
+{% if show_coach %}<script type="module" src="{% static 'js/tour.js' %}"></script>{% endif %}
 <script src="{% static 'js/share.js' %}" defer></script>
 {% endblock %}

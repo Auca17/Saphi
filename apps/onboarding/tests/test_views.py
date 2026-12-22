@@ -245,3 +245,37 @@ class TestV4Guidance:
         body = logged.get("/guia/plantas/").content.decode()
         assert "Posible con condiciones: mirá la ficha" in body
         assert 'href="/catalogo/frutilla/"' in body
+
+
+class TestPlanTour:
+    """The hands-on tour of the plan: once after the guide, or on request."""
+
+    def _space(self, user):
+        return Space.objects.create(user=user, name="Patio", width_cm=300, length_cm=400)
+
+    def test_shows_only_when_due_or_asked(self, logged, user):
+        url = f"/espacios/{self._space(user).pk}/"
+        assert "js/tour" not in logged.get(url).content.decode()
+        assert "js/tour" in logged.get(url + "?tutorial=1").content.decode()
+        user.coach_mark = True
+        user.save(update_fields=["coach_mark"])
+        body = logged.get(url).content.decode()
+        assert "js/tour" in body
+        assert "Saltar" in body  # never a trap
+
+    def test_replay_opens_the_first_space(self, logged, user):
+        first = self._space(user)
+        self._space(user)
+        response = logged.get("/guia/tutorial/")
+        assert response["Location"] == f"/espacios/{first.pk}/?tutorial=1"
+
+    def test_replay_without_a_space_goes_to_the_guide(self, logged):
+        assert logged.get("/guia/tutorial/")["Location"] == "/guia/"
+
+    def test_replay_never_opens_someone_elses_space(self, logged, django_user_model):
+        self._space(django_user_model.objects.create_user(email="otra@example.com"))
+        assert logged.get("/guia/tutorial/")["Location"] == "/guia/"
+
+    def test_perfil_links_the_replay(self, logged, user):
+        self._space(user)
+        assert 'href="/guia/tutorial/"' in logged.get("/perfil/").content.decode()

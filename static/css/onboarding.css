@@ -1,4 +1,4 @@
-/* Guided first-run onboarding (.guide-*) and the one-time coach mark
+/* Guided first-run onboarding (.guide-*) and the plan tour
    (.coach). Visual language ported from the prototype's .tour, .tour-card
    and .dots blocks; tokens come from tokens.css. */
 
@@ -22,9 +22,9 @@
 }
 .dots i.on { width: 20px; background: var(--forest); }
 .guide h1 { font-size: 24px; }
-/* blur text: each word of a tour/coach title blurs in, 40 ms apart
+/* blur text: each word of a guide title blurs in, 40 ms apart
    (app.js wraps the words; the title keeps its aria-label) */
-.guide h1 .w, .coach-card h2 .w { display: inline-block; animation: word-in .36s var(--ease) both; animation-delay: calc(var(--i) * 40ms + 60ms); }
+.guide h1 .w { display: inline-block; animation: word-in .36s var(--ease) both; animation-delay: calc(var(--i) * 40ms + 60ms); }
 @keyframes word-in { from { opacity: 0; filter: blur(6px); transform: translateY(4px); } to { opacity: 1; filter: none; transform: none; } }
 .guide form { display: flex; flex-direction: column; gap: 16px; }
 /* each step slides in like a card dealt from the next; the dots above
@@ -99,27 +99,35 @@
 .guide-plant .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .guide-plant small { color: var(--ink-2); }
 
-/* coach mark: bottom-anchored card over a scrim, like the prototype's
-   .tour overlay (z-index above the fixed bottom nav, which sits at 20) */
-.coach {
-  position: fixed; z-index: 60; inset: 0; display: grid; place-items: end center;
-  padding: 16px max(12px, env(safe-area-inset-right, 0px)) 16px max(12px, env(safe-area-inset-left, 0px));
-  background: var(--scrim);
-  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+/* first-steps tour of the plan (tour.js). The light is one box whose huge
+   shadow dims everything else, so it glides from control to control. The
+   dimmed page stays sharp on purpose: people have to see what is lit. */
+.coach { position: fixed; z-index: 60; inset: 0; pointer-events: none; }
+.coach[hidden] { display: none; }
+.coach-light {
+  position: absolute; box-shadow: 0 0 0 200vmax var(--scrim);
+  outline: 2px solid var(--leaf); outline-offset: 2px;
+  transition: left .35s var(--ease), top .35s var(--ease), width .35s var(--ease), height .35s var(--ease);
 }
 .coach-card {
-  position: relative;
-  width: 100%; max-width: 420px;
-  border-radius: 28px; padding: 22px 20px 18px;
-  background: var(--glass-strong);
-  display: flex; flex-direction: column; gap: 14px;
-  animation: rise .5s var(--ease) both;
+  position: absolute; pointer-events: auto;
+  left: max(12px, env(safe-area-inset-left, 0px)); right: max(12px, env(safe-area-inset-right, 0px));
+  max-width: 420px; margin-inline: auto;
+  border-radius: 28px; padding: 18px 20px 14px;
+  background: var(--glass-strong); border: 1px solid var(--glass-edge);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4);
+  box-shadow: var(--shadow), inset 0 1px 0 var(--glass-hi);
+  display: flex; flex-direction: column; gap: 12px;
+  transition: top .35s var(--ease); animation: rise .5s var(--ease) both;
 }
-/* a small pointing hand hovers over the card's top edge, tapping — the
-   same "you can touch this" cue the prototype sells with cursor styles */
-.coach-card::before {
-  content: ""; position: absolute; top: -30px; left: 26px;
-  width: 46px; height: 52px; pointer-events: none;
+.coach-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.coach-nav .link { min-height: 44px; padding: 0 6px; }
+.coach-nav .link[hidden] { display: none; }
+/* at a "try it" stop a small hand taps the lit control: this one is for you
+   to touch, not to read about */
+.coach.try .coach-light::after {
+  content: ""; position: absolute; top: 62%; left: 60%;
+  width: 40px; height: 45px; pointer-events: none;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 72'%3E%3Cpath d='M30 66a13 13 0 0 1-13-13V29l-8-4.6a5.5 5.5 0 0 1 6-9.2l5 3V8a5.5 5.5 0 0 1 11 0v14h2V15a5 5 0 0 1 10 0v10h2v-7a5 5 0 0 1 10 0v27a17 17 0 0 1-17 17z' fill='%23F6E7CE' stroke='%231F4A34' stroke-width='3' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat center / contain;
   animation: hand-point 1.4s ease-in-out 3 both;
 }
@@ -128,10 +136,11 @@
   50% { transform: translateY(7px); }
 }
 .coach-card h2 { font-size: 22px; }
-.coach-card p { color: var(--ink-2); }
-.coach-card .btn { align-self: flex-end; padding: 0 22px; }
+.coach-card p { color: var(--ink-2); margin: 4px 0 0; }
+.coach-card .btn { margin-left: auto; padding: 0 22px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .coach-card, #step-form, .coach-card::before, .guide h1 .w, .coach-card h2 .w,
+  .coach-card, #step-form, .coach.try .coach-light::after, .guide h1 .w,
   .guide-plant:has(input:checked) .guide-art > * { animation: none; }
+  .coach-light, .coach-card { transition: none; }
 }

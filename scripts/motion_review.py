@@ -240,8 +240,8 @@ def submit_signup(cdp, s):
 
 def dismiss_coach(cdp, s):
     cdp.eval(
-        """(() => { const b = [...document.querySelectorAll('button')]
-        .find(x => x.textContent.trim() === 'Entendido'); b && b.click(); return !!b; })()""",
+        """(() => { const b = document.querySelector('[data-act="coach-done"]');
+        b && b.click(); return !!b; })()""",
         s,
     )
     time.sleep(0.6)
