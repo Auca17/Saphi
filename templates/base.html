@@ -49,6 +49,7 @@ variable file per family covers every weight.{% endcomment %}
   <span>{% translate "Estás sin conexión. Lo que ya viste sigue acá." %}</span>
 </div>
 <div class="app {% block app_class %}{% endblock %}">
+  {% block backdrop %}{% endblock %}
   <main class="screens">
     <div class="view enter{% block view_class %}{% endblock %}">
       {% block content %}{% endblock %}

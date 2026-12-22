@@ -413,7 +413,6 @@ a.gloss::after { content: ""; position: absolute; inset: -13px -8px; }
   40% { transform: rotate(-8deg); }
   100% { transform: rotate(0); }
 }
-.nav-brand { display: none; } /* desktop rail only */
 /* content above the fixed nav needs room to breathe */
 .has-nav .screens { padding-bottom: 110px; }
 
@@ -441,40 +440,63 @@ a.gloss::after { content: ""; position: absolute; inset: -13px -8px; }
 .greet p { margin-top: 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
 .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: 6px; }
 
-/* the little living sky beside the greeting: sun by day, low sun at
-   dusk, moon + stars at night; .sky-alert tints it and sweeps the gust
-   lines on hazard days */
-.greet-sky { flex: none; margin-top: 4px; }
-.greet-sky svg { width: 64px; height: 40px; display: block; }
-.sky-bg { fill: color-mix(in srgb, var(--leaf) 10%, var(--paper-2)); }
-.sky-dusk .sky-bg { fill: color-mix(in srgb, var(--warn) 16%, var(--paper-2)); }
-.sky-night .sky-bg { fill: color-mix(in srgb, var(--forest) 18%, var(--paper-2)); }
-.sky-sun { fill: var(--warn); }
-.sky-rays { stroke: var(--warn); stroke-width: 1.4; stroke-linecap: round; opacity: .85; transform-box: fill-box; transform-origin: center; animation: sky-rays 14s linear 1; }
-@keyframes sky-rays { to { transform: rotate(360deg); } }
-.sky-dusk .sky-sun { transform: translateY(7px); }
-.sky-dusk .sky-rays { display: none; }
-.sky-moon { fill: var(--ink-2); display: none; }
-.sky-stars { fill: var(--paper); opacity: 0; }
-.sky-night .sky-moon { display: block; }
-.sky-night .sky-sun, .sky-night .sky-rays { display: none; }
-.sky-night .sky-stars { opacity: 1; }
-.sky-night .sky-stars circle { animation: sky-twinkle 3.2s ease-in-out 2; }
-.sky-night .sky-stars circle:nth-child(2) { animation-delay: .8s; }
-.sky-night .sky-stars circle:nth-child(3) { animation-delay: 1.6s; }
-.sky-night .sky-stars circle:nth-child(4) { animation-delay: 2.4s; }
-@keyframes sky-twinkle { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
-.sky-hill { fill: color-mix(in srgb, var(--leaf) 26%, transparent); }
-.sky-gusts { display: none; stroke: var(--warn); stroke-width: 1.6; stroke-linecap: round; fill: none; opacity: .8; }
-.sky-alert .sky-bg { fill: color-mix(in srgb, var(--warn) 22%, var(--paper-2)); }
-.sky-alert .sky-gusts { display: block; }
-.sky-gusts .g1 { animation: sky-gust 2.6s ease-in-out 1 both; }
-.sky-gusts .g2 { animation: sky-gust 2.6s .4s ease-in-out 1 both; }
-@keyframes sky-gust {
-  0% { transform: translateX(-3px); opacity: .3; }
-  30% { opacity: .95; }
-  60%, 100% { transform: translateX(3px); opacity: .3; }
+/* the sky behind the greeting: soft shafts of sun by day, a low warm glow
+   at dusk, a hazy moon at night. It bleeds across the window, fades out
+   before the first panel and never takes a tap; .sky-alert warms it on
+   hazard days. */
+.greet-sky {
+  --sky-c: 236, 184, 92; --sky-x: 84%;
+  position: absolute; z-index: -1; top: -8px; left: 50%; width: 100vw; height: 380px; margin-left: -50vw;
+  overflow: hidden; pointer-events: none;
+  -webkit-mask-image: linear-gradient(#000 35%, transparent); mask-image: linear-gradient(#000 35%, transparent);
 }
+.greet-sky i { position: absolute; display: block; }
+.sky-glow { inset: 0; background: radial-gradient(460px 300px at var(--sky-x) -40px, rgba(var(--sky-c), .34), rgba(var(--sky-c), .1) 55%, transparent 78%); }
+/* shafts of uneven width and strength from a sun above the window, blurred
+   so they read as light through leaves, not as drawn spokes */
+.sky-rays {
+  inset: -40px -10%; filter: blur(9px);
+  background: conic-gradient(from 150deg at 80% -70px,
+    transparent 0deg, rgba(var(--sky-c), .16) 9deg, transparent 15deg, transparent 23deg,
+    rgba(var(--sky-c), .3) 31deg, rgba(var(--sky-c), .22) 36deg, transparent 43deg, transparent 47deg,
+    rgba(var(--sky-c), .2) 52deg, transparent 57deg, transparent 66deg,
+    rgba(var(--sky-c), .28) 76deg, transparent 88deg, transparent 92deg,
+    rgba(var(--sky-c), .14) 97deg, transparent 104deg, transparent 360deg);
+  -webkit-mask-image: radial-gradient(900px 420px at 80% -70px, #000 25%, transparent); mask-image: radial-gradient(900px 420px at 80% -70px, #000 25%, transparent);
+  transform-origin: 80% -30px; animation: sky-drift 16s ease-in-out infinite alternate;
+}
+@keyframes sky-drift { from { transform: rotate(-1.6deg); opacity: .75; } to { transform: rotate(2deg); opacity: 1; } }
+.sky-dusk { --sky-c: 226, 132, 82; }
+.sky-dusk .sky-glow { background: radial-gradient(90% 190px at 70% -20px, rgba(var(--sky-c), .42), rgba(var(--sky-c), .12) 60%, transparent); }
+.sky-dusk .sky-rays { opacity: .5; animation: none; }
+.sky-moon, .sky-stars { opacity: 0; }
+.sky-night { --sky-c: 176, 204, 214; }
+.sky-night .sky-rays { display: none; }
+.sky-night .sky-glow { background: radial-gradient(300px 240px at var(--sky-x) 84px, rgba(var(--sky-c), .3), rgba(var(--sky-c), .08) 55%, transparent 80%); }
+.sky-night .sky-moon {
+  opacity: .7; top: 30px; left: calc(var(--sky-x) - 56px); width: 112px; height: 112px; border-radius: 50%; filter: blur(5px);
+  background:
+    radial-gradient(circle at 34% 38%, rgba(96,120,122,.42) 0 11%, transparent 19%),
+    radial-gradient(circle at 60% 30%, rgba(96,120,122,.3) 0 8%, transparent 15%),
+    radial-gradient(circle at 56% 64%, rgba(96,120,122,.36) 0 14%, transparent 24%),
+    radial-gradient(circle at 28% 66%, rgba(96,120,122,.24) 0 6%, transparent 12%),
+    radial-gradient(circle at 40% 38%, #F3F5EA 0 40%, #C9D6D2 72%, #93A8A8);
+}
+.sky-night .sky-stars {
+  opacity: .6; inset: 0;
+  background:
+    radial-gradient(1.4px 1.4px at 58% 40px, #fff, transparent), radial-gradient(1px 1px at 66% 118px, #fff, transparent),
+    radial-gradient(1.2px 1.2px at 96% 52px, #fff, transparent), radial-gradient(1px 1px at 47% 84px, #fff, transparent),
+    radial-gradient(1.3px 1.3px at 74% 26px, #fff, transparent), radial-gradient(1px 1px at 30% 24px, #fff, transparent);
+}
+.sky-alert { --sky-c: 229, 140, 62; }
+:root[data-mode="day"] .sky-night .sky-moon { opacity: .4; }
+@media (width < 900px) {
+  .greet-sky { height: 300px; }
+  .sky-night .sky-moon { top: 16px; width: 88px; height: 88px; left: calc(var(--sky-x) - 44px); filter: blur(4px); }
+  .sky-night .sky-glow { background: radial-gradient(210px 190px at var(--sky-x) 56px, rgba(var(--sky-c), .3), rgba(var(--sky-c), .08) 55%, transparent 80%); }
+}
+@media (prefers-reduced-motion: reduce) { .sky-rays { animation: none; } }
 
 /* 'Hoy': upcoming alert days collapse to one plain line of mentions,
    each linking to its day sheet */
@@ -884,25 +906,23 @@ a.fday { transition: background-color .15s, transform .1s var(--ease); }
   .home-spaces { grid-auto-columns: minmax(200px, 48%); }
   .hs-thumb { height: 150px; }
 
-  /* signed-in pages: the tab bar stands up as a rail on the left and the
-     content uses the width. Narrow windows get an icon rail. */
-  :root { --rail: 88px; }
+  /* signed-in pages: the four tabs float as a small dock at the left edge,
+     halfway down, and the content uses the width beside it. */
+  :root { --rail: 104px; }
   .app.has-nav { max-width: none; padding-left: var(--rail); }
   .has-nav .screens { width: 100%; max-width: 1120px; margin-inline: auto; padding: 36px 32px 48px; }
   .has-nav .view { max-width: 640px; margin-inline: auto; }
   .has-nav .view:is(.home, .wide) { max-width: none; margin-inline: 0; }
   .nav, .app:has(.sheet.open) .nav {
-    inset: 0 auto 0 0; width: var(--rail); transform: none; visibility: visible;
-    display: flex; flex-direction: column; gap: 6px; padding: 24px 10px;
-    border-width: 0 1px 0 0; border-radius: 0; box-shadow: none;
+    inset: 50% auto auto 18px; width: 84px; transform: translateY(-50%); visibility: visible;
+    grid-template-columns: 1fr; gap: 4px; padding: 7px; border-radius: 28px;
   }
-  .nav a { min-height: 56px; justify-content: center; font-size: 13px; color: var(--ink-2); border-radius: 16px; }
+  .nav a { min-height: 64px; justify-content: center; gap: 4px; font-size: 13px; color: var(--ink-2); border-radius: 21px; }
+  .nav a[aria-current="page"] { color: var(--forest); }
+  .nav a .ic { width: 22px; height: 22px; }
   .nav a:not([aria-current="page"]):hover { background: var(--line); }
-  .navpill { border-radius: 16px; }
-  .nav-brand { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; margin-bottom: 14px; color: var(--forest); }
-  .nav-brand .ic { width: 28px; height: 28px; }
-  .nav-brand b { display: none; font-family: var(--f-display); font-weight: 650; font-size: 22px; letter-spacing: -0.01em; }
-  /* the rail already says where you are */
+  .navpill { border-radius: 21px; }
+  /* the dock already says where you are */
   .has-nav ~ .mini-bar, .has-nav .mini-bar { display: none; }
 
   .home, .me-page { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 28px 32px; align-items: start; }
@@ -936,13 +956,8 @@ a.fday { transition: background-color .15s, transform .1s var(--ease); }
   #day-sheet .grab { display: none; }
   #day-sheet .sheet-body { padding: 22px 24px 26px; }
 }
-@media (width >= 1180px) {
-  :root { --rail: 212px; }
-  .nav, .app:has(.sheet.open) .nav { padding: 28px 14px; }
-  .nav a { flex-direction: row; justify-content: flex-start; gap: 12px; min-height: 48px; padding: 0 16px; font-size: 15px; }
-  .nav-brand { justify-content: flex-start; padding: 0 14px; }
-  .nav-brand b { display: block; }
-}
+/* wide enough for the dock to sit in the margin: center on the window */
+@media (width >= 1330px) { .app.has-nav:not(.sbx) { padding-right: var(--rail); } }
 
 @media (prefers-reduced-motion: reduce) {
   .check.just, .check.just path, .done-moment, .done-moment.show .ring, .done-moment.show path,

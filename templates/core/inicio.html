@@ -5,13 +5,14 @@
 {% block view_class %} home{% endblock %}
 {% block title %}{% translate "Inicio" %} · Saphi{% endblock %}
 
+{% block backdrop %}{% include "core/_greet_sky.html" with kind=sky_kind tint=sky_alert %}{% endblock %}
+
 {% block content %}
 <header class="greet appbar">
   <div>
     <h1>{{ greeting }}</h1>
     <p class="muted hide-stuck">{{ date_str }}</p>
   </div>
-  {% include "core/_greet_sky.html" with kind=sky_kind tint=sky_alert %}
 </header>
 
 <div class="home-col">
