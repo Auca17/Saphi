@@ -188,7 +188,7 @@ def compute_issues(space: Space, relations: Iterable[PairSpec] = ()) -> list[Iss
                 # Same center: the prototype divides by zero and printed
                 # "se pisan Infinity cm". Report the full mean-radius overlap.
                 gap = -((sxs[i] + sys_[i]) / 4 + (sxs[j] + sys_[j]) / 4)
-            if gap < -2:
+            if gap < -2 and not under_canopy(a, b):
                 out.append(
                     Issue(
                         kind="crowding",
@@ -522,6 +522,25 @@ def _size_issues(p: Placement) -> list[Issue]:
             ),
         )
     return out
+
+
+# A canopy people garden under: tree height, and room left around the trunk.
+CANOPY_MIN_H_CM = 250
+TRUNK_CLEAR_CM = 30
+
+
+def under_canopy(a: Placement, b: Placement) -> bool:
+    """One is a tree and the other a low plant growing under its canopy.
+
+    Sharing the ground there is how people plant around trees, so it is not
+    crowding, unless the low plant sits against the trunk. The sun the
+    canopy takes away is still reported by the shade rules. sandbox.js has
+    the same test (`underCanopy`)."""
+    tree, low = (a, b) if a.h >= b.h else (b, a)
+    if tree.h < CANOPY_MIN_H_CM or tree.h < 2 * low.h:
+        return False
+    to_trunk = math.hypot(low.x_cm - tree.x_cm, low.y_cm - tree.y_cm)
+    return to_trunk - max(low.sx, low.sy) / 2 >= TRUNK_CLEAR_CM
 
 
 def _overhangs(tree: Placement, crop: Placement) -> bool:

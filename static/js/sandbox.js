@@ -90,6 +90,33 @@ function plotAttrs(sx, sy, x = 0, y = 0) {
    tapped. Returns the radius in cm. When it grows a footprint the plant is
    drawn as a pin (dot + true-size outline) over an invisible tap target,
    so small plants never look like they overlap when they don't (S2). */
+/* A low plant growing under a tree: same test as saphi_rules
+   (under_canopy). It neither crowds the tree nor caps its size. */
+function underCanopy(a, b) {
+  const [tree, low] = a.h >= b.h ? [a, b] : [b, a];
+  if (tree.h < 250 || tree.h < 2 * low.h) return false;
+  return Math.hypot(low.x - tree.x, low.y - tree.y) - Math.max(low.sx, low.sy) / 2 >= 30;
+}
+/* The free stretch a plant can fill along one axis: up to the edge of the
+   space, or up to the first neighbour level with it. Each end says what
+   stops it. A neighbour already on top of the plant caps nothing. */
+function sizeRoom(p, axis) {
+  const across = axis === "x" ? "y" : "x", s = "s" + axis, t = "s" + across;
+  const room = { lo: 0, hi: axis === "x" ? space.w : space.l, loBy: null, hiBy: null };
+  for (const q of space.plants) {
+    if (q.uid === p.uid || underCanopy(p, q)) continue;
+    if (Math.abs(q[across] - p[across]) >= (p[t] + q[t]) / 2 - 0.5) continue;
+    const near = q[axis] - q[s] / 2, far = q[axis] + q[s] / 2;
+    if (far <= p[axis] && far > room.lo) { room.lo = far; room.loBy = q; }
+    else if (near >= p[axis] && near < room.hi) { room.hi = near; room.hiBy = q; }
+  }
+  return room;
+}
+/* Largest size the slider offers; never under the size it already has. */
+const sizeCap = (p, axis) => {
+  const r = sizeRoom(p, axis);
+  return Math.max(p["s" + axis], Math.floor(r.hi - r.lo));
+};
 function markerRadius(spreadCm, pxPerCm, minPx = 9) {
   return Math.max(spreadCm / 2, minPx / pxPerCm);
 }
@@ -937,6 +964,9 @@ function sandboxSVG(scale) {
   let breatheN = 0;
   const settleAge = settleUid == null ? 0 : performance.now() - settleAt;
   const settling = settleUid != null && settleAge < SETTLE_MS;
+  // a tree with something growing under it lets that something show through
+  const shelters = (t) => space.plants.some((q) => q.h < t.h && underCanopy(t, q)
+    && Math.abs(q.x - t.x) < (q.sx + t.sx) / 2 && Math.abs(q.y - t.y) < (q.sy + t.sy) / 2);
   for (const real of order) {
     // drawn footprint: the real one, grown to a visible minimum on huge
     // plans (S2) — labels, badges and rings all follow the drawn size
@@ -944,7 +974,7 @@ function sandboxSVG(scale) {
     const pin = p.sx > real.sx + 0.01 || p.sy > real.sy + 0.01;
     const c = cat(p);
     const flag = flags[p.uid];
-    s += `<g class="pl${settling && settleUid === p.uid ? " settle" : ""}" data-uid="${p.uid}" transform="translate(${p.x} ${p.y})" tabindex="0" role="button" aria-label="${esc(c.name)}, ${real.sx} por ${real.sy} cm${p.pot ? `, en maceta de ${p.pot} cm` : ""}${flag ? ", necesita atención" : ""}"><g class="pl-b"${settling && settleUid === p.uid ? ` style="animation-delay:${(-settleAge).toFixed(0)}ms"` : ""}>`;
+    s += `<g class="pl${settling && settleUid === p.uid ? " settle" : ""}${shelters(real) ? " canopy" : ""}" data-uid="${p.uid}" transform="translate(${p.x} ${p.y})" tabindex="0" role="button" aria-label="${esc(c.name)}, ${real.sx} por ${real.sy} cm${p.pot ? `, en maceta de ${p.pot} cm` : ""}${flag ? ", necesita atención" : ""}"><g class="pl-b"${settling && settleUid === p.uid ? ` style="animation-delay:${(-settleAge).toFixed(0)}ms"` : ""}>`;
     if (p.pot) {
       const R = p.pot / 2, rim = Math.max(3 * px, Math.min(p.pot * 0.09, 6 * px));
       s += `<circle cy="${2 * px}" r="${R + px}" fill="#000" fill-opacity=".16"/>`;
@@ -953,17 +983,17 @@ function sandboxSVG(scale) {
     }
     // the footprint (S5): worked soil the size of the grown plant, edged in
     // its color — the spacing still reads, without a colored sticker
-    if (pin) s += `<rect class="hit" ${plotAttrs(p.sx, p.sy)}/>`;
-    s += `<rect class="body" ${plotAttrs(real.sx, real.sy)} stroke="${c.color}" stroke-width="${1.2 * px}"/>`;
+    if (pin) s += `<rect class="hit" ${plotAttrs(p.sx, p.sy)} fill="transparent"/>`;
+    s += `<rect class="body" ${plotAttrs(real.sx, real.sy)} fill="none" stroke="${c.color}" stroke-width="${1.2 * px}"/>`;
     // still growing (S3): its size today, a dashed outline inside the adult
     // footprint, with the drawing at that size too (pins stay a dot)
     const k = real.grow != null && !pin ? Math.max(real.grow, 0.2) : 1;
-    if (k < 1) s += `<rect class="grow-now" ${plotAttrs(p.sx * k, p.sy * k)} stroke="${c.color}" stroke-width="${1.2 * px}" stroke-dasharray="${3 * px} ${2.5 * px}"/>`;
-    if (selected === p.uid) s += `<rect class="sel-ring" ${plotAttrs(p.sx + 8 * px, p.sy + 8 * px)} stroke-width="${2 * px}"/>`;
+    if (k < 1) s += `<rect class="grow-now" ${plotAttrs(p.sx * k, p.sy * k)} fill="none" stroke="${c.color}" stroke-width="${1.2 * px}" stroke-dasharray="${3 * px} ${2.5 * px}"/>`;
+    if (selected === p.uid) s += `<rect class="sel-ring" ${plotAttrs(p.sx + 8 * px, p.sy + 8 * px)} fill="none" stroke-width="${2 * px}"/>`;
     // the footprint pulses ONCE when a flag first appears — an expanding
     // ring, not a loop (emitted only for flags this session hasn't seen)
     if (flag && !seenBadges.has(`${p.uid}:${flag}`) && breatheN < 8) {
-      s += `<rect class="breathe" stroke="var(--${flag})" ${plotAttrs(p.sx + 6 * px, p.sy + 6 * px)} stroke-width="${2 * px}" style="animation-delay:${breatheN * 400}ms"/>`;
+      s += `<rect class="breathe" fill="none" stroke="var(--${flag})" ${plotAttrs(p.sx + 6 * px, p.sy + 6 * px)} stroke-width="${2 * px}" style="animation-delay:${breatheN * 400}ms"/>`;
       breatheN++;
     }
     // top-down species drawing inscribed at ~84% of the footprint —
@@ -973,7 +1003,7 @@ function sandboxSVG(scale) {
       // a map pin, not a footprint: the dot marks the spot, the outline on
       // top is the plant's real size
       s += `<circle class="pin" r="${4.5 * px}" fill="${c.color}" stroke="var(--paper)" stroke-width="${1.5 * px}"/>`;
-      s += `<rect class="true-size" ${plotAttrs(real.sx, real.sy)} stroke="${c.color}" stroke-width="${1.2 * px}"/>`;
+      s += `<rect class="true-size" ${plotAttrs(real.sx, real.sy)} fill="none" stroke="${c.color}" stroke-width="${1.2 * px}"/>`;
     } else if (c.marker_top) {
       s += `<ellipse class="pl-cast" cx="${(mw * 0.05).toFixed(2)}" cy="${(mw * 0.09).toFixed(2)}" rx="${(mw * 0.52).toFixed(2)}" ry="${(mw * 0.48).toFixed(2)}" fill="url(#pl-cast)"/>`;
       const [tw, th] = c.top_viewbox;
@@ -1864,7 +1894,8 @@ async function openPlant(uid) {
   const c = cat(p);
   let sheetData = null;
   try { sheetData = await api(`/plantas/${uid}/hoja/`); } catch (e) { /* art optional */ }
-  const sl = (key, label, min, max) => `<div class="slider"><label for="sl-${key}">${label}</label><input type="range" id="sl-${key}" min="${min}" max="${max}" step="5" value="${p[key]}" data-key="${key}"><output class="mono num" id="out-${key}">${p[key]} cm</output></div>`;
+  // a cap is rarely a multiple of 5: the sizes step by 1 so they can reach it
+  const sl = (key, label, min, max, step = 5) => `<div class="slider"><label for="sl-${key}">${label}</label><input type="range" id="sl-${key}" min="${min}" max="${max}" step="${step}" value="${p[key]}" data-key="${key}"><output class="mono num" id="out-${key}">${p[key]} cm</output></div>`;
   openSheet(`
     <div class="sh-head"><span class="swatch" style="--c:${c.color}"></span><div class="grow"><h2>${esc(c.name)}${p.count > 1 ? ` <span class="faint mono">×${p.count}</span>` : ""}</h2></div><button class="icon-btn" data-act="close" aria-label="Cerrar">${icon("x")}</button></div>
     ${sheetData ? stagesHTML(uid, p, c, sheetData) : ""}
@@ -1886,7 +1917,8 @@ async function openPlant(uid) {
       <button class="disc-btn" data-act="disc-toggle" aria-expanded="false" aria-controls="size-body">Ajustar tamaño${icon("chev", "sm")}</button>
       <div class="disc-body" id="size-body"><div>
         <p class="faint" style="font-size:12px">Adulta según catálogo: ${c.sx} × ${c.sy} × ${c.h} cm</p>
-        ${sl("sx", "Ancho", 10, Math.min(space.w, Math.max(400, c.sx * 2)))}${sl("sy", "Largo", 10, Math.min(space.l, Math.max(400, c.sy * 2)))}${sl("h", "Alto", 10, Math.max(500, c.h * 2))}
+        ${sl("sx", "Ancho", 10, sizeCap(p, "x"), 1)}${sl("sy", "Largo", 10, sizeCap(p, "y"), 1)}${sl("h", "Alto", 10, Math.max(40, c.h * 2, p.h))}
+        <p class="size-cap" id="size-cap" role="status"></p>
       </div></div>
     </div>
     ${harvestSection(uid, sheetData)}
@@ -1903,16 +1935,29 @@ function refreshPlantIssues() {
   const mine = issues.filter((i) => i.a === selected || i.b === selected);
   box.innerHTML = mine.length ? mine.map((i) => issueHTML(i, false)).join("") : `<div class="issue good">${icon("check")}<div class="grow"><b>Sin conflictos</b><span>Esta planta tiene lugar, luz y tierra compatible a su alrededor.</span></div></div>`;
 }
+/* Growing one way pushes the plant off whatever it touches, so it can fill
+   the whole stretch; at the end the sheet says what stopped it. */
+function fitInRoom(p, axis, max) {
+  const s = "s" + axis, side = axis === "x" ? space.w : space.l;
+  const r = sizeRoom(p, axis);
+  const fits = p[s] <= r.hi - r.lo + 0.5;
+  const lo = fits ? r.lo : 0, hi = fits ? r.hi : side;
+  p[axis] = clamp(p[axis], Math.min(lo + p[s] / 2, (lo + hi) / 2), Math.max(hi - p[s] / 2, (lo + hi) / 2));
+  const note = $("#size-cap");
+  const by = [r.loBy, r.hiBy].filter(Boolean).map((q) => the(q.pid).toLowerCase());
+  note.textContent = p[s] < max ? "" : `Hasta acá llega: ${by.length ? `al lado está ${[...new Set(by)].join(" y ")}` : "es el borde del espacio"}.`;
+  // the other side's stretch depends on this one
+  const other = axis === "x" ? "y" : "x", twin = $("#sl-s" + other);
+  if (twin) twin.max = sizeCap(p, other);
+}
 function bindSliders(p) {
   sheetBody.querySelectorAll("input[type=range]").forEach((inp) => {
     let before = null; // as it was before this pull of the slider, for undo
+    const axis = { sx: "x", sy: "y" }[inp.dataset.key];
     inp.addEventListener("input", () => {
       before = before || snapshot(p);
       const v = +inp.value; p[inp.dataset.key] = v;
-      if (inp.dataset.key !== "h") {
-        p.x = clamp(p.x, Math.min(p.sx / 2, space.w / 2), Math.max(space.w - p.sx / 2, space.w / 2));
-        p.y = clamp(p.y, Math.min(p.sy / 2, space.l / 2), Math.max(space.l - p.sy / 2, space.l / 2));
-      }
+      if (axis) fitInRoom(p, axis, +inp.max);
       $("#out-" + inp.dataset.key).textContent = v + " cm";
       drawSpace({ keepSheet: true });
     });

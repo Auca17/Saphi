@@ -246,8 +246,9 @@ class TestToxicOverhang:
         assert "toxic_overhang" not in kinds(compute_issues(s))
 
     def test_crowding_still_reported_alongside(self):
+        # against the trunk: under the canopy alone it would not be crowding
         s = self._space(
-            placement("lettuce", 600, 500, sx=30, sy=30, h=25, plant=_lettuce()),
+            placement("lettuce", 530, 500, sx=30, sy=30, h=25, plant=_lettuce()),
             placement("peach", 500, 500, sx=450, sy=450, h=450, plant=_peach()),
         )
         issues = compute_issues(s)
@@ -283,3 +284,33 @@ def test_fennel_is_never_called_toxic():
     (i,) = compute_issues(s)
     assert i.message.startswith("El hinojo frena el crecimiento")
     assert "tóxic" not in i.message.lower()
+
+
+class TestUnderCanopy:
+    """People plant low things around trees: sharing the ground is fine."""
+
+    def _pair(self, x, *, tree_h=450, low_h=25):
+        return compute_issues(
+            space(
+                w=1000,
+                length=1000,
+                placements=[
+                    placement("tree", 500, 500, sx=450, sy=450, h=tree_h),
+                    placement("low", x, 500, sx=40, sy=40, h=low_h),
+                ],
+            )
+        )
+
+    def test_low_plant_under_a_tree_is_not_crowding(self):
+        assert "crowding" not in kinds(self._pair(600))
+
+    def test_against_the_trunk_still_is(self):
+        assert "crowding" in kinds(self._pair(549))
+        assert "crowding" not in kinds(self._pair(550))
+
+    def test_a_plant_over_half_the_height_competes_with_the_tree(self):
+        assert "crowding" in kinds(self._pair(600, low_h=226))
+        assert "crowding" not in kinds(self._pair(600, low_h=225))
+
+    def test_a_shrub_is_not_a_tree(self):
+        assert "crowding" in kinds(self._pair(600, tree_h=249))

@@ -302,3 +302,39 @@ class TestLabelPlacement:
         cands = [{"x0": 0, "y0": 0, "x1": 40, "y1": 12}]
         taken = [{"x0": -5, "y0": -5, "x1": 50, "y1": 20}]
         assert run(f"firstFree({json.dumps(cands)}, {json.dumps(taken)})") == -1
+
+
+class TestSizeCap:
+    """A plant can be stretched up to the space's edge or its neighbour."""
+
+    LETTUCE = {"uid": 1, "x": 150, "y": 150, "sx": 30, "sy": 30, "h": 25}
+
+    def _cap(self, axis, *others):
+        plants = json.dumps([self.LETTUCE, *others])
+        return run(
+            f"(globalThis.space = {{ w: 400, l: 300, plants: {plants} }}, "
+            f"sizeCap(space.plants[0], '{axis}'))"
+        )
+
+    def test_alone_it_reaches_the_edges(self):
+        assert self._cap("x") == 400
+        assert self._cap("y") == 300
+
+    def test_a_neighbour_level_with_it_is_the_new_limit(self):
+        basil = {"uid": 2, "x": 300, "y": 150, "sx": 30, "sy": 30, "h": 30}
+        assert self._cap("x", basil) == 285
+        assert self._cap("y", basil) == 300  # it is beside, not above
+
+    def test_a_neighbour_off_to_a_corner_limits_nothing(self):
+        assert self._cap("x", {"uid": 2, "x": 300, "y": 40, "sx": 30, "sy": 30, "h": 30}) == 400
+
+    def test_the_tree_above_it_does_not_limit_it(self):
+        tree = {"uid": 2, "x": 250, "y": 150, "sx": 300, "sy": 300, "h": 500}
+        assert self._cap("x", tree) == 400
+
+    def test_never_less_than_the_size_it_already_has(self):
+        on_top = [
+            {"uid": n, "x": x, "y": 150, "sx": 40, "sy": 30, "h": 30}
+            for n, x in ((2, 125), (3, 175))
+        ]
+        assert self._cap("x", *on_top) == 30
