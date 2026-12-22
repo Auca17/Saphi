@@ -102,14 +102,14 @@ class TestPlantDetail:
         assert "Lavanda" in html
         assert "Lavandula angustifolia" in html
         assert "Sol pleno" in html
-        assert "Riego: poco" in html  # water 2 -> the beginner word
+        assert "<span>Poco</span>" in html  # water 2 -> the beginner word
         assert "Nativa" not in html
 
     def test_water_score_maps_to_a_word(self, client):
         """'Agua N/10' was engineering output; thresholds: >=7 'seguido',
         4-6 'medio', <=3 'poco' (riego tag, documented in catalog_extras)."""
         html = client.get("/catalogo/tomate/").content.decode()
-        assert "Riego: seguido" in html  # water 7
+        assert "<span>Seguido</span>" in html  # water 7
         assert "Agua 7/10" not in html
 
     def test_jargon_rows_are_gone(self, client):
@@ -139,9 +139,28 @@ class TestPlantDetail:
 
     def test_sections_follow_the_beginners_questions(self, client):
         html = client.get("/catalogo/tomate/").content.decode()
-        order = ["Dónde", "Cuánto lugar", "Cuándo sembrar", "Cuándo cosechar", "Con quién se lleva"]
+        order = ["Dónde", "Riego", "Cuánto lugar", "Cuándo sembrar", "Con quién se lleva"]
         positions = [html.index(label) for label in order]
         assert positions == sorted(positions)
+
+    def test_basics_and_safety_show_first_and_the_rest_waits_closed(self, client):
+        """Two layers: a beginner sees where, water, room, when and what can
+        hurt; everything else is one closed line per question."""
+        html = client.get("/catalogo/tomate/").content.decode()
+        first, rest = html.split('<div class="more-info">')
+        assert "<details" not in first
+        for label in ("Dónde", "Riego", "Cuánto lugar", "Cuándo sembrar", "Qué parte es tóxica"):
+            assert label in first, label
+        titles = (
+            "¿La ves rara?",
+            "¿Cómo crece?",
+            "Distancia, tierra y raíces",
+            "¿Con quién se lleva?",
+        )
+        for title in titles:
+            assert f"<summary><h2>{title}</h2>" in rest, title
+        assert "Cuándo cosechar" in rest
+        assert not re.search(r"<details[^>]*\sopen", html)
 
     def test_evidence_sits_behind_the_confidence_pill(self, client):
         """No footnote paragraphs: the confidence pill taps into the

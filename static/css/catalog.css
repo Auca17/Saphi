@@ -16,7 +16,8 @@
    row (no nowrap, so it can never push the page wider). */
 .cat-size .nw { display: inline-block; }
 
-/* plant sheet: a big, crisp hero and a growth strip that breathes */
-.sh-hero { padding: 8px 12px 4px; }
-.sh-hero svg { width: min(220px, 62vw); height: auto; }
+/* plant sheet: a crisp hero, short enough that the four basics share the
+   first phone screen with it, and a growth strip that breathes */
+.sh-hero { padding: 6px 12px 2px; }
+.sh-hero svg { width: min(170px, 46vw); height: auto; }
 .growth-strip { padding: 10px 0 0; }

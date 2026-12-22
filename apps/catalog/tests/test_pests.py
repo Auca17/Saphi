@@ -10,7 +10,7 @@ from apps.catalog.pests import PESTS, PLANT_PESTS, pests_for
 
 pytestmark = pytest.mark.django_db
 
-HEADING = "Qué la puede atacar"
+HEADING = "¿La ves rara?"
 
 
 def sheet(client, slug):
