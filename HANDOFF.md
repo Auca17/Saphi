@@ -16,6 +16,13 @@ Usuario objetivo: "gente que no tiene mucha idea, y les gustaria un patio lindo,
   - Ficha de planta en dos capas: primero dónde, riego, lugar, siembra y toxicidad; el resto cerrado, una línea por pregunta.
   - Tutorial de 5 paradas sobre el plano real (`static/js/tour.js`): sale una vez después de la guía y se repite desde Perfil.
   - La app instalada avisa "Hay una versión nueva" cuando cambia algún archivo estático de `SHELL_STATIC`.
+- **`feat/plan-desktop-stages`** sale de `feat/simple-sheet-tutorial` (que ya incluye la preparación para Vercel). Falta abrir el PR y mergear.
+  - Plano con cuadrados en vez de círculos; las cuentas del motor de reglas no cambiaron. Al soltar, la planta queda donde se suelta, sin rebote.
+  - El dueño marca la etapa de cada planta (`Placement.stage`, migración `spaces/0006`). La app solo avisa cuando pasó el tiempo habitual (`growth.next_stage_due`) y nunca la cambia sola.
+  - Dibujos vistos desde arriba rehechos (`saphi_art/topview.py`). La prueba de parecidos compara color y forma, no solo silueta.
+  - Escritorio: menú a la izquierda, Inicio en dos columnas, hoja del clima centrada.
+  - 8 plantas de vivero (73 en total): las 7 de las fotos del Easy y la violeta de los Alpes, cuya parte más tóxica es la raíz (`seed_data_nursery.py`, migración `catalog/0012`).
+  - La colección muestra el nombre de las plantas por descubrir.
 - `odd/` y `db.sqlite3` no se suben al repo: lo importante de esos archivos está resumido acá.
 
 ## Decisiones tomadas y por qué
@@ -52,7 +59,7 @@ Lanzamiento previsto: principios de enero de 2027.
 
 1. **Hosting**: el usuario prefiere Vercel. El repo quedó preparado (`docs/DEPLOY-VERCEL.md`), sin publicar nada: falta que importe el proyecto y cargue la base, el mail y las claves. El plan gratis es solo para uso no comercial. Tiene que cargar en menos de 5 a 7 segundos. `render.yaml` sigue como alternativa.
 1b. **Marca "Saphi"**: buscar en INPI (Argentina) si alguien la registró en las clases 9, 42 o 44 antes del lanzamiento.
-1c. **Catálogo de viveros de Mendoza**: el usuario va a pasar fotos de plantas que se venden en los viveros locales. Hay que sumar esas plantas con sus nombres.
+1c. **Catálogo de viveros de Mendoza**: el usuario va a pasar fotos de plantas que se venden en los viveros locales. Hay que sumar esas plantas con sus nombres. Ya están las 7 del Easy; faltan las de los viveros. "Grataeus vanhedeni" es *Pyracantha crenatoserrata* y "Oliveta Aurea" se cargó como *Ligustrum ovalifolium* (a confirmar en el vivero).
 1d. **Fotos reales en la ficha de cada planta**: además del dibujo, mostrar fotos reales (hoja, flor, planta entera) en el detalle, junto a la toxicidad. Las fotos las pasa el usuario más adelante. Revisar licencias y peso de las imágenes.
 2. Configurar el mail de login en producción (ver Pendientes del usuario).
 3. Backups de la base y cron del pronóstico (`fetch_forecast`, ver `docs/weather.md`).

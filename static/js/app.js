@@ -283,6 +283,7 @@
     var drag = null;
     daySheet.addEventListener("pointerdown", function (e) {
       if (!daySheet.classList.contains("open")) return;
+      if (window.matchMedia("(width >= 900px)").matches) return; // a centred dialog there
       var onGrab = e.target.closest && e.target.closest(".grab");
       var atTop = dayBody.scrollTop <= 0 &&
         !(e.target.closest && e.target.closest("button, a, input, select, textarea"));

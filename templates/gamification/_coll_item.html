@@ -5,9 +5,6 @@
     {% elif item.placed %}<span class="leafmark"><svg class="ic"><use href="#i-leaf"/></svg></span>
     {% else %}<span class="leafmark"><svg class="ic"><use href="#i-lock"/></svg></span>{% endif %}
   </span>
-  {% if item.placed %}
-    <h3>{{ item.plant.name }}</h3>
-  {% else %}
-    <h3 class="faint">{% translate "Por descubrir" %}</h3>
-  {% endif %}
+  <h3>{{ item.plant.name }}</h3>
+  {% if not item.placed %}<span class="visually-hidden">{% translate "Por descubrir" %}</span>{% endif %}
 </div>

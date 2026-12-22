@@ -2,6 +2,7 @@
 {% load i18n art_tags weather_extras %}
 
 {% block app_class %}has-nav{% endblock %}
+{% block view_class %} home{% endblock %}
 {% block title %}{% translate "Inicio" %} · Saphi{% endblock %}
 
 {% block content %}
@@ -13,6 +14,7 @@
   {% include "core/_greet_sky.html" with kind=sky_kind tint=sky_alert %}
 </header>
 
+<div class="home-col">
 <section class="section" aria-labelledby="today-h">
   <div class="section-head">
     <h2 id="today-h">{% translate "Hoy" %}</h2>
@@ -83,26 +85,9 @@
 </section>
 {% endif %}
 
-{% if sow %}
-<section class="section" aria-labelledby="sow-h">
-  <div class="section-head">
-    <h2 id="sow-h">{% blocktranslate %}Sembrá en {{ month }}{% endblocktranslate %}</h2>
-  </div>
-  <div class="sow">
-    {% for s in sow %}
-      <a class="glass" href="{% url "plant-detail" s.plant.slug %}" style="--i:{{ forloop.counter0 }}">
-        {% if s.art %}
-          <span class="sow-art" aria-hidden="true">{% plant_art s.art "brote" size=30 %}</span>
-        {% else %}
-          <span class="swatch" style="--c:{{ s.plant.color }}"></span>
-        {% endif %}
-        {{ s.plant.name }}
-      </a>
-    {% endfor %}
-  </div>
-</section>
-{% endif %}
+</div>
 
+<div class="home-col">
 <section class="section" aria-labelledby="wx-h">
   <div class="section-head">
     <h2 id="wx-h">{% translate "Clima" %}</h2>
@@ -150,16 +135,39 @@
     {% endif %}
   </div>
   {% endif %}
-  <div class="scrim" id="day-scrim" hidden></div>
-  <section class="sheet" id="day-sheet" role="dialog" aria-modal="true" aria-hidden="true"
-           aria-label="{% translate "Clima del día" %}">
-    <div class="grab" aria-hidden="true"></div>
-    <div class="sheet-body" id="day-sheet-body"></div>
-  </section>
 </section>
+
+{% if sow %}
+<section class="section" aria-labelledby="sow-h">
+  <div class="section-head">
+    <h2 id="sow-h">{% blocktranslate %}Sembrá en {{ month }}{% endblocktranslate %}</h2>
+  </div>
+  <div class="sow">
+    {% for s in sow %}
+      <a class="glass" href="{% url "plant-detail" s.plant.slug %}" style="--i:{{ forloop.counter0 }}">
+        {% if s.art %}
+          <span class="sow-art" aria-hidden="true">{% plant_art s.art "fruto" size=30 crop=True %}</span>
+        {% else %}
+          <span class="swatch" style="--c:{{ s.plant.color }}"></span>
+        {% endif %}
+        {{ s.plant.name }}
+      </a>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+</div>
 {% endblock %}
 
 {% block nav %}{% include "partials/nav.html" %}
+{% comment %}The day sheet hangs outside .view: a section that animates a filter or a
+transform becomes the containing block of a fixed child and clipped it.{% endcomment %}
+<div class="scrim" id="day-scrim" hidden></div>
+<section class="sheet" id="day-sheet" role="dialog" aria-modal="true" aria-hidden="true"
+         aria-label="{% translate "Clima del día" %}">
+  <div class="grab" aria-hidden="true"></div>
+  <div class="sheet-body" id="day-sheet-body"></div>
+</section>
 {% comment %}Peak-end: when the day's last task is checked, a glass pill
 pops in with a check that draws itself (app.js doneMoment).{% endcomment %}
 <div class="done-moment glass" id="done-moment" role="status" aria-live="polite"><span class="ring" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><path pathLength="1" d="M5 12.5 10 17.5 19 7"/></svg></span><b id="done-msg"></b></div>

@@ -100,10 +100,12 @@ class TestCollection:
         assert "Lavandula angustifolia" not in html
         assert "desde el" not in html
 
-    def test_undiscovered_show_only_silhouette_and_label(self, logged_client, user):
+    def test_undiscovered_show_their_name(self, logged_client, user):
         mk_plant(mk_space(user), "lavanda")
         html = logged_client.get("/perfil/").content.decode()
-        assert "Por descubrir" in html
+        # nobody should have to guess a plant from its drawing
+        hidden = html.partition('<details class="coll-more">')[2]
+        assert "<h3>Tomate</h3>" in hidden and "Por descubrir" in hidden
         # distilled away: family name and '3×10 pts'
         assert "×10" not in html
 

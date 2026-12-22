@@ -2,6 +2,7 @@
 {% load i18n static art_tags %}
 
 {% block app_class %}has-nav{% endblock %}
+{% block view_class %} wide{% endblock %}
 {% block title %}{{ page_title }} · Saphi{% endblock %}
 
 {% block extra_head %}
@@ -15,7 +16,7 @@
 </header>
 
 {% if spaces %}
-<section class="panel glass" aria-label="{{ page_title }}">
+<section class="panel glass space-list" aria-label="{{ page_title }}">
   {% for s in spaces %}
   <div class="space-card">
     <a class="row space-row" href="{% url "sandbox" s.pk %}">

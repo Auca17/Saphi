@@ -41,7 +41,7 @@ body::after {
 }
 ::selection { background: var(--forest); color: var(--forest-ink); }
 *, *::before, *::after { box-sizing: border-box; }
-* { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+* { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ink-3) 45%, transparent) transparent; }
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; background: none; border: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 :focus-visible { outline: 2px solid var(--leaf); outline-offset: 2px; border-radius: 10px; }
@@ -413,6 +413,7 @@ a.gloss::after { content: ""; position: absolute; inset: -13px -8px; }
   40% { transform: rotate(-8deg); }
   100% { transform: rotate(0); }
 }
+.nav-brand { display: none; } /* desktop rail only */
 /* content above the fixed nav needs room to breathe */
 .has-nav .screens { padding-bottom: 110px; }
 
@@ -609,6 +610,14 @@ details.field.disclose[open] > summary.disclose-sum { grid-column: 1 / -1; }
 .trio b { font-family: var(--f-display); font-weight: 650; font-size: 24px; line-height: 1; }
 .trio span { font-size: 12px; color: var(--ink-2); }
 .day-panel { display: flex; flex-direction: column; gap: 14px; padding: 14px 12px; }
+/* inside the sheet the panel has no box of its own: facts are plain rows
+   split by hairlines, never a card inside a card */
+.sheet .day-panel { padding: 4px 0 0; }
+.day-panel .trio { border-radius: 0; border-block: 1px solid var(--line); }
+.day-panel .trio div { padding: 12px; }
+.day-panel .trio div:first-child { padding-left: 2px; }
+.day-panel .humidity { padding: 0 2px; margin: 0; border-radius: 0; }
+.home-col { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
 .wx-pemo { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; background: color-mix(in srgb, var(--leaf) 16%, transparent); color: var(--leaf); flex: none; }
 .wx-pemo .ic { width: 26px; height: 26px; }
 
@@ -868,14 +877,71 @@ a.fday { transition: background-color .15s, transform .1s var(--ease); }
   .app { max-width: 560px; }
   body { font-size: 16px; }
   .screens { padding-block: 36px 40px; }
-  .has-nav .screens { padding-bottom: 120px; }
-  .nav { width: min(536px, calc(100% - 24px)); }
   h1 { font-size: 34px; }
   h2 { font-size: 21px; }
   .row .grow p, .muted, .fday span, .trio span, .note, .week-note, .field label, .field .hint { font-size: 15px; }
   .fday b { font-size: 15px; }
   .home-spaces { grid-auto-columns: minmax(200px, 48%); }
   .hs-thumb { height: 150px; }
+
+  /* signed-in pages: the tab bar stands up as a rail on the left and the
+     content uses the width. Narrow windows get an icon rail. */
+  :root { --rail: 88px; }
+  .app.has-nav { max-width: none; padding-left: var(--rail); }
+  .has-nav .screens { width: 100%; max-width: 1120px; margin-inline: auto; padding: 36px 32px 48px; }
+  .has-nav .view { max-width: 640px; margin-inline: auto; }
+  .has-nav .view:is(.home, .wide) { max-width: none; margin-inline: 0; }
+  .nav, .app:has(.sheet.open) .nav {
+    inset: 0 auto 0 0; width: var(--rail); transform: none; visibility: visible;
+    display: flex; flex-direction: column; gap: 6px; padding: 24px 10px;
+    border-width: 0 1px 0 0; border-radius: 0; box-shadow: none;
+  }
+  .nav a { min-height: 56px; justify-content: center; font-size: 13px; color: var(--ink-2); border-radius: 16px; }
+  .nav a:not([aria-current="page"]):hover { background: var(--line); }
+  .navpill { border-radius: 16px; }
+  .nav-brand { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; margin-bottom: 14px; color: var(--forest); }
+  .nav-brand .ic { width: 28px; height: 28px; }
+  .nav-brand b { display: none; font-family: var(--f-display); font-weight: 650; font-size: 22px; letter-spacing: -0.01em; }
+  /* the rail already says where you are */
+  .has-nav ~ .mini-bar, .has-nav .mini-bar { display: none; }
+
+  .home, .me-page { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 28px 32px; align-items: start; }
+  .home > .appbar { grid-column: 1 / -1; }
+  .home-col { gap: 28px; }
+  /* with room to spare the spaces wrap: no sideways scroll with a mouse */
+  .home-spaces, .home-spaces:has(> :only-child) { grid-auto-flow: row; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); overflow: visible; }
+  .home .sow { flex-wrap: wrap; overflow: visible; }
+  .home .hs-thumb { height: 180px; }
+  .me-page > :is(.me, .level) { grid-column: 1 / -1; }
+  .me-page > .level p { margin-top: 8px; }
+
+  /* spaces: wide cards with a plan you can actually read */
+  .space-list.panel { background: none; border: 0; box-shadow: none; padding: 0; -webkit-backdrop-filter: none; backdrop-filter: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 16px; }
+  .space-list .space-card { border-radius: var(--r-lg); background: var(--glass); border: 1px solid var(--glass-edge); box-shadow: var(--shadow); }
+  .space-list .space-row { height: 100%; gap: 20px; padding: 14px 64px 14px 14px; border-radius: inherit; }
+  .space-list .space-row > .ic { display: none; }
+  .space-list .space-thumb { width: 180px; height: 150px; padding: 8px; }
+  .space-list > :only-child .space-thumb { width: 300px; height: 210px; }
+  .space-list h2 { font-family: var(--f-display); font-size: 21px; font-weight: 650; }
+  .wide > .disclose > form { width: 100%; max-width: 640px; margin-inline: auto; }
+
+  /* the day sheet is a centred dialog: same content, no phone gesture */
+  #day-sheet {
+    inset: 0; width: min(560px, calc(100% - 48px)); height: fit-content; max-height: min(760px, calc(100vh - 64px)); margin: auto;
+    border-radius: 26px; border-bottom: 1px solid var(--glass-edge); box-shadow: var(--shadow), inset 0 1px 0 var(--glass-hi);
+    transform: translateY(14px); opacity: 0;
+    transition: transform .15s var(--ease-in), opacity .15s var(--ease-in), visibility 0s .15s;
+  }
+  #day-sheet.open { transform: none; opacity: 1; transition: transform .28s var(--ease), opacity .2s var(--ease), visibility 0s; }
+  #day-sheet .grab { display: none; }
+  #day-sheet .sheet-body { padding: 22px 24px 26px; }
+}
+@media (width >= 1180px) {
+  :root { --rail: 212px; }
+  .nav, .app:has(.sheet.open) .nav { padding: 28px 14px; }
+  .nav a { flex-direction: row; justify-content: flex-start; gap: 12px; min-height: 48px; padding: 0 16px; font-size: 15px; }
+  .nav-brand { justify-content: flex-start; padding: 0 14px; }
+  .nav-brand b { display: block; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1044,13 +1110,13 @@ a.fday { transition: background-color .15s, transform .1s var(--ease); }
 }
 :root[data-theme="dark"], :root[data-mode="night"] { --fp-soil: #CDB49B; --fp-a: .08; --fp-edge-a: .5; --cast-a: .95; }
 :root[data-mode="day"] { --fp-soil: #7B5236; --fp-a: .13; --fp-edge-a: .62; --cast-a: .5; }
-.sbx .pl ellipse.body { fill: var(--fp-soil); fill-opacity: var(--fp-a); stroke-opacity: var(--fp-edge-a); }
+.sbx .pl rect.body { fill: var(--fp-soil); fill-opacity: var(--fp-a); stroke-opacity: var(--fp-edge-a); }
 .pl-cast { opacity: var(--cast-a); pointer-events: none; }
 /* demo-v5: small plants on a big plan are pins (dot + true-size outline)
    over an invisible tap target; a young plant shows its size today as a
    dashed outline inside the adult footprint. */
-.sbx .pl ellipse.hit { fill: transparent; stroke: none; }
-.sbx .pl ellipse.true-size, .sbx .pl ellipse.grow-now { fill: none; pointer-events: none; }
-.sbx .pl ellipse.grow-now { fill: var(--fp-soil); fill-opacity: calc(var(--fp-a) * 1.6); stroke-opacity: .85; }
+.sbx .pl rect.hit { fill: transparent; stroke: none; }
+.sbx .pl rect.true-size, .sbx .pl rect.grow-now { fill: none; pointer-events: none; }
+.sbx .pl rect.grow-now { fill: var(--fp-soil); fill-opacity: calc(var(--fp-a) * 1.6); stroke-opacity: .85; }
 .grow-line { display: flex; align-items: center; gap: 6px; margin: 8px 2px 0; font-size: 14px; }
 .issue.tox-note { margin-top: 8px; }

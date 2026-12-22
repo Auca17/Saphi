@@ -1,6 +1,7 @@
 {% load i18n %}
 {% comment %}
-  Bottom tab bar from the prototype: Inicio · Jardín · Cosecha · Perfil.
+  Tab bar: Inicio · Jardín · Cosecha · Perfil. Floating at the bottom on
+  phones, a rail on the left from 900px up (the wordmark shows only there).
    The active link holds .navpill — the single element named `navpill`
    for cross-document View Transitions, so the pill glides between tabs
    where the browser supports it and simply renders as the active
@@ -9,6 +10,7 @@
    person nods.
 {% endcomment %}
 <nav class="nav glass" aria-label="{% translate "Principal" %}">
+  <span class="nav-brand" aria-hidden="true"><svg class="ic"><use href="#i-sprout"/></svg><b>Saphi</b></span>
   <a class="n-inicio" href="{% url "inicio" %}" {% if nav_active == "inicio" %}aria-current="page"{% endif %}>
     {% if nav_active == "inicio" %}<i class="navpill" aria-hidden="true"></i>{% endif %}
     <svg class="ic" aria-hidden="true"><use href="#i-home"/><rect class="nav-light" x="10" y="14.6" width="4" height="5.9" rx=".5"/><rect class="nav-door" x="10" y="14.6" width="4" height="5.9" rx=".5"/></svg>

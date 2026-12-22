@@ -21,6 +21,15 @@
   transition: transform .15s var(--ease-in), visibility 0s .15s;
 }
 #share-sheet.open { transform: none; visibility: visible; transition: transform .28s var(--ease), visibility 0s; }
+@media (width >= 900px) {
+  #share-sheet {
+    inset: 0; width: min(480px, calc(100% - 48px)); height: fit-content; max-height: calc(100vh - 64px); margin: auto;
+    border-radius: 26px; border-bottom: 1px solid var(--glass-edge); box-shadow: var(--shadow);
+    transform: translateY(14px); opacity: 0;
+    transition: transform .15s var(--ease-in), opacity .15s var(--ease-in), visibility 0s .15s;
+  }
+  #share-sheet.open { opacity: 1; transition: transform .28s var(--ease), opacity .2s var(--ease), visibility 0s; }
+}
 #share-sheet .grab { display: block; height: 26px; margin: 0; position: relative; flex: none; cursor: grab; touch-action: none; }
 #share-sheet .grab::before { content: ""; position: absolute; left: 50%; top: 9px; width: 40px; height: 5px; margin-left: -20px; border-radius: 3px; background: var(--line); }
 #share-sheet .grab:active { cursor: grabbing; }
@@ -34,6 +43,7 @@
 #share-sheet .share-sub { margin: 4px 0 0; font-size: 14px; }
 #share-sheet .share-name { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 4px; font-weight: 600; font-size: 14px; }
 #share-sheet .share-name input { width: 20px; height: 20px; accent-color: var(--forest); }
+@media (width >= 900px) { #share-sheet .grab { display: none; } #share-body { padding-top: 22px; } }
 /* the extras (name toggle, revoke) fold behind "Más opciones" */
 #share-sheet .share-more { width: 100%; min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 10px; font-weight: 600; font-size: 14px; color: var(--ink-2); }
 #share-sheet .share-more .ic { transition: transform .2s var(--ease); }

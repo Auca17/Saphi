@@ -48,7 +48,7 @@ class TestShell:
 
     def test_view_enters_with_a_stagger_flag(self, logged_client):
         html = logged_client.get("/inicio/").content.decode()
-        assert 'class="view enter"' in html
+        assert re.search(r'class="view enter[ "]', html)
 
     def test_toast_and_spark_are_global_helpers(self):
         assert "window.SaphiToast" in APP_JS

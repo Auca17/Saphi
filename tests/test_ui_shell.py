@@ -196,6 +196,8 @@ class TestLoginAndOnboarding:
         css = Path("static/css/onboarding.css").read_text(encoding="utf-8")
         assert "slideIn" in css and "plant-in" in css
 
-    def test_coach_mark_has_a_pointing_hand(self):
+    def test_try_it_stop_shows_where_to_tap(self):
         css = Path("static/css/onboarding.css").read_text(encoding="utf-8")
-        assert "coach" in css and "hand" in css
+        assert "@keyframes tap-dot" in css and "@keyframes tap-ring" in css
+        # the reduced-motion block silences both
+        assert ".coach.try .coach-light::before, .coach.try .coach-light::after" in css
