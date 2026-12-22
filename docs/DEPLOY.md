@@ -1,5 +1,7 @@
 # Deploy Saphi to Render + Supabase
 
+For Vercel, see [`DEPLOY-VERCEL.md`](DEPLOY-VERCEL.md).
+
 Step-by-step for the founder. You create the accounts; the repo already has
 everything else. Total time: ~15 minutes.
 

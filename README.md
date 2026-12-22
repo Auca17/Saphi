@@ -8,7 +8,7 @@ Mobile-first web app to plan and care for gardens and home harvests, starting in
 - **Decisions:** [`docs/adr/`](docs/adr/README.md)
 - **Validation guide:** [`docs/validation/interview-guide.md`](docs/validation/interview-guide.md)
 - **Product context:** [`PRODUCT.md`](PRODUCT.md)
-- **Deploy:** [`docs/DEPLOY.md`](docs/DEPLOY.md) (Render + Supabase Postgres)
+- **Deploy:** [`docs/DEPLOY.md`](docs/DEPLOY.md) (Render + Supabase Postgres) or [`docs/DEPLOY-VERCEL.md`](docs/DEPLOY-VERCEL.md) (Vercel)
 - **Procedural plant art:** [`docs/plant-art.md`](docs/plant-art.md) · staff gallery at `/arte/`
 
 ## Development

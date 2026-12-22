@@ -2,7 +2,7 @@
 
 Configuration comes from environment variables (see .env.example), read
 through django-environ. Defaults are safe for local development; production
-values (Render + Supabase) are set in the environment, never in this file.
+values (Vercel or Render, plus Supabase) are set in the environment, never in this file.
 """
 
 from pathlib import Path
@@ -22,7 +22,20 @@ environ.Env.read_env(BASE_DIR / ".env")
 
 SECRET_KEY = env("DJANGO_SECRET_KEY", default="django-insecure-saphi-dev-key")
 DEBUG = env("DEBUG")
-ALLOWED_HOSTS = env("ALLOWED_HOSTS")
+# Vercel sets VERCEL=1 plus the hostnames of the deployment (build and runtime).
+# An empty DATABASE_URL would fall back to a SQLite file that function cannot
+# keep, and the dev SECRET_KEY is public: refuse to boot instead.
+ON_VERCEL = env.bool("VERCEL", default=False)
+if ON_VERCEL:
+    for _name in ("DJANGO_SECRET_KEY", "DATABASE_URL"):
+        if not env(_name, default=""):
+            raise ImproperlyConfigured(f"{_name} is required on Vercel. See docs/DEPLOY-VERCEL.md.")
+VERCEL_HOSTS = [
+    host
+    for name in ("VERCEL_PROJECT_PRODUCTION_URL", "VERCEL_BRANCH_URL", "VERCEL_URL")
+    if ON_VERCEL and (host := env(name, default=""))
+]
+ALLOWED_HOSTS = [*env("ALLOWED_HOSTS"), *VERCEL_HOSTS]
 CSRF_TRUSTED_ORIGINS = env("CSRF_TRUSTED_ORIGINS")
 
 INSTALLED_APPS = [
@@ -82,11 +95,16 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "config.wsgi.application"
 
+# Vercel runs many short-lived copies of the app, so each request returns its
+# connection to Supabase's transaction pooler instead of holding it. That
+# pooler cannot keep server-side cursors between statements.
 DATABASES = {
     "default": dj_database_url.config(
         env="DATABASE_URL",
         default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
-        conn_max_age=600,
+        conn_max_age=0 if ON_VERCEL else 600,
+        disable_server_side_cursors=ON_VERCEL,
+        ssl_require=ON_VERCEL,
     )
 }
 
@@ -140,8 +158,9 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # Number of trusted proxies in front of the app whose rightmost
 # X-Forwarded-For entries are theirs. 0 = ignore the header entirely
 # (REMOTE_ADDR is the client). On Render use 1: their proxy appends the
-# client IP as the last XFF entry — see docs/DEPLOY.md.
-TRUSTED_PROXY_HOPS = env.int("TRUSTED_PROXY_HOPS", default=0)
+# client IP as the last XFF entry — see docs/DEPLOY.md. Vercel overwrites the
+# header with the client IP, so one hop is right there too.
+TRUSTED_PROXY_HOPS = env.int("TRUSTED_PROXY_HOPS", default=1 if ON_VERCEL else 0)
 
 # Shared cache for production: DatabaseCache works with Supabase Postgres —
 # no Redis needed — but requires `manage.py createcachetable` (in render.yaml's
@@ -197,7 +216,11 @@ else:
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="Saphi <hola@saphi.example>")
 # Absolute site URL for links inside transactional emails (no request is
 # around to build one). Empty locally — templates drop the CTA link then.
-SITE_URL = env("SITE_URL", default="")
+_vercel_site = env("VERCEL_PROJECT_PRODUCTION_URL", default="") if ON_VERCEL else ""
+SITE_URL = env("SITE_URL", default="") or (f"https://{_vercel_site}" if _vercel_site else "")
+
+# Shared secret for /api/cron/diario/. Empty = the endpoint always refuses.
+CRON_SECRET = env("CRON_SECRET", default="")
 
 # Public contact shown on the privacy page (Ley 25.326 deletion requests).
 FOUNDER_CONTACT_EMAIL = env("FOUNDER_CONTACT_EMAIL", default="hola@saphi.example")

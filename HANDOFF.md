@@ -50,7 +50,7 @@ Usuario objetivo: "gente que no tiene mucha idea, y les gustaria un patio lindo,
 ## Próximos pasos
 Lanzamiento previsto: principios de enero de 2027.
 
-1. **Hosting**: tiene que cargar en menos de 5 a 7 segundos, así que el plan gratis de Render (se duerme, ~1 min en despertar) no sirve para el lanzamiento. Ya hay un `render.yaml` como punto de partida. Este es el primero.
+1. **Hosting**: el usuario prefiere Vercel. El repo quedó preparado (`docs/DEPLOY-VERCEL.md`), sin publicar nada: falta que importe el proyecto y cargue la base, el mail y las claves. El plan gratis es solo para uso no comercial. Tiene que cargar en menos de 5 a 7 segundos. `render.yaml` sigue como alternativa.
 1b. **Marca "Saphi"**: buscar en INPI (Argentina) si alguien la registró en las clases 9, 42 o 44 antes del lanzamiento.
 1c. **Catálogo de viveros de Mendoza**: el usuario va a pasar fotos de plantas que se venden en los viveros locales. Hay que sumar esas plantas con sus nombres.
 1d. **Fotos reales en la ficha de cada planta**: además del dibujo, mostrar fotos reales (hoja, flor, planta entera) en el detalle, junto a la toxicidad. Las fotos las pasa el usuario más adelante. Revisar licencias y peso de las imágenes.

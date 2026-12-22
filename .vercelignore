@@ -1,0 +1,10 @@
+# Not needed to run the app; keeps the function small.
+/docs
+/prototype
+/qa-motion
+/saphi-startup
+/tests
+/odd
+/.atl
+db.sqlite3
+.env
