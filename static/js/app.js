@@ -17,7 +17,7 @@
   // One toast per page (base.html): slides from the top; an optional
   // action ("Deshacer") keeps it up longer.
   var toastT;
-  function toast(msg, action, actionLabel) {
+  function toast(msg, action, actionLabel, ms) {
     var el = document.getElementById("toast");
     if (!el) return;
     var btn = document.getElementById("toast-act");
@@ -29,7 +29,7 @@
     void el.offsetWidth;
     el.classList.add("show");
     clearTimeout(toastT);
-    toastT = setTimeout(function () { el.classList.remove("show"); }, action ? 4500 : 2400);
+    toastT = setTimeout(function () { el.classList.remove("show"); }, ms || (action ? 4500 : 2400));
   }
   window.SaphiToast = toast;
 
@@ -578,7 +578,7 @@
   /* --- Tour: word-by-word blur-in, slide direction -------------------- */
 
   document.addEventListener("DOMContentLoaded", function () {
-    document.querySelectorAll(".guide h1, .coach-card h2").forEach(function (h) {
+    document.querySelectorAll(".guide h1").forEach(function (h) {
       if (h.querySelector(".w")) return;
       var text = h.textContent.trim();
       h.setAttribute("aria-label", text);

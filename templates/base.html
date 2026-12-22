@@ -60,8 +60,22 @@ variable file per family covers every weight.{% endcomment %}
 top, optional undo action, announced politely.{% endcomment %}
 <div class="toast" id="toast" role="status" aria-live="polite"><span id="toast-msg"></span><button type="button" id="toast-act" hidden>{% translate "Deshacer" %}</button></div>
 <script nonce="{{ csp_nonce }}">
+/* An installed app is often resumed, not reopened, so it would keep the old
+   version for days: ask for a new one on every return, and offer it. Never
+   reload alone, somebody may be in the middle of an edit. */
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("/sw.js");
+  var hadWorker = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register("/sw.js").then(function (reg) {
+    document.addEventListener("visibilitychange", function () {
+      if (document.visibilityState === "visible") reg.update().catch(function () {});
+    });
+  });
+  navigator.serviceWorker.addEventListener("controllerchange", function () {
+    if (hadWorker && window.SaphiToast) {
+      window.SaphiToast("{% translate "Hay una versión nueva" %}", function () { location.reload(); }, "{% translate "Actualizar" %}", 12000);
+    }
+    hadWorker = true;
+  });
 }
 /* Offline banner: shows while the signal is down (or a request fails) and
    hides itself when it comes back. Non-blocking: pointer-events are off. */

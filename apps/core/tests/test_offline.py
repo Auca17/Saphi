@@ -158,3 +158,12 @@ class TestNoCrossUserPageCache:
         assert "CLEAR_CACHES" in html
         title = html[html.index("<title>") : html.index("</title>")]
         assert "<script" not in title and "CLEAR_CACHES" not in title
+
+
+def test_installed_app_offers_the_new_version_and_never_reloads_alone(client):
+    html = client.get("/catalogo/").content.decode()
+    assert "reg.update()" in html
+    assert "controllerchange" in html
+    assert "Hay una versión nueva" in html
+    assert html.count("location.reload()") == 1
+    assert "function () { location.reload(); }" in html
