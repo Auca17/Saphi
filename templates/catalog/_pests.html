@@ -1,0 +1,18 @@
+{% load i18n %}
+{% comment %}Common pests of one plant (apps/catalog/pests.py): closed by
+default so a healthy plant's sheet stays short; the name is the answer to
+"what is this bug?" and opens signs + steps, gentlest first.{% endcomment %}
+<div class="section pests">
+  <h2>{% translate "Qué la puede atacar" %}</h2>
+  {% for pest in pests %}
+  <details class="pest panel">
+    <summary>{{ pest.name }}<svg class="ic sm" aria-hidden="true"><use href="#i-plus"/></svg></summary>
+    <p><b>{% translate "Cómo te das cuenta" %}</b> {{ pest.signs }}</p>
+    <b>{% translate "Qué hacer" %}</b>
+    <ol class="local-tips">
+      {% for step in pest.steps %}<li>{{ step }}</li>{% endfor %}
+    </ol>
+  </details>
+  {% endfor %}
+  <p class="pest-foot">{% translate "Antes de rociar toda la planta, probá en una hoja, y nunca con calor fuerte ni en plena floración. ¿No mejora? Llevá una foto o una hoja en una bolsa cerrada a tu vivero. Si te venden un producto, que esté registrado para esa planta, y seguí la etiqueta." %}{% if plant.kind == "harvest" %} {% translate "Lavá bien lo que coseches." %}{% endif %}</p>
+</div>

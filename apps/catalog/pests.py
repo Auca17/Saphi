@@ -1,0 +1,206 @@
+"""Common pests per plant: how to recognize them and what to do.
+
+Curated data for the plant sheet, kept in code because it is copy, not
+something users or the rules engine query. Two rules for editing it:
+
+* A plant lists a pest only when its source page names it as a host. A
+  plant without a source has no entry, and its sheet shows no section.
+* Steps go from the gentlest up and never name a brand, a dose or a home
+  recipe with nicotine. Stubborn cases go to the nursery (see the template).
+"""
+
+from dataclasses import dataclass
+
+from django.utils.functional import Promise
+from django.utils.translation import gettext_lazy as _
+
+UC_IPM = "https://ipm.ucanr.edu/home-and-landscape/"
+
+
+@dataclass(frozen=True)
+class Pest:
+    name: Promise
+    signs: Promise
+    steps: tuple[Promise, ...]
+    sources: tuple[str, ...]
+
+
+PESTS = {
+    "pulgones": Pest(
+        name=_("Pulgones"),
+        signs=_(
+            "Bichitos blandos verdes, negros o amarillos, amontonados en los brotes tiernos. "
+            "Las hojas se enrulan y quedan pegajosas, y suelen aparecer hormigas."
+        ),
+        steps=(
+            _("Sacalos con un chorro fuerte de agua, si la planta es firme."),
+            _("Cortá los brotes muy atacados y no te pases con el abono."),
+            _("Si siguen, jabón potásico: solo mata lo que moja, así que cubrí bien la planta."),
+        ),
+        sources=(UC_IPM + "aphids/",),
+    ),
+    "aranuela": Pest(
+        name=_("Arañuela"),
+        signs=_(
+            "Puntitos claros en las hojas, que después se ponen amarillas o bronceadas. "
+            "Del lado de abajo hay telitas finas y puntos que se mueven."
+        ),
+        steps=(
+            _("Regá parejo: ataca más con calor, polvo y falta de agua."),
+            _("Mojá las hojas del lado de abajo una vez por día."),
+            _("Si sigue, jabón potásico del lado de abajo de las hojas."),
+        ),
+        sources=(UC_IPM + "spider-mites/",),
+    ),
+    "mosca-blanca": Pest(
+        name=_("Mosca blanca"),
+        signs=_(
+            "Mosquitas blancas que salen volando cuando movés la planta. "
+            "Las hojas quedan amarillas y pegajosas."
+        ),
+        steps=(
+            _("Sacá las hojas más atacadas y lavá la planta con un chorro de agua."),
+            _("Colgá una trampa amarilla pegajosa cerca de la planta."),
+            _("Si siguen, jabón potásico del lado de abajo de las hojas."),
+        ),
+        sources=(UC_IPM + "whiteflies/",),
+    ),
+    "trips": Pest(
+        name=_("Trips"),
+        signs=_(
+            "Manchas plateadas con puntitos negros en hojas o frutos, y brotes deformados. "
+            "El bicho es finito y casi no se ve."
+        ),
+        steps=(
+            _("Sacudí la planta sobre un papel blanco: si caen bichitos finitos, son trips."),
+            _("Colgá una trampa pegajosa azul o amarilla."),
+            _("No la riegues ni la abones de más: eso los favorece."),
+        ),
+        sources=(UC_IPM + "thrips/",),
+    ),
+    "minador": Pest(
+        name=_("Minador de la hoja"),
+        signs=_("Caminitos claros y retorcidos dibujados adentro de la hoja."),
+        steps=(
+            _("Cortá y tirá las hojas con caminitos. Casi nunca mata a la planta."),
+            _("Mantené el riego parejo. Los insecticidas sirven poco: la larva está adentro."),
+        ),
+        sources=(UC_IPM + "vegetable-leafminers/",),
+    ),
+    "babosas": Pest(
+        name=_("Babosas y caracoles"),
+        signs=_("Agujeros en las hojas de un día para el otro y rastros brillantes de baba."),
+        steps=(
+            _("Juntalos a mano de noche, cuando salen a comer."),
+            _("Sacá maderas, macetas vacías y yuyos donde se esconden, y regá a la mañana."),
+            _("Si usás un cebo, que sea de fosfato de hierro: el metaldehído envenena perros."),
+        ),
+        sources=(UC_IPM + "snails-and-slugs/",),
+    ),
+    "marandova": Pest(
+        name=_("Marandová"),
+        signs=_(
+            "Una oruga verde muy grande, con un cuerno en la cola. "
+            "Come hojas enteras y deja bolitas negras en el suelo."
+        ),
+        steps=(
+            _("Buscala arriba de donde veas las bolitas y sacala a mano."),
+            _("Si hay muchas chicas, Bacillus thuringiensis (Bt), un producto biológico."),
+        ),
+        sources=(UC_IPM + "hornworms/",),
+    ),
+    "cochinillas": Pest(
+        name=_("Cochinillas"),
+        signs=_(
+            "Costritas o motitas quietas, a veces como algodón, pegadas a ramas y hojas. "
+            "Dejan una melaza pegajosa que después se pone negra."
+        ),
+        steps=(
+            _("Si son pocas, sacalas a mano o cortá la rama atacada."),
+            _("Mantené el riego parejo: una planta sana aguanta unas cuantas."),
+        ),
+        sources=(UC_IPM + "scales/", UC_IPM + "mealybugs/"),
+    ),
+    "carpocapsa": Pest(
+        name=_("Carpocapsa"),
+        signs=_("Un gusano adentro de la nuez, y un agujerito con aserrín marrón afuera."),
+        steps=(
+            _("Sacá los frutos picados del árbol cada una o dos semanas."),
+            _("Juntá los que caen apenas caen: ahí adentro sigue el gusano."),
+        ),
+        sources=(
+            UC_IPM + "codling-moth/",
+            "https://www.argentina.gob.ar/noticias/control-sustentable-de-carpocapsa-en-nogales",
+        ),
+    ),
+    "polilla-vid": Pest(
+        name=_("Polilla de la vid"),
+        signs=_("Hilos de seda que unen las flores del racimo, y granos picados o podridos."),
+        steps=(
+            _("Cosechá todos los racimos de tu parra: los que quedan colgados la esparcen."),
+            _("Destruí ahí mismo los restos de cosecha y de poda."),
+            _("Si la ves o sospechás, avisá al ISCAMEN, que la controla en Mendoza."),
+        ),
+        sources=("https://www.mendoza.gov.ar/prensa/recomendaciones-sobre-polilla-de-la-vid/",),
+    ),
+    "torque": Pest(
+        name=_("Torque"),
+        signs=_("En primavera las hojas nuevas salen rojas, gruesas y arrugadas. Es un hongo."),
+        steps=(
+            _("Con las hojas ya enfermas no sirve curar: el árbol saca hojas nuevas con el calor."),
+            _("Se previene en otoño, apenas caen las hojas, con un fungicida a base de cobre."),
+        ),
+        sources=(UC_IPM + "peach-leaf-curl/",),
+    ),
+}
+
+# scientific name -> (UC IPM page listing its pests, pest keys: most useful first)
+PLANT_PESTS = {
+    "Solanum lycopersicum": ("tomato", ("marandova", "mosca-blanca", "pulgones")),
+    "Capsicum annuum": ("peppers", ("pulgones", "trips", "mosca-blanca")),
+    "Capsicum baccatum": ("peppers", ("pulgones", "trips", "mosca-blanca")),
+    "Solanum melongena": ("eggplant", ("aranuela", "pulgones", "mosca-blanca")),
+    "Solanum tuberosum": ("potato", ("pulgones", "mosca-blanca")),
+    "Lactuca sativa": ("lettuce", ("babosas", "pulgones", "minador")),
+    "Daucus carota subsp. sativus": ("carrot", ("pulgones", "mosca-blanca")),
+    "Allium cepa": ("onions-and-garlic", ("trips", "minador")),
+    "Allium sativum": ("onions-and-garlic", ("trips",)),
+    "Cucurbita pepo": ("squash", ("pulgones", "aranuela", "mosca-blanca")),
+    "Cucurbita maxima": ("pumpkins", ("pulgones", "aranuela", "mosca-blanca")),
+    "Cucumis sativus": ("cucumber", ("aranuela", "pulgones", "mosca-blanca")),
+    "Zea mays": ("corn", ("pulgones", "aranuela")),
+    "Phaseolus vulgaris": ("beans", ("aranuela", "pulgones", "mosca-blanca")),
+    "Pisum sativum": ("peas", ("pulgones", "minador")),
+    "Beta vulgaris var. cicla": ("chard", ("minador", "pulgones", "babosas")),
+    "Beta vulgaris": ("beet", ("minador", "pulgones", "babosas")),
+    "Spinacia oleracea": ("spinach", ("minador", "pulgones", "babosas")),
+    "Ocimum basilicum": ("basil", ("babosas", "pulgones", "mosca-blanca")),
+    "Mentha spicata": ("mint", ("aranuela", "pulgones")),
+    "Origanum vulgare": ("oregano", ("aranuela", "pulgones")),
+    "Salvia rosmarinus": ("rosemary", ("aranuela", "pulgones")),
+    "Lavandula angustifolia": ("lavender", ("aranuela", "mosca-blanca")),
+    "Fragaria × ananassa": ("strawberry", ("babosas", "aranuela", "pulgones")),
+    "Juglans regia": ("walnut", ("carpocapsa", "pulgones", "cochinillas")),
+    "Prunus persica": ("peach-and-nectarine", ("torque", "pulgones", "cochinillas")),
+    "Prunus armeniaca": ("apricot", ("pulgones", "cochinillas", "aranuela")),
+    "Prunus domestica": ("plum-and-prune", ("pulgones", "cochinillas", "aranuela")),
+    "Cydonia oblonga": ("quince", ("pulgones", "cochinillas")),
+    "Ficus carica": ("fig", ("cochinillas", "aranuela")),
+    "Punica granatum": ("pomegranate", ("cochinillas", "mosca-blanca")),
+    "Olea europaea": ("olive", ("cochinillas",)),
+    "Vitis vinifera": ("grape", ("polilla-vid", "cochinillas", "aranuela")),
+    "Hydrangea macrophylla": ("hydrangea", ("pulgones", "aranuela", "cochinillas")),
+    "Rhododendron simsii": ("azalea", ("aranuela", "pulgones")),
+    "Platanus × hispanica": ("sycamore", ("cochinillas", "aranuela")),
+    "Fraxinus excelsior": ("ash", ("pulgones", "cochinillas")),
+    "Morus alba": ("mulberry", ("cochinillas", "mosca-blanca")),
+    "Jacaranda mimosifolia": ("jacaranda", ("pulgones",)),
+    "Melia azedarach": ("chinaberry", ("cochinillas",)),
+    "Robinia pseudoacacia": ("locust", ("cochinillas", "aranuela")),
+}
+
+
+def pests_for(plant) -> list[Pest]:
+    """Pests to show on a plant's sheet; empty when nothing is sourced."""
+    _page, keys = PLANT_PESTS.get(plant.scientific_name, ("", ()))
+    return [PESTS[key] for key in keys]

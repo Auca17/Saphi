@@ -6,6 +6,7 @@ from django.utils.translation import gettext_lazy as _
 from django.views.decorators.http import require_GET
 
 from .models import GlossaryTerm, PairRelation, Plant
+from .pests import pests_for
 
 MONTHS = (
     _("ene"),
@@ -127,6 +128,7 @@ def plant_detail(request, slug):
             "ph_text": ph_text,
             "sowing_labels": [str(MONTHS[m - 1]) for m in plant.sowing_months],
             "hero_stage": plant.art_stage,
+            "pests": pests_for(plant),
             **_v4_notes(plant),
         },
     )

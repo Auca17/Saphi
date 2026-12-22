@@ -106,3 +106,19 @@ depth are approximate: the INTA ProHuerta planner could not be read
 reliably. Sowing months are left empty unless sourced (garlic: autumn).
 
 **Not added:** sauce, álamo, eucalipto (time). Aguaribay, eucalipto and paraíso leaf-litter allelopathy is lab-only evidence (media-baja), so no rule warns about it.
+
+# Common pests on the plant sheet
+
+`apps/catalog/pests.py` holds the "Qué la puede atacar" copy: signs, then
+steps from the gentlest up. `PLANT_PESTS` stores the UC IPM page that names
+each pest for that plant (`https://ipm.ucanr.edu/home-and-landscape/<page>/`),
+and each pest carries its own source. Local sources: grapevine moth from
+[Mendoza / ISCAMEN](https://www.mendoza.gov.ar/prensa/recomendaciones-sobre-polilla-de-la-vid/),
+walnut codling moth from
+[INTA](https://www.argentina.gob.ar/noticias/control-sustentable-de-carpocapsa-en-nogales).
+
+- Host lists come from California (similar dry summers), so how common each
+  pest is in Mendoza is still to be confirmed with local nurseries or INTA.
+- No entry means no source was found, not that the plant has no pests
+  (natives, salvias, parsley, fennel, arugula, radish, chives, blueberry).
+- Never add brands, doses or home-made nicotine recipes.
