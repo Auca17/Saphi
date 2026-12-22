@@ -549,6 +549,11 @@ details.field.disclose[open] > summary.disclose-sum { grid-column: 1 / -1; }
 }
 .sheet.open { transform: none; visibility: visible; transition: transform .28s var(--ease), visibility 0s; }
 .sheet.dragging { transition: none; }
+/* an open sheet is modal: the tab bar steps out of the way, or it would
+   cover the sheet's last row ("Listo", the bin) with no way to reach it */
+.nav { transition: transform .28s var(--ease), visibility 0s, background-color .6s var(--ease), border-color .6s var(--ease); }
+.app:has(.sheet.open) .nav { transform: translate(-50%, calc(100% + 40px)); visibility: hidden; transition: transform .15s var(--ease-in), visibility 0s .15s; }
+@media (prefers-reduced-motion: reduce) { .nav, .app:has(.sheet.open) .nav { transition: none; } }
 .sheet-body.enter > * { animation: follow .3s var(--ease) both; }
 .sheet-body.enter > :nth-child(2) { animation-delay: 30ms; }
 .sheet-body.enter > :nth-child(3) { animation-delay: 60ms; }
@@ -734,7 +739,7 @@ details.field.disclose[open] > summary.disclose-sum { grid-column: 1 / -1; }
    --------------------------------------------------------------------- */
 
 /* the whole ground eases between day and night */
-.panel, .nav { transition: background-color .6s var(--ease), border-color .6s var(--ease); }
+.panel { transition: background-color .6s var(--ease), border-color .6s var(--ease); }
 
 /* toast: one per page, slides from the top; optional "Deshacer" */
 .toast {
@@ -892,13 +897,32 @@ a.fday { transition: background-color .15s, transform .1s var(--ease); }
 .ph-help summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
 .ph-help ul { margin: 6px 0; padding-left: 20px; display: grid; gap: 6px; }
 
-/* Plant sheet: common pests, one closed row each */
-.pest summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 12px; list-style: none; }
-.pest summary::-webkit-details-marker { display: none; }
-.pest summary .ic { flex: none; color: var(--ink-3); transition: transform .2s var(--ease); }
-.pest[open] summary .ic { transform: rotate(45deg); }
-.pest p { margin: 4px 0 10px; }
-.pest-foot { font-size: 14px; color: var(--ink-2); }
+/* Plant sheet, second layer: one closed line per question. The rows share
+   one hairline list instead of a card each, so the glass panel stays calm. */
+.basics .kv > span:first-child { display: inline-flex; align-items: center; gap: 8px; }
+.basics .kv .ic { color: var(--leaf); }
+.more { border-top: 1px solid var(--line); }
+.more:last-child { border-bottom: 1px solid var(--line); }
+.more > summary, .pest > summary {
+  cursor: pointer; list-style: none; display: flex; align-items: center; gap: 12px;
+  min-height: 52px; padding: 6px 10px; border-radius: var(--r-sm);
+}
+.pest > summary { min-height: 44px; padding: 0; font-weight: 600; }
+:is(.more, .pest) > summary::-webkit-details-marker { display: none; }
+.more > summary h2 { font-size: 16px; }
+:is(.more, .pest) > summary > .ic { flex: none; margin-left: auto; color: var(--ink-3); transition: transform .2s var(--ease); }
+:is(.more, .pest)[open] > summary > .ic { transform: rotate(45deg); }
+.more > summary > .pill + .ic { margin-left: 0; }
+.more > summary > .pill { margin-left: auto; }
+@media (hover: hover) { .more > summary:hover { background: var(--line); } }
+.more-body { padding: 2px 10px 16px; }
+.more-body .kv { padding-inline: 0; }
+.more-body > .issue { margin-top: 6px; }
+.pest + .pest { border-top: 1px solid var(--line); }
+.pest p { margin: 2px 0 10px; }
+.pest .local-tips { margin-bottom: 14px; }
+.pest-foot { margin-top: 10px; font-size: 14px; color: var(--ink-2); }
+@media (prefers-reduced-motion: reduce) { :is(.more, .pest) > summary > .ic { transition: none; } }
 
 /* Sandbox: hand-drawn shade (demo-v4 S7). A shade patch is cool ground,
    never the amber/red hatch of a problem zone: walls and roofs a flat
