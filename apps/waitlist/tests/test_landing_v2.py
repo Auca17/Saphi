@@ -149,7 +149,10 @@ class TestCraft:
 
     def test_no_external_requests(self, html):
         assert "<img" not in html
-        assert not re.search(r'(src|href)="(https?:)?//', html)
+        # rel=canonical names the page's own URL for search engines; nothing
+        # is fetched from it, so it is the one absolute href allowed.
+        fetched = re.sub(r'<link rel="canonical" href="[^"]*">', "", html)
+        assert not re.search(r'(src|href)="(https?:)?//', fetched)
         assert "url(http" not in CSS and "@import" not in CSS
 
     def test_landing_scripts_stay_light(self, html):

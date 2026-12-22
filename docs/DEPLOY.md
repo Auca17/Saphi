@@ -76,6 +76,15 @@ uv run python manage.py createsuperuser
   counts the visit.
 - On Android Chrome, the browser offers **"Install app"** (PWA needs HTTPS,
   which Render provides).
+- `/robots.txt` lists the private areas and points to `/sitemap.xml`, which
+  lists the landing, the catalog, the glossary and the privacy page.
+- Paste the site URL into a WhatsApp chat: the preview shows the Saphi card
+  (`static/icons/share-card.png`, regenerated with
+  `uv run python scripts/generate_share_card.py`). A shared space link
+  (`/p/<token>/`) previews that space's postal instead. WhatsApp caches
+  previews, so test with a URL it has not seen yet (e.g. add `?v=2`).
+- Once the final domain is live, submit `https://<domain>/sitemap.xml` in
+  Google Search Console so the catalog gets indexed.
 
 ## 6. Email for login codes
 
@@ -102,16 +111,20 @@ tier works (e.g. Brevo, Resend via SMTP, Amazon SES). Needs a verified
 sender address, which usually means a domain. Pick one when the domain is
 decided; deliverability for 6-digit codes is the only requirement.
 
-## 7. Optional hardening
+## 7. HSTS
 
-Once the site is confirmed working over HTTPS, set in the dashboard:
+HSTS tells browsers to only ever use HTTPS for the site. With `DEBUG=false`
+it is on by default with a one-hour `max-age`, which is easy to walk back
+while the production domain may still change. Once the final domain is
+confirmed working over HTTPS, raise it in the dashboard:
 
 ```bash
 SECURE_HSTS_SECONDS=31536000
 ```
 
-This tells browsers to only ever use HTTPS. Enable it *after* verification —
-if something is wrong, the lock-in lasts a year.
+Raise it *after* verification — if something is wrong, the lock-in lasts a
+year. `SECURE_HSTS_INCLUDE_SUBDOMAINS=true` extends it to every subdomain;
+leave it off unless all of them serve HTTPS.
 
 ## 8. Housekeeping — cron jobs
 

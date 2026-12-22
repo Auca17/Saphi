@@ -1,0 +1,18 @@
+{% load i18n %}{% comment %}Description, canonical and the Open Graph / Twitter card that
+WhatsApp, Telegram, X and search engines read. Pages override it with
+`{% include "partials/link_preview.html" with seo_title=... seo_description=... %}`;
+every value falls back to the brand card. URLs are absolute (context
+processor link_preview).{% endcomment %}{% translate "Saphi te ayuda a planificar tu jardín o huerta y cuidar tus plantas con el clima de Mendoza." as default_description %}{% translate "Saphi: tu jardín o huerta en Mendoza, sin que tus plantas se peleen" as default_title %}{% translate "Logo de Saphi, una hoja blanca sobre verde, con el lema de la app" as default_alt %}
+<meta name="description" content="{{ seo_description|default:default_description }}">
+<link rel="canonical" href="{{ canonical_url }}">
+<meta property="og:site_name" content="Saphi">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="es_AR">
+<meta property="og:url" content="{{ seo_url|default:canonical_url }}">
+<meta property="og:title" content="{{ seo_title|default:default_title }}">
+<meta property="og:description" content="{{ seo_description|default:default_description }}">
+<meta property="og:image" content="{{ seo_image|default:share_card_url }}">
+{% if not seo_image %}<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+{% endif %}<meta property="og:image:alt" content="{{ seo_image_alt|default:default_alt }}">
+<meta name="twitter:card" content="summary_large_image">

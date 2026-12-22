@@ -90,6 +90,8 @@ def public_space(request, token):
         return _too_many()
     ctx = _share_context(link)
     ctx["plan"] = plan_svg(ctx["space"], ctx["placements"])
+    # WhatsApp/Telegram show the space's postal as the link preview.
+    ctx["postal_url"] = request.build_absolute_uri(reverse("share-postal-png", args=[token]))
     response = render(request, "share/public.html", ctx)
     response["X-Robots-Tag"] = NOINDEX["X-Robots-Tag"]
     return response

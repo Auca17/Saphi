@@ -2,6 +2,7 @@
 {% load i18n catalog_extras art_tags static %}
 
 {% block title %}{{ plant.name }} · Saphi{% endblock %}
+{% block link_preview %}{% blocktranslate with name=plant.name scientific=plant.scientific_name asvar plant_description %}{{ name }} ({{ scientific }}): cuánto sol y agua necesita, cómo crecen sus raíces y con qué plantas se lleva bien en Mendoza.{% endblocktranslate %}{% include "partials/link_preview.html" with seo_title=plant.name|add:" · Saphi" seo_description=plant_description %}{% endblock %}
 
 {% block app_class %}pub pub-sheet{% endblock %}
 {% block extra_head %}<link rel="stylesheet" href="{% static 'css/public.css' %}"><link rel="stylesheet" href="{% static 'css/catalog.css' %}">{% endblock %}

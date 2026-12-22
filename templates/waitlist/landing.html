@@ -2,6 +2,10 @@
 {% load i18n art_tags waitlist_tags static %}
 
 {% block app_class %}pub pub-landing{% endblock %}
+{% comment %}The nursery QR (/v/) and tracked-link (/l/) variants are the same
+page: the canonical and og:url always point at the plain landing.{% endcomment %}
+{% block link_preview %}{% with landing_url=request.scheme|add:"://"|add:request.get_host|add:"/" %}{% include "partials/link_preview.html" with canonical_url=landing_url %}
+<script type="application/ld+json" nonce="{{ csp_nonce }}">{"@context": "https://schema.org", "@type": "WebApplication", "name": "Saphi", "url": "{{ landing_url }}", "inLanguage": "es-AR", "applicationCategory": "LifestyleApplication", "operatingSystem": "Web, Android, iOS", "description": "{% translate "Planificá tu jardín o huerta en Mendoza: sol, sombra y raíces de cada planta, antes de plantar." %}", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "ARS"}}</script>{% endwith %}{% endblock %}
 {% block extra_head %}<link rel="stylesheet" href="{% static 'css/public.css' %}">
 <link rel="stylesheet" href="{% static 'css/landing.css' %}">
 <script src="{% static 'js/public.js' %}" defer></script>

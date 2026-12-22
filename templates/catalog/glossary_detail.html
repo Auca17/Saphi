@@ -2,6 +2,7 @@
 {% load i18n catalog_extras art_tags static %}
 
 {% block title %}{{ term.term }} · Saphi{% endblock %}
+{% block link_preview %}{% include "partials/link_preview.html" with seo_title=term.term|add:" · Saphi" seo_description=term.short_definition %}{% endblock %}
 
 {% block app_class %}pub pub-term{% endblock %}
 {% block extra_head %}<link rel="stylesheet" href="{% static 'css/public.css' %}">{% endblock %}
