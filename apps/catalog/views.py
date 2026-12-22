@@ -127,6 +127,7 @@ def plant_detail(request, slug):
             "relations": relations,
             "ph_text": ph_text,
             "sowing_labels": [str(MONTHS[m - 1]) for m in plant.sowing_months],
+            "year": [(str(m)[:1], n in plant.sowing_months) for n, m in enumerate(MONTHS, 1)],
             "hero_stage": plant.art_stage,
             "pests": pests_for(plant),
             **_v4_notes(plant),

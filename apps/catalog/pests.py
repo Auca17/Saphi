@@ -7,6 +7,10 @@ something users or the rules engine query. Two rules for editing it:
   plant without a source has no entry, and its sheet shows no section.
 * Steps go from the gentlest up and never name a brand, a dose or a home
   recipe with nicotine. Stubborn cases go to the nursery (see the template).
+* `product` names a type or active ingredient the pest's source recommends
+  for home gardens, so the reader can ask for it. The template adds what
+  holds for all: only "Línea Jardín" products, the ones SENASA registers
+  for home use (Res. 871/2010, argentina.gob.ar/senasa), and the label.
 """
 
 from dataclasses import dataclass
@@ -22,6 +26,7 @@ class Pest:
     name: Promise
     signs: Promise
     steps: tuple[Promise, ...]
+    product: Promise  # what to ask for at the shop: a type or active ingredient
     sources: tuple[str, ...]
 
 
@@ -37,6 +42,10 @@ PESTS = {
             _("Cortá los brotes muy atacados y no te pases con el abono."),
             _("Si siguen, jabón potásico: solo mata lo que moja, así que cubrí bien la planta."),
         ),
+        product=_(
+            "Jabón potásico o aceite de neem. Solo matan al bicho que mojan, así que quizás tengas "
+            "que repetir."
+        ),
         sources=(UC_IPM + "aphids/",),
     ),
     "aranuela": Pest(
@@ -49,6 +58,10 @@ PESTS = {
             _("Regá parejo: ataca más con calor, polvo y falta de agua."),
             _("Mojá las hojas del lado de abajo una vez por día."),
             _("Si sigue, jabón potásico del lado de abajo de las hojas."),
+        ),
+        product=_(
+            "Jabón potásico o aceite de neem, del lado de abajo de las hojas. Evitá los "
+            "piretroides: suelen empeorarla."
         ),
         sources=(UC_IPM + "spider-mites/",),
     ),
@@ -63,6 +76,10 @@ PESTS = {
             _("Colgá una trampa amarilla pegajosa cerca de la planta."),
             _("Si siguen, jabón potásico del lado de abajo de las hojas."),
         ),
+        product=_(
+            "Jabón potásico o aceite de neem, del lado de abajo. La bajan pero no la eliminan: "
+            "sumá la trampa amarilla."
+        ),
         sources=(UC_IPM + "whiteflies/",),
     ),
     "trips": Pest(
@@ -76,6 +93,10 @@ PESTS = {
             _("Colgá una trampa pegajosa azul o amarilla."),
             _("No la riegues ni la abones de más: eso los favorece."),
         ),
+        product=_(
+            "Spinosad, el que mejor funciona. Nunca con la planta en flor, porque mata a las "
+            "abejas."
+        ),
         sources=(UC_IPM + "thrips/",),
     ),
     "minador": Pest(
@@ -84,6 +105,9 @@ PESTS = {
         steps=(
             _("Cortá y tirá las hojas con caminitos. Casi nunca mata a la planta."),
             _("Mantené el riego parejo. Los insecticidas sirven poco: la larva está adentro."),
+        ),
+        product=_(
+            "Casi nunca hace falta: el producto no llega a la larva. Alcanza con sacar las hojas."
         ),
         sources=(UC_IPM + "vegetable-leafminers/",),
     ),
@@ -95,6 +119,7 @@ PESTS = {
             _("Sacá maderas, macetas vacías y yuyos donde se esconden, y regá a la mañana."),
             _("Si usás un cebo, que sea de fosfato de hierro: el metaldehído envenena perros."),
         ),
+        product=_("Cebo de fosfato de hierro. No uses metaldehído si hay perros en casa."),
         sources=(UC_IPM + "snails-and-slugs/",),
     ),
     "marandova": Pest(
@@ -106,6 +131,10 @@ PESTS = {
         steps=(
             _("Buscala arriba de donde veas las bolitas y sacala a mano."),
             _("Si hay muchas chicas, Bacillus thuringiensis (Bt), un producto biológico."),
+        ),
+        product=_(
+            "Bacillus thuringiensis (Bt) o spinosad. Sirven con las orugas chicas; a las grandes, "
+            "sacalas a mano."
         ),
         sources=(UC_IPM + "hornworms/",),
     ),
@@ -119,6 +148,10 @@ PESTS = {
             _("Si son pocas, sacalas a mano o cortá la rama atacada."),
             _("Mantené el riego parejo: una planta sana aguanta unas cuantas."),
         ),
+        product=_(
+            "Aceite hortícola, cuando la planta está sin hojas o cuando las crías recién nacen y "
+            "caminan."
+        ),
         sources=(UC_IPM + "scales/", UC_IPM + "mealybugs/"),
     ),
     "carpocapsa": Pest(
@@ -127,6 +160,10 @@ PESTS = {
         steps=(
             _("Sacá los frutos picados del árbol cada una o dos semanas."),
             _("Juntá los que caen apenas caen: ahí adentro sigue el gusano."),
+        ),
+        product=_(
+            "Virus de la granulosis (un producto biológico) o spinosad. Solo sirven justo cuando "
+            "nacen los gusanos: preguntá la fecha en tu zona."
         ),
         sources=(
             UC_IPM + "codling-moth/",
@@ -141,6 +178,7 @@ PESTS = {
             _("Destruí ahí mismo los restos de cosecha y de poda."),
             _("Si la ves o sospechás, avisá al ISCAMEN, que la controla en Mendoza."),
         ),
+        product=_("No la trates por tu cuenta: avisá al ISCAMEN y seguí lo que te indiquen."),
         sources=("https://www.mendoza.gov.ar/prensa/recomendaciones-sobre-polilla-de-la-vid/",),
     ),
     "torque": Pest(
@@ -149,6 +187,9 @@ PESTS = {
         steps=(
             _("Con las hojas ya enfermas no sirve curar: el árbol saca hojas nuevas con el calor."),
             _("Se previene en otoño, apenas caen las hojas, con un fungicida a base de cobre."),
+        ),
+        product=_(
+            "Fungicida a base de cobre, una vez al año, cuando el árbol ya perdió las hojas."
         ),
         sources=(UC_IPM + "peach-leaf-curl/",),
     ),
@@ -196,6 +237,10 @@ PLANT_PESTS = {
     "Morus alba": ("mulberry", ("cochinillas", "mosca-blanca")),
     "Jacaranda mimosifolia": ("jacaranda", ("pulgones",)),
     "Melia azedarach": ("chinaberry", ("cochinillas",)),
+    "Rosa × hybrida": ("rose", ("pulgones", "aranuela", "trips")),
+    "Hibiscus rosa-sinensis": ("hibiscus", ("pulgones", "mosca-blanca", "cochinillas")),
+    "Buxus sempervirens": ("boxwood", ("aranuela", "cochinillas", "mosca-blanca")),
+    "Euonymus japonicus": ("euonymus", ("cochinillas", "pulgones")),
     "Robinia pseudoacacia": ("locust", ("cochinillas", "aranuela")),
 }
 

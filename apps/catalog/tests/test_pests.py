@@ -1,5 +1,5 @@
-"""Plant sheet section "Qué la puede atacar": how to recognize each common
-pest and what to do, gentlest step first."""
+"""Plant page questions about pests: how to recognize each one, what to do
+(gentlest step first) and what kind of product to ask for."""
 
 import re
 
@@ -10,7 +10,8 @@ from apps.catalog.pests import PESTS, PLANT_PESTS, pests_for
 
 pytestmark = pytest.mark.django_db
 
-HEADING = "¿La ves rara?"
+HEADING = "¿Qué la suele atacar?"
+PRODUCT = "¿Qué veneno le pongo?"
 
 
 def sheet(client, slug):
@@ -33,6 +34,7 @@ def test_every_pest_is_complete_and_sourced():
     for key, pest in PESTS.items():
         assert str(pest.name) and str(pest.signs), key
         assert len(pest.steps) >= 2, key
+        assert str(pest.product), key
         assert pest.sources and all(url.startswith("https://") for url in pest.sources), key
 
 
@@ -44,12 +46,15 @@ def test_sheet_says_how_to_recognize_and_what_to_do(client):
         assert str(pest.signs) in html
         for step in pest.steps:
             assert str(step) in html
+        assert str(pest.product) in html[html.index(PRODUCT) :]
 
 
-def test_sheet_sends_stubborn_cases_to_the_nursery(client):
+def test_product_advice_is_safe_to_follow(client):
     html = sheet(client, "tomate")
-    assert "vivero" in html[html.index(HEADING) :]
-    assert "registrado" in html[html.index(HEADING) :]
+    advice = html[html.index(PRODUCT) :]
+    for words in ("Línea Jardín", "SENASA", "etiqueta", "floración", "antes de cosechar"):
+        assert words in advice, words
+    assert "antes de cosechar" not in sheet(client, "rosal")
 
 
 def test_vine_sheet_carries_the_mendoza_moth_advice(client):
@@ -59,12 +64,15 @@ def test_vine_sheet_carries_the_mendoza_moth_advice(client):
     assert "racimos" in html
 
 
-def test_plant_without_sourced_pests_has_no_section(client):
+def test_plant_without_sourced_pests_says_so_instead_of_guessing(client):
     plant = Plant.objects.get(slug="jarilla")
     assert pests_for(plant) == []
-    assert HEADING not in sheet(client, "jarilla")
+    html = sheet(client, "jarilla")
+    assert "Todavía no tenemos una fuente confiable" in html
+    assert "¿Qué hago si la veo atacada?" not in html
+    assert "Ninguno sin saber antes qué la ataca" in html
 
 
 def test_never_recommends_home_made_nicotine_or_a_brand():
-    text = " ".join(str(s) for p in PESTS.values() for s in (p.signs, *p.steps)).lower()
+    text = " ".join(str(s) for p in PESTS.values() for s in (p.signs, p.product, *p.steps)).lower()
     assert not re.search(r"tabaco|nicotina|®|™", text)

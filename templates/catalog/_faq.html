@@ -1,0 +1,59 @@
+{% load i18n %}
+{% comment %}Questions a beginner asks once the plant is home. Pests come from
+apps/catalog/pests.py: a plant with no sourced entry says so instead of
+guessing. Products are named by type, never by brand or dose.{% endcomment %}
+<section class="ps-block" aria-labelledby="ps-faq">
+  <h2 id="ps-faq">{% translate "Preguntas frecuentes" %}</h2>
+  <div class="faq">
+    <details class="more">
+      <summary><h3>{% translate "¿Qué la suele atacar?" %}</h3><svg class="ic sm" aria-hidden="true"><use href="#i-plus"/></svg></summary>
+      <div class="more-body">
+        {% if pests %}
+        <dl class="faq-list">
+          {% for pest in pests %}<div><dt>{{ pest.name }}</dt><dd>{{ pest.signs }}</dd></div>{% endfor %}
+        </dl>
+        {% else %}
+        <p>{% translate "Todavía no tenemos una fuente confiable sobre las plagas de esta planta. Si la ves rara, sacale una foto a la hoja (de los dos lados) y mostrala en tu vivero." %}</p>
+        {% endif %}
+      </div>
+    </details>
+    {% if pests %}
+    <details class="more">
+      <summary><h3>{% translate "¿Qué hago si la veo atacada?" %}</h3><svg class="ic sm" aria-hidden="true"><use href="#i-plus"/></svg></summary>
+      <div class="more-body">
+        <p>{% translate "Empezá por lo más simple. Muchas veces alcanza." %}</p>
+        <dl class="faq-list">
+          {% for pest in pests %}<div><dt>{{ pest.name }}</dt><dd><ol class="local-tips">{% for step in pest.steps %}<li>{{ step }}</li>{% endfor %}</ol></dd></div>{% endfor %}
+        </dl>
+      </div>
+    </details>
+    {% endif %}
+    <details class="more">
+      <summary><h3>{% translate "¿Qué veneno le pongo?" %}</h3><svg class="ic sm" aria-hidden="true"><use href="#i-plus"/></svg></summary>
+      <div class="more-body">
+        {% if pests %}
+        <p>{% translate "Solo si lo anterior no alcanzó. Pedilo por este nombre en el vivero:" %}</p>
+        <dl class="faq-list">
+          {% for pest in pests %}<div><dt>{{ pest.name }}</dt><dd>{{ pest.product }}</dd></div>{% endfor %}
+        </dl>
+        {% else %}
+        <p>{% translate "Ninguno sin saber antes qué la ataca: el producto equivocado no la cura y mata a los bichos que la ayudan." %}</p>
+        {% endif %}
+        <h4>{% translate "Antes de usarlo" %}</h4>
+        <ul class="local-tips">
+          <li>{% translate "Que la etiqueta diga «Línea Jardín»: son los registrados en SENASA para usar en casa." %}</li>
+          <li>{% translate "Seguí la dosis de la etiqueta, y guardalo lejos de chicos y mascotas." %}</li>
+          <li>{% translate "Probá primero en una hoja. Nunca con mucho calor ni en plena floración." %}</li>
+          {% if plant.kind == "harvest" %}<li>{% translate "Respetá los días de espera antes de cosechar y lavá bien lo que juntes." %}</li>{% endif %}
+        </ul>
+      </div>
+    </details>
+    <details class="more">
+      <summary><h3>{% translate "¿Le sirve la tierra de mi casa?" %}</h3><svg class="ic sm" aria-hidden="true"><use href="#i-plus"/></svg></summary>
+      <div class="more-body">
+        <p>{% if plant.needs_acid_soil %}{% translate "Casi seguro que no: la tierra de Mendoza suele ser alcalina y esta planta la quiere ácida. Va mejor en maceta con sustrato ácido." %}{% else %}{% translate "Compará tu tierra con el número que figura en «Dónde va». Si está cerca, le sirve." %}{% endif %}</p>
+        {% include "catalog/_ph_help.html" %}
+      </div>
+    </details>
+  </div>
+</section>

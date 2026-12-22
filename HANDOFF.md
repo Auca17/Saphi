@@ -13,14 +13,16 @@ Usuario objetivo: "gente que no tiene mucha idea, y les gustaria un patio lindo,
   - #49: las plantas comestibles muestran "Qué parte es tóxica" sin la etiqueta roja.
 - **`feat/simple-sheet-tutorial` junta todo lo posterior a #49** (reemplaza a `feat/seo-share-preview`, `feat/ceibo-toxic`, `feat/plant-pests` y `feat/veg-art`). Falta abrir el PR y mergear.
   - Sitemap y vista previa de WhatsApp, ceibo marcado como tóxico, plagas en la ficha, y zapallito y papa redibujados.
-  - Ficha de planta en dos capas: primero dónde, riego, lugar, siembra y toxicidad; el resto cerrado, una línea por pregunta.
   - Tutorial de 5 paradas sobre el plano real (`static/js/tour.js`): sale una vez después de la guía y se repite desde Perfil.
   - La app instalada avisa "Hay una versión nueva" cuando cambia algún archivo estático de `SHELL_STATIC`.
 - **`feat/plan-desktop-stages`** sale de `feat/simple-sheet-tutorial` (que ya incluye la preparación para Vercel). Falta abrir el PR y mergear.
   - Plano con cuadrados en vez de círculos; las cuentas del motor de reglas no cambiaron. Al soltar, la planta queda donde se suelta, sin rebote.
   - El dueño marca la etapa de cada planta (`Placement.stage`, migración `spaces/0006`). La app solo avisa cuando pasó el tiempo habitual (`growth.next_stage_due`) y nunca la cambia sola.
   - Dibujos vistos desde arriba rehechos (`saphi_art/topview.py`). La prueba de parecidos compara color y forma, no solo silueta.
-  - Escritorio: menú a la izquierda, Inicio en dos columnas, hoja del clima centrada.
+  - Escritorio: las 4 secciones flotan en un muelle chico a la izquierda, Inicio en dos columnas, hoja del clima centrada.
+  - Inicio: el cielo va detrás del saludo (rayos suaves de día, luna difusa de noche), en celular y escritorio.
+  - El tamaño de una planta llega hasta el borde del espacio o hasta la vecina (`sizeRoom` en `sandbox.js`). Una planta baja bajo un árbol no cuenta como amontonada (`under_canopy`, 30 cm libres al tronco); la regla está en Python y en JS.
+  - Ficha de planta con subtítulos y "Preguntas frecuentes" al final. `pests.py` suma `product`: tipo o principio activo con fuente, nunca marca ni dosis. Quedan plantas sin plagas cargadas por falta de fuente; la ficha lo dice.
   - 8 plantas de vivero (73 en total): las 7 de las fotos del Easy y la violeta de los Alpes, cuya parte más tóxica es la raíz (`seed_data_nursery.py`, migración `catalog/0012`).
   - La colección muestra el nombre de las plantas por descubrir.
 - `odd/` y `db.sqlite3` no se suben al repo: lo importante de esos archivos está resumido acá.
@@ -34,6 +36,7 @@ Usuario objetivo: "gente que no tiene mucha idea, y les gustaria un patio lindo,
 - **Tamaño en el plano:** el plano dibuja la planta adulta (`spread_x/y_cm_max`); `spacing_cm` no se usa.
 - **Cambios de datos del catálogo:** van en migraciones nuevas con valores congelados (ver 0009 y 0010). Las migraciones de siembra 0002, 0004, 0006 y 0007 importan los `seed_data*.py` en vivo, así que no hay que editar datos viejos contando con ellas.
 - **Diferencias con el prototipo:** `prototype/` no se edita. Si el texto difiere a propósito, se registra en `INTENTIONAL_DIVERGENCES` (`saphi_rules/tests/test_parity.py`).
+- **Service worker:** los archivos sin hash en el nombre van primero a la red, y la instalación usa `cache: "reload"`. Antes podía mezclar el `sandbox.js` viejo con el CSS nuevo y pintaba manchas negras en el plano.
 - **CSP:** los scripts inline llevan nonce; nada de handlers inline.
 
 - **Poca información a la vista:** la app puede saber mucho, pero muestra poco. Una función nueva que no ayuda a decidir qué hacer hoy va cerrada o no va. La toxicidad nunca se esconde.

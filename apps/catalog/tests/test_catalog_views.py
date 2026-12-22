@@ -102,14 +102,14 @@ class TestPlantDetail:
         assert "Lavanda" in html
         assert "Lavandula angustifolia" in html
         assert "Sol pleno" in html
-        assert "<span>Poco</span>" in html  # water 2 -> the beginner word
+        assert "<b>Poco</b>" in html  # water 2 -> the beginner word
         assert "Nativa" not in html
 
     def test_water_score_maps_to_a_word(self, client):
         """'Agua N/10' was engineering output; thresholds: >=7 'seguido',
         4-6 'medio', <=3 'poco' (riego tag, documented in catalog_extras)."""
         html = client.get("/catalogo/tomate/").content.decode()
-        assert "<span>Seguido</span>" in html  # water 7
+        assert "<b>Seguido</b>" in html  # water 7
         assert "Agua 7/10" not in html
 
     def test_jargon_rows_are_gone(self, client):
@@ -144,21 +144,24 @@ class TestPlantDetail:
         assert positions == sorted(positions)
 
     def test_basics_and_safety_show_first_and_the_rest_waits_closed(self, client):
-        """Two layers: a beginner sees where, water, room, when and what can
-        hurt; everything else is one closed line per question."""
+        """What it needs and what can hurt lead, every block has its title,
+        and the questions wait closed at the end."""
         html = client.get("/catalogo/tomate/").content.decode()
-        first, rest = html.split('<div class="more-info">')
+        first, rest = html.split("Cómo crece</h2>")
         assert "<details" not in first
         for label in ("Dónde", "Riego", "Cuánto lugar", "Cuándo sembrar", "Qué parte es tóxica"):
             assert label in first, label
         titles = (
-            "¿La ves rara?",
-            "¿Cómo crece?",
-            "Distancia, tierra y raíces",
-            "¿Con quién se lleva?",
+            "¿Qué la suele atacar?",
+            "¿Qué hago si la veo atacada?",
+            "¿Qué veneno le pongo?",
+            "¿Le sirve la tierra de mi casa?",
         )
+        faq = rest[rest.index("Preguntas frecuentes") :]
         for title in titles:
-            assert f"<summary><h2>{title}</h2>" in rest, title
+            assert f"<summary><h3>{title}</h3>" in faq, title
+        for title in ("Dónde va", "Con quién se lleva"):
+            assert f"<h2>{title}</h2>" in rest, title
         assert "Cuándo cosechar" in rest
         assert not re.search(r"<details[^>]*\sopen", html)
 
