@@ -19,7 +19,11 @@ Usuario objetivo: "gente que no tiene mucha idea, y les gustaria un patio lindo,
   - Plano con cuadrados en vez de círculos; las cuentas del motor de reglas no cambiaron. Al soltar, la planta queda donde se suelta, sin rebote.
   - El dueño marca la etapa de cada planta (`Placement.stage`, migración `spaces/0006`). La app solo avisa cuando pasó el tiempo habitual (`growth.next_stage_due`) y nunca la cambia sola.
   - Dibujos vistos desde arriba rehechos (`saphi_art/topview.py`). La prueba de parecidos compara color y forma, no solo silueta.
-  - Escritorio: las 4 secciones flotan en un muelle chico a la izquierda, Inicio en dos columnas, hoja del clima centrada.
+  - Escritorio desde 1200 px: panel lateral con marca, persona, las 4 secciones, Catálogo y Glosario (`partials/nav.html`). Entre 900 y 1199 px, y siempre en el plano, queda el muelle chico. Hojas desenfocadas en los bordes (`static/backdrop/leaves.webp`, ya desenfocada para no gastar GPU).
+  - Los diseños de Inicio, Jardín, Cosecha y Perfil están en `static/css/sections.css`. La idea salió de 4 maquetas que trajo el usuario; se dejó afuera lo que no tiene datos reales (humedad del suelo, UV, rinde estimado, riego por goteo, notificaciones).
+  - Íconos de cultivos: `{% produce_icon %}` usa `static/produce/<art_key>.svg`. Se dibujan con `scripts/build_produce.py`; no editar los SVG a mano. Lo que no es cultivo usa el dibujo de la planta recortado.
+  - Jardín y Cosecha tienen plantillas separadas (`spaces/jardin.html`, `spaces/cosecha.html`). Cosecha suma calendario de 3 meses con las ventanas reales (`harvest_calendar`, `?desde=AAAA-MM`), historial y "Anotar cosecha" (`/cosecha/anotar/`), que valida igual que la API (`harvests.clean_harvest`).
+  - Perfil muestra los logros ganados (`/perfil/logros/?resumen=1`, se carga aparte) y un buscador en la colección.
   - Inicio: el cielo va detrás del saludo (rayos suaves de día, luna difusa de noche), en celular y escritorio.
   - El tamaño de una planta llega hasta el borde del espacio o hasta la vecina (`sizeRoom` en `sandbox.js`). Una planta baja bajo un árbol no cuenta como amontonada (`under_canopy`, 30 cm libres al tronco); la regla está en Python y en JS.
   - Ficha de planta con subtítulos y "Preguntas frecuentes" al final. `pests.py` suma `product`: tipo o principio activo con fuente, nunca marca ni dosis. Quedan plantas sin plagas cargadas por falta de fuente; la ficha lo dice.
