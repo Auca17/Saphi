@@ -86,6 +86,12 @@ class Placement(models.Model):
     """A plant at a position in a space (prototype `p`); sizes default to the
     catalog adult size when the override fields are left empty."""
 
+    class Stage(models.TextChoices):
+        SPROUT = "brote", _("Brote")
+        GROWING = "crecimiento", _("Crecimiento")
+        FLOWER = "flor", _("Flor")
+        MATURE = "fruto", _("Madurez o cosecha")
+
     space = models.ForeignKey(Space, on_delete=models.CASCADE, related_name="placements")
     # PROTECT: deleting a catalog species must not silently erase a layout.
     plant = models.ForeignKey(Plant, on_delete=models.PROTECT, related_name="placements")
@@ -97,6 +103,10 @@ class Placement(models.Model):
     pot_diameter_cm = models.PositiveSmallIntegerField(null=True, blank=True)
     count = models.PositiveSmallIntegerField(null=True, blank=True)
     planted_at = models.DateField(null=True, blank=True)
+    # The stage its owner set by eye ("" = estimated from planted_at) and the
+    # day they set or confirmed it, which starts the "¿ya pasó a …?" clock.
+    stage = models.CharField(max_length=11, choices=Stage.choices, blank=True, default="")
+    stage_set_at = models.DateField(null=True, blank=True)
     notes = models.CharField(max_length=200, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

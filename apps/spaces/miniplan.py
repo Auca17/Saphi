@@ -34,8 +34,8 @@ def mini_plan_svg(space, placements) -> str:
                 f' stroke-width="{_n(max(W, L) * 0.014)}"/>'
             )
         s += (
-            f'<ellipse cx="{_n(pl.x_cm)}" cy="{_n(pl.y_cm)}"'
-            f' rx="{_n(pl.sx / 2)}" ry="{_n(pl.sy / 2)}"'
+            f'<rect x="{_n(pl.x_cm - pl.sx / 2)}" y="{_n(pl.y_cm - pl.sy / 2)}"'
+            f' width="{_n(pl.sx)}" height="{_n(pl.sy)}" rx="{_n(min(pl.sx, pl.sy) * 0.14)}"'
             f' fill="{c}" fill-opacity="var(--plant-fill)"'
             f' stroke="{c}" stroke-width="{_n(max(W, L) * 0.01)}"/>'
         )

@@ -15,10 +15,10 @@ def _svg_fn():
 
 
 def test_footprint_is_soil_edged_in_the_plant_color_not_a_colored_disc():
-    body = re.search(r'<ellipse class="body"[^`]*`', _svg_fn()).group(0)
+    body = re.search(r'<rect class="body"[^`]*`', _svg_fn()).group(0)
     assert 'stroke="${c.color}"' in body
     assert 'fill="${c.color}"' not in body
-    assert re.search(r"\.sbx \.pl ellipse\.body \{[^}]*fill: var\(--fp-soil\)", APP_CSS)
+    assert re.search(r"\.sbx \.pl rect\.body \{[^}]*fill: var\(--fp-soil\)", APP_CSS)
 
 
 def test_each_drawing_sits_on_a_contact_shadow():

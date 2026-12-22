@@ -447,10 +447,10 @@ def scene_sheet(cdp, base, cookie, args):
                 {"type": kind, "x": pt["x"], "y": pt["y"], "button": "left", "clickCount": 1},
                 s,
             )
-    wait_for(cdp, s, "!!document.querySelector('.strip')", 8)
-    clip = rect(cdp, s, ".strip")
-    specs = [(f"stage{i}", f".strip svg > g:nth-of-type({i})") for i in range(1, 5)]
-    return s, clip, element_clips(cdp, s, specs) or [("strip", clip)], 1.0
+    wait_for(cdp, s, "!!document.querySelector('.stage-row')", 8)
+    clip = rect(cdp, s, ".stage-row")
+    specs = [(f"stage{i}", f".stage-row button:nth-child({i}) svg") for i in range(1, 5)]
+    return s, clip, element_clips(cdp, s, specs) or [("stages", clip)], 1.0
 
 
 def vrect(cdp, s, selector):

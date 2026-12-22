@@ -183,8 +183,8 @@ def main():
             evaluate(pl + ".dispatchEvent(new PointerEvent('pointerup',{bubbles:true}))")
             time.sleep(0.8)
             check(
-                evaluate("document.querySelector('#sheet.open .strip svg') != null"),
-                f"growth strip in plant sheet [{mode}]",
+                evaluate("document.querySelector('#sheet.open .stages svg') != null"),
+                f"stage buttons in plant sheet [{mode}]",
             )
             shot(f"plant-sheet-{mode}.png")
             evaluate("document.querySelector('#sheet [data-act=close]').click()")

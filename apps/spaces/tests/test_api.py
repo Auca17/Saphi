@@ -257,7 +257,8 @@ class TestSheetAndRoots:
         res = auth.get(reverse("api-placement-sheet", args=[space.pk, pl.pk]))
         data = res.json()
         assert data["stage"] in ("brote", "crecimiento", "flor", "fruto")
-        assert "<svg" in data["art"] and "strip-on" in data["strip"]
+        assert [s["key"] for s in data["stages"]] == ["brote", "crecimiento", "flor", "fruto"]
+        assert all("<svg" in s["art"] for s in data["stages"])
         assert data["plant"]["slug"] == "lavanda"
 
     def test_roots_payload(self, auth, space):

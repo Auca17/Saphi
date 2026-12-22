@@ -32,19 +32,9 @@ let issues = state.issues;
 let stats = state.stats;
 let selected = null;
 let settleUid = null;
-let settleAt = 0; // performance.now() of the drop; the puff/squash re-emits
+let settleAt = 0; // performance.now() of the drop; the settle re-emits
 // with negative delays so the PATCH redraw continues it instead of cutting it
-const SETTLE_MS = 620; // squash (.32 s) + slowest puff speck (.45 s + delay)
-// [pos along base, radius px, drift x px, drift y px, delay ms] — outward & up
-const PUFF_DOTS = [
-  [-0.95, 4.2, -20, -17, 0],
-  [-0.6, 3.5, -13, -22, 30],
-  [-0.25, 4.5, -6, -26, 55],
-  [0.05, 3.8, 1, -20, 20],
-  [0.4, 4.3, 9, -24, 45],
-  [0.7, 3.6, 15, -19, 10],
-  [0.95, 4.0, 21, -14, 60],
-];
+const SETTLE_MS = 260; // one short settle on the drop spot, nothing else
 let seenBadges = new Set(); // flag badges already popped, keyed uid:severity
 const BADGE_R = 8.5; // attention-badge radius incl. stroke, in screen px
 let resolvedUids = new Set(); // uids whose flag cleared on the last mutation
@@ -88,6 +78,12 @@ const RULER_STEPS_CM = [100, 200, 500, 1000, 2000, 5000, 10000];
 function rulerStep(pxPerCm, minGapPx) {
   for (const st of RULER_STEPS_CM) if (st * pxPerCm >= minGapPx) return st;
   return RULER_STEPS_CM[RULER_STEPS_CM.length - 1];
+}
+/* The space a plant takes is a square on the plan (a bed is worked in
+   squares, and a square lines up with its neighbours and the grid). Always
+   centred on the plant's own origin, so scaling it never drifts. */
+function plotAttrs(sx, sy, x = 0, y = 0) {
+  return `x="${+(x - sx / 2).toFixed(2)}" y="${+(y - sy / 2).toFixed(2)}" width="${+sx.toFixed(2)}" height="${+sy.toFixed(2)}" rx="${+(Math.min(sx, sy) * 0.14).toFixed(2)}"`;
 }
 /* A plant is drawn at its real footprint, but never under minPx screen
    radius: a 30 cm lettuce in a 20 x 50 m patio must still be seen and
@@ -731,8 +727,9 @@ function blockEdit() { toast(OFFLINE_MSG); drawSpace({ keepSheet: true }); }
 
 /* ---------- history ---------- */
 function pushPatch(p) {
-  history.push({ t: "patch", uid: p.uid, before: { x: p.x, y: p.y, sx: p.sx, sy: p.sy, h: p.h, pot: p.pot, count: p.count, planted: p.planted } });
+  history.push({ t: "patch", uid: p.uid, before: snapshot(p) });
 }
+const snapshot = (p) => ({ x: p.x, y: p.y, sx: p.sx, sy: p.sy, h: p.h, pot: p.pot, count: p.count, planted: p.planted, stage_own: p.stage_own });
 async function undo() {
   const h = history[history.length - 1];
   if (!h) return;
@@ -744,7 +741,7 @@ async function undo() {
   const restore = (e) => { history.push(h); updateUndoBtn(); throw e; };
   if (h.t === "patch") {
     const p = plantByUid(h.uid); if (!p) return;
-    const after = { x: p.x, y: p.y, sx: p.sx, sy: p.sy, h: p.h, pot: p.pot, count: p.count, planted: p.planted };
+    const after = snapshot(p);
     await fail(async () => {
       try {
         Object.assign(p, h.before);
@@ -764,7 +761,7 @@ async function undo() {
   } else if (h.t === "removed") {
     await fail(async () => {
       try {
-        const res = await api(`/plantas/`, "POST", { pid: h.data.pid, x: h.data.x, y: h.data.y, sx: h.data.sx, sy: h.data.sy, h: h.data.h, pot: h.data.pot, count: h.data.count, planted_at: h.data.planted });
+        const res = await api(`/plantas/`, "POST", { pid: h.data.pid, x: h.data.x, y: h.data.y, sx: h.data.sx, sy: h.data.sy, h: h.data.h, pot: h.data.pot, count: h.data.count, planted_at: h.data.planted, stage_own: h.data.stage_own });
         applyResponse(res);
       } catch (e) { restore(e); }
     });
@@ -809,11 +806,11 @@ function updateUndoBtn() { const b = $("#undo-btn"); if (b) b.disabled = !histor
    ring. Lives in .issue-layer, so it fades out while dragging. */
 const ZONE_GROW = 1.18;
 const zoneIssues = () => issues.filter((it) => it.sev !== "good" && plantByUid(it.a) && plantByUid(it.b));
-const zEll = (p, k = ZONE_GROW) => `cx="${p.x}" cy="${p.y}" rx="${(p.sx / 2) * k}" ry="${(p.sy / 2) * k}"`;
+const zPlot = (p, k = ZONE_GROW) => plotAttrs(p.sx * k, p.sy * k, p.x, p.y);
 function issueZoneClips() {
   let s = "";
   zoneIssues().forEach((it, i) => {
-    if (it.a !== it.b) s += `<clipPath id="izc${i}"><ellipse ${zEll(plantByUid(it.a))}/></clipPath>`;
+    if (it.a !== it.b) s += `<clipPath id="izc${i}"><rect ${zPlot(plantByUid(it.a))}/></clipPath>`;
   });
   return s;
 }
@@ -825,13 +822,13 @@ function issueZones(px) {
     const A = plantByUid(it.a), B = plantByUid(it.b);
     let zone;
     if (it.a === it.b) {
-      zone = `<ellipse ${zEll(A, 1.1)} fill="url(#iz-${k})" stroke="${col}" stroke-width="${1.2 * px}" stroke-dasharray="${4 * px} ${3 * px}"/>`;
+      zone = `<rect ${zPlot(A, 1.1)} fill="url(#iz-${k})" stroke="${col}" stroke-width="${1.2 * px}" stroke-dasharray="${4 * px} ${3 * px}"/>`;
     } else {
       const ra = Math.max(A.sx, A.sy) / 2, rb = Math.max(B.sx, B.sy) / 2;
       const d = Math.hypot(B.x - A.x, B.y - A.y);
       if (d < (ra + rb) * ZONE_GROW) {
         // footprints (nearly) touch: hatch their shared lens
-        zone = `<ellipse ${zEll(B)} clip-path="url(#izc${i})" fill="url(#iz-${k})" stroke="${col}" stroke-width="${1.5 * px}"/>`;
+        zone = `<rect ${zPlot(B)} clip-path="url(#izc${i})" fill="url(#iz-${k})" stroke="${col}" stroke-width="${1.5 * px}"/>`;
       } else {
         // apart (e.g. a spreader's roots reaching over): hatch the band
         // of soil between the two footprints
@@ -956,31 +953,32 @@ function sandboxSVG(scale) {
     }
     // the footprint (S5): worked soil the size of the grown plant, edged in
     // its color — the spacing still reads, without a colored sticker
-    if (pin) s += `<ellipse class="hit" rx="${p.sx / 2}" ry="${p.sy / 2}"/>`;
-    s += `<ellipse class="body" rx="${real.sx / 2}" ry="${real.sy / 2}" stroke="${c.color}" stroke-width="${1.2 * px}"/>`;
+    if (pin) s += `<rect class="hit" ${plotAttrs(p.sx, p.sy)}/>`;
+    s += `<rect class="body" ${plotAttrs(real.sx, real.sy)} stroke="${c.color}" stroke-width="${1.2 * px}"/>`;
     // still growing (S3): its size today, a dashed outline inside the adult
     // footprint, with the drawing at that size too (pins stay a dot)
     const k = real.grow != null && !pin ? Math.max(real.grow, 0.2) : 1;
-    if (k < 1) s += `<ellipse class="grow-now" rx="${(p.sx / 2) * k}" ry="${(p.sy / 2) * k}" stroke="${c.color}" stroke-width="${1.2 * px}" stroke-dasharray="${3 * px} ${2.5 * px}"/>`;
-    if (selected === p.uid) s += `<ellipse class="sel-ring" rx="${p.sx / 2 + 5 * px}" ry="${p.sy / 2 + 5 * px}" stroke-width="${2 * px}"/>`;
+    if (k < 1) s += `<rect class="grow-now" ${plotAttrs(p.sx * k, p.sy * k)} stroke="${c.color}" stroke-width="${1.2 * px}" stroke-dasharray="${3 * px} ${2.5 * px}"/>`;
+    if (selected === p.uid) s += `<rect class="sel-ring" ${plotAttrs(p.sx + 8 * px, p.sy + 8 * px)} stroke-width="${2 * px}"/>`;
     // the footprint pulses ONCE when a flag first appears — an expanding
     // ring, not a loop (emitted only for flags this session hasn't seen)
     if (flag && !seenBadges.has(`${p.uid}:${flag}`) && breatheN < 8) {
-      s += `<ellipse class="breathe" stroke="var(--${flag})" rx="${p.sx / 2 + 4 * px}" ry="${p.sy / 2 + 4 * px}" stroke-width="${2 * px}" style="animation-delay:${breatheN * 400}ms"/>`;
+      s += `<rect class="breathe" stroke="var(--${flag})" ${plotAttrs(p.sx + 6 * px, p.sy + 6 * px)} stroke-width="${2 * px}" style="animation-delay:${breatheN * 400}ms"/>`;
       breatheN++;
     }
-    // top-down species drawing inscribed at ~70% of the footprint —
+    // top-down species drawing inscribed at ~84% of the footprint —
     // never a letter: a beginner must read the plant, not an initial
-    const mw = Math.min(p.sx, p.sy) * 0.7 * k;
+    const mw = Math.min(p.sx, p.sy) * 0.84 * k;
     if (pin) {
       // a map pin, not a footprint: the dot marks the spot, the outline on
       // top is the plant's real size
       s += `<circle class="pin" r="${4.5 * px}" fill="${c.color}" stroke="var(--paper)" stroke-width="${1.5 * px}"/>`;
-      s += `<ellipse class="true-size" rx="${real.sx / 2}" ry="${real.sy / 2}" stroke="${c.color}" stroke-width="${1.2 * px}"/>`;
+      s += `<rect class="true-size" ${plotAttrs(real.sx, real.sy)} stroke="${c.color}" stroke-width="${1.2 * px}"/>`;
     } else if (c.marker_top) {
       s += `<ellipse class="pl-cast" cx="${(mw * 0.05).toFixed(2)}" cy="${(mw * 0.09).toFixed(2)}" rx="${(mw * 0.52).toFixed(2)}" ry="${(mw * 0.48).toFixed(2)}" fill="url(#pl-cast)"/>`;
       const [tw, th] = c.top_viewbox;
-      const acc = (c.marker_top.acc && (c.marker_top.acc[p.stage] || c.marker_top.acc.fruto)) || "";
+      // a young plant has an empty accent on purpose: no flowers yet
+      const acc = c.marker_top.acc?.[p.stage] ?? c.marker_top.acc?.fruto ?? "";
       s += `<svg class="art" x="${-mw / 2}" y="${-mw / 2}" width="${mw}" height="${mw}" viewBox="0 0 ${tw} ${th}">${c.marker_top.base}${acc}</svg>`;
     } else {
       s += `<ellipse class="pl-cast" cx="${(mw * 0.05).toFixed(2)}" cy="${(mw * 0.09).toFixed(2)}" rx="${(mw * 0.52).toFixed(2)}" ry="${(mw * 0.48).toFixed(2)}" fill="url(#pl-cast)"/>`;
@@ -994,25 +992,18 @@ function sandboxSVG(scale) {
       const fkey = `${p.uid}:${flag}`;
       flaggedNow.add(fkey);
       const popCls = seenBadges.has(fkey) ? "" : " pop";
-      // top-right edge of the footprint, pushed just outside it so the
-      // badge never lands on the marker or on labels above the plant
-      const bx = (p.sx / 2) * 0.72 + BADGE_R * 0.75 * px, by = -(p.sy / 2) * 0.72 - BADGE_R * 0.75 * px;
+      // on the square's top-right corner, clear of the drawing
+      const bx = p.sx / 2 - BADGE_R * 0.2 * px, by = -p.sy / 2 + BADGE_R * 0.2 * px;
       badges.push({ x: p.x + bx, y: p.y + by, r: BADGE_R * px });
       s += `<g class="flag-badge${popCls}" transform="translate(${bx} ${by})"><circle r="${7 * px}" fill="var(--${flag})" stroke="var(--bed)" stroke-width="${1.5 * px}"/><path d="M0 ${-3.6 * px}V${0.8 * px}M0 ${3.2 * px}v${0.1 * px}" stroke="var(--paper)" stroke-width="${1.8 * px}" stroke-linecap="round"/></g>`;
     }
     if (resolvedUids.has(p.uid)) {
       // a mutation cleared this plant's flag: the old badge shrinks away
       // and a green check sparkle confirms the fix
-      const bx = (p.sx / 2) * 0.72 + BADGE_R * 0.75 * px, by = -(p.sy / 2) * 0.72 - BADGE_R * 0.75 * px;
+      const bx = p.sx / 2 - BADGE_R * 0.2 * px, by = -p.sy / 2 + BADGE_R * 0.2 * px;
       s += `<g class="resolved" transform="translate(${bx} ${by})"><g class="bye"><circle r="${7 * px}" fill="var(--warn)" stroke="var(--bed)" stroke-width="${1.5 * px}"/><path d="M0 ${-3.6 * px}V${0.8 * px}M0 ${3.2 * px}v${0.1 * px}" stroke="var(--paper)" stroke-width="${1.8 * px}" stroke-linecap="round"/></g><g class="spark"><circle r="${8.5 * px}" fill="var(--good)"/><circle r="${9.5 * px}" fill="none" stroke="var(--good)" stroke-width="${px}" class="spark-ring"/><path d="M${-3.4 * px} ${0.4 * px}L${-1.1 * px} ${2.8 * px}L${3.6 * px} ${-2.6 * px}" fill="none" stroke="var(--paper)" stroke-width="${1.8 * px}" stroke-linecap="round" stroke-linejoin="round"/></g></g>`;
     }
     s += `</g>`;
-    if (settling && settleUid === p.uid) {
-      // soil puff at the drop point: specks in soil color bursting outward
-      // and up, each on its own drift vector and delay
-      const pr = Math.max(p.sx / 2, p.sy / 2) * 0.9;
-      s += `<g class="puff"><ellipse class="puff-ring" cx="0" cy="${(p.sy * 0.42).toFixed(1)}" rx="${pr.toFixed(1)}" ry="${(pr * 0.55).toFixed(1)}" style="animation-delay:${(-settleAge).toFixed(0)}ms"/>${PUFF_DOTS.map(([t, r, dx, dy, delay]) => `<circle class="pd" cx="${(t * pr).toFixed(1)}" cy="${(p.sy * 0.4).toFixed(1)}" r="${(r * px).toFixed(1)}" style="--dx:${(dx * px).toFixed(1)};--dy:${(dy * px).toFixed(1)};animation-delay:${(delay - settleAge).toFixed(0)}ms"/>`).join("")}</g>`;
-    }
     s += `</g>`;
   }
   seenBadges = flaggedNow;
@@ -1025,7 +1016,7 @@ function sandboxSVG(scale) {
   // over another one.
   s += `<g class="lbl-layer" font-size="${10.5 * px}">`;
   const rowY = (p, r) => p.y - p.sy / 2 - (7 + r * 13) * px;
-  const rowYBelow = (p, r) => p.y + p.sy / 2 + (12 + r * 13) * px;
+  const rowYBelow = (p, r) => p.y + p.sy / 2 + (14 + r * 13) * px;
   const lblBox = (cx, ly, lw) => ({ x0: cx - lw / 2, x1: cx + lw / 2, y0: ly - 10.5 * px, y1: ly + 2.5 * px });
   // a candidate label box (cx, baseline ly, width lw) must also clear the
   // flag badges — a badge at a footprint's top-right edge can reach the
@@ -1035,7 +1026,7 @@ function sandboxSVG(scale) {
     ly + 3 * px > b.y - b.r - 2 * px && ly - 11 * px < b.y + b.r + 2 * px);
   const taken = []; // boxes of names already placed
   const artOf = (q) => {
-    const r = Math.min(q.p.sx, q.p.sy) * 0.33; // the species drawing, a bit inside its 70% box
+    const r = Math.min(q.p.sx, q.p.sy) * 0.33; // the species drawing, well inside its square
     return { x0: q.p.x - r, x1: q.p.x + r, y0: q.p.y - r, y1: q.p.y + r, uid: q.p.uid };
   };
   const arts = labels.map(artOf);
@@ -1046,7 +1037,7 @@ function sandboxSVG(scale) {
     const text = `${esc(label)}${p.count > 1 ? ` ×${p.count}` : ""}`;
     const lw = (label.length * 5.9 + 10 + (p.count > 1 ? 14 : 0)) * px;
     const others = arts.filter((a) => a.uid !== p.uid);
-    if (l.inside) {
+    if (l.inside && Math.min(p.sx, p.sy) * scale >= 84) {
       const iy = p.y + Math.min(p.sy / 2 - 5 * px, p.sy * 0.42);
       const box = lblBox(p.x, iy, lw);
       if (firstFree([box], taken, 2 * px) === 0) {
@@ -1060,11 +1051,13 @@ function sandboxSVG(scale) {
     // rows above (flagged plants skip the first: the badge sits there),
     // then below; rows near the top edge must not rise into the ruler band
     const cands = [];
+    const under0 = rowYBelow(p, 0);
+    if (under0 <= L - 2 * px && !hitBadge(cx0, under0, lw)) cands.push({ row: 0, below: true, ly: under0 });
     for (let row = 0; row < 4; row++) {
       if (!(flag && row === 0) && rowY(p, row) >= 5 * px && !hitBadge(cx0, rowY(p, row), lw)) {
         cands.push({ row, below: false, ly: Math.max(rowY(p, row), 5 * px) });
       }
-      if (rowYBelow(p, row) <= L - 2 * px && !hitBadge(cx0, rowYBelow(p, row), lw)) cands.push({ row, below: true, ly: rowYBelow(p, row) });
+      if (row && rowYBelow(p, row) <= L - 2 * px && !hitBadge(cx0, rowYBelow(p, row), lw)) cands.push({ row, below: true, ly: rowYBelow(p, row) });
     }
     const boxes = cands.map((c) => lblBox(cx0, c.ly, lw));
     let i = firstFree(boxes, [...taken, ...others], 2 * px); // clear of names and drawings
@@ -1075,7 +1068,7 @@ function sandboxSVG(scale) {
     const { row, below, ly } = cands[i];
     taken.push(boxes[i]);
     s += `<text class="pl-lbl" x="${cx0}" y="${ly}" stroke-width="${3 * px}" text-anchor="middle">${text}</text>`;
-    if (row > 0 || below || Math.abs(cx0 - p.x) > 2 * px) {
+    if (row > 0 || Math.abs(cx0 - p.x) > 2 * px) {
       s += below
         ? `<line class="lbl-leader" x1="${cx0}" y1="${ly - 9 * px}" x2="${p.x}" y2="${p.y + p.sy / 2 + px}" stroke-width="${0.7 * px}"/>`
         : `<line class="lbl-leader" x1="${cx0}" y1="${ly + 3 * px}" x2="${p.x}" y2="${p.y - p.sy / 2 - px}" stroke-width="${0.7 * px}"/>`;
@@ -1312,20 +1305,29 @@ function waterDrop(g) {
 /* ---------- layout ---------- */
 /* Desktop two-pane mode (S3): mouse + room for the docked side panel. */
 const deskMQ = matchMedia("(width >= 900px) and (hover: hover)");
+const DESK_MIN_SCALE = 0.95; // px per cm: a 30 cm plant is still a 28 px square
 function stageScale(stage) {
   const aw = stage.clientWidth || 300;
   // long plans take most of the screen height (S2), so a 20 x 50 m patio
   // is a readable strip, not a sliver; short plans stay width-bound. On
-  // desktop the page may scroll past the plan (the wheel scrolls over an
-  // svg; a finger on a phone can't, so phones keep it inside the screen)
+  // desktop the whole plan fits the window while its plants stay readable;
+  // past that the page scrolls (the wheel scrolls over an svg; a finger on a
+  // phone can't, so phones keep it inside the screen)
   let ah = deskMQ.matches ? clamp(window.innerHeight * 1.5, 480, 1400) : clamp(window.innerHeight * 0.62, 240, 900);
   // the sun path is watched, not scrolled: on desktop the whole sweep fits the window
   if (sunClock != null && deskMQ.matches) ah = clamp(window.innerHeight - 150, 420, 1400);
   const B = planBounds(), ring = sunClock != null ? 2 * SUN_RING : 0;
-  return Math.min((aw - 30 - ring) / (B.x1 - B.x0), (ah - 26 - ring) / (B.y1 - B.y0));
+  const fit = (h) => Math.min((aw - 30 - ring) / (B.x1 - B.x0), (h - 26 - ring) / (B.y1 - B.y0));
+  if (sunClock == null && deskMQ.matches) return Math.min(fit(ah), Math.max(fit(window.innerHeight - 185), DESK_MIN_SCALE));
+  return fit(ah);
 }
 
+/* A finger is on a plant: a redraw now (the answer to the previous drop,
+   a late drawing) would replace the plan under it and drop the plant. It
+   waits for the release, which always redraws. */
+let holding = false;
 function drawSpace(o = {}) {
+  if (holding) return Promise.resolve();
   const stage = $("#stage");
   // Re-rendering the stage drops a focused plant — restore it afterwards so
   // keyboard users can keep moving it (arrows) after each redraw.
@@ -1437,6 +1439,14 @@ function drawInfo() {
 
 /* ---------- drag / keyboard ---------- */
 const SVGNS = "http://www.w3.org/2000/svg";
+function plotRect(cls, sx, sy) {
+  const el = document.createElementNS(SVGNS, "rect");
+  el.setAttribute("class", cls);
+  el.setAttribute("x", -sx / 2); el.setAttribute("y", -sy / 2);
+  el.setAttribute("width", sx); el.setAttribute("height", sy);
+  el.setAttribute("rx", Math.min(sx, sy) * 0.14);
+  return el;
+}
 function bindSandbox(svg) {
   let drag = null;
   const toCm = (e) => { const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; return pt.matrixTransform(svg.getScreenCTM().inverse()); };
@@ -1446,6 +1456,7 @@ function bindSandbox(svg) {
     const at = toCm(e);
     drag = { g, p, dx: at.x - p.x, dy: at.y - p.y, sx: e.clientX, sy: e.clientY, moved: false, nx: p.x, ny: p.y, vx: p.x, vy: p.y };
     g.classList.add("lift");
+    holding = true;
     g.setPointerCapture(e.pointerId);
     e.preventDefault();
   });
@@ -1462,10 +1473,7 @@ function bindSandbox(svg) {
     // footprint ring at real adult size tracking the finger, so the true
     // space the plant will take stays visible under the lifted marker
     if (!drag.ring || !drag.ring.isConnected) {
-      const ring = document.createElementNS(SVGNS, "ellipse");
-      ring.setAttribute("class", "drag-ring");
-      ring.setAttribute("rx", p.sx / 2);
-      ring.setAttribute("ry", p.sy / 2);
+      const ring = plotRect("drag-ring", p.sx, p.sy);
       ring.setAttribute("stroke", cat(p).color);
       svg.insertBefore(ring, svg.querySelector(".lbl-layer"));
       drag.ring = ring;
@@ -1478,10 +1486,11 @@ function bindSandbox(svg) {
     const bx = band(rx, loX, hiX), by = band(ry, loY, hiY);
     drag.vx = bx == null ? drag.nx : bx; drag.vy = by == null ? drag.ny : by;
     drag.g.setAttribute("transform", `translate(${drag.vx} ${drag.vy})`);
-    drag.ring.setAttribute("cx", drag.vx);
-    drag.ring.setAttribute("cy", drag.vy);
+    drag.ring.setAttribute("transform", `translate(${drag.vx} ${drag.vy})`);
   });
   const commit = (d) => {
+    holding = false;
+    d.p = plantByUid(d.p.uid) || d.p; // an answer that landed mid-drag swapped the object
     svg.classList.remove("dragging");
     if (d.nx === d.p.x && d.ny === d.p.y) { settleUid = d.p.uid; settleAt = performance.now(); drawSpace({ keepSheet: true }); return; }
     if (offline()) { blockEdit(); return; } // drop the drag, keep the plan honest
@@ -1513,14 +1522,15 @@ function bindSandbox(svg) {
     if (d.moved) {
       const fx = d.vx, fy = d.vy;
       if ((fx === d.nx && fy === d.ny) || reduceMotion()) { commit(d); return; }
-      const t0 = performance.now(), D = 220, c1 = 1.5, c3 = c1 + 1;
+      const t0 = performance.now(), D = 140; // glide home from past the edge
       const step = (now) => {
-        const k = Math.min(1, (now - t0) / D), e = 1 + c3 * Math.pow(k - 1, 3) + c1 * Math.pow(k - 1, 2);
+        const k = Math.min(1, (now - t0) / D), e = 1 - Math.pow(1 - k, 3);
         d.g.setAttribute("transform", `translate(${fx + (d.nx - fx) * e} ${fy + (d.ny - fy) * e})`);
         if (k < 1 && d.g.isConnected) requestAnimationFrame(step); else commit(d);
       };
       requestAnimationFrame(step);
     } else {
+      holding = false;
       openPlant(d.p.uid);
     }
   };
@@ -1543,16 +1553,13 @@ function bindSandbox(svg) {
     const at = toCm(e);
     if (!onBed(at)) { dropGhost(); return; }
     if (!ghost) {
-      ghost = document.createElementNS(SVGNS, "ellipse");
-      ghost.setAttribute("class", "place-ghost");
-      ghost.setAttribute("rx", markerRadius(p.sx, svg.getScreenCTM().a));
-      ghost.setAttribute("ry", markerRadius(p.sy, svg.getScreenCTM().a));
+      ghost = plotRect("place-ghost", 2 * markerRadius(p.sx, svg.getScreenCTM().a), 2 * markerRadius(p.sy, svg.getScreenCTM().a));
       ghost.setAttribute("stroke", cat(p).color);
       svg.insertBefore(ghost, svg.querySelector(".lbl-layer"));
       svg.classList.add("placing");
     }
     const { nx, ny } = target(p, at);
-    ghost.setAttribute("cx", nx); ghost.setAttribute("cy", ny);
+    ghost.setAttribute("transform", `translate(${nx} ${ny})`);
   });
   svg.addEventListener("pointerleave", dropGhost);
   svg.addEventListener("click", (e) => {
@@ -1836,6 +1843,19 @@ function harvestSection(uid, sheetData) {
 }
 
 /* ---------- plant sheet ---------- */
+/* "¿Cómo está hoy?": the owner marks the stage they see. The app only
+   estimates one from the sowing date, and asks again after a while. */
+function stagesHTML(uid, p, c, d) {
+  const due = d.stage_due;
+  return `<div class="stages">
+      <h2>¿Cómo está hoy?</h2>
+      <div class="stage-row" role="group" aria-label="Etapa de la planta">
+        ${d.stages.map((s) => `<button data-act="stage" data-uid="${uid}" data-v="${s.key}" aria-pressed="${s.key === d.stage}"><span aria-hidden="true">${s.art}</span>${esc(s.label)}</button>`).join("")}
+      </div>
+      ${due ? `<div class="issue warn stage-due">${icon("sprout")}<div class="grow"><b>Ya pasó un tiempo</b><span>Suele ser momento de pasar a ${esc(due.label)}. ¿La ves así?</span><div class="actions"><button class="btn" data-act="stage" data-uid="${uid}" data-v="${due.key}">Sí, pasar a ${esc(due.label)}</button><button class="btn" data-act="stage-wait" data-uid="${uid}">Todavía no</button></div></div></div>`
+        : p.stage_own ? "" : `<p class="faint">${p.planted ? "Lo estimamos por la fecha en que la plantaste." : "Tocá la que más se parece a la tuya."}</p>`}
+    </div>`;
+}
 async function openPlant(uid) {
   selected = uid;
   selectedShade = null;
@@ -1847,12 +1867,11 @@ async function openPlant(uid) {
   const sl = (key, label, min, max) => `<div class="slider"><label for="sl-${key}">${label}</label><input type="range" id="sl-${key}" min="${min}" max="${max}" step="5" value="${p[key]}" data-key="${key}"><output class="mono num" id="out-${key}">${p[key]} cm</output></div>`;
   openSheet(`
     <div class="sh-head"><span class="swatch" style="--c:${c.color}"></span><div class="grow"><h2>${esc(c.name)}${p.count > 1 ? ` <span class="faint mono">×${p.count}</span>` : ""}</h2></div><button class="icon-btn" data-act="close" aria-label="Cerrar">${icon("x")}</button></div>
-    ${sheetData ? `<div class="sheet-art">${sheetData.art}</div>` : ""}
+    ${sheetData ? stagesHTML(uid, p, c, sheetData) : ""}
     <div class="facts">${keyFactsHTML(sheetData?.plant || c, p)}</div>
     ${sheetData && sheetData.growth ? `<p class="grow-line">${icon("sprout", "sm")}${esc(sheetData.growth)}</p>` : ""}
     ${sheetData && sheetData.plant.toxicity_note ? `<div class="issue ${sheetData.plant.toxic_label ? "crit" : "warn"} tox-note">${icon("alert")}<div class="grow"><b>${esc(sheetData.plant.toxic_label || "Qué parte es tóxica")}</b><span>${esc(sheetData.plant.toxicity_note)}</span></div></div>` : ""}
     <div id="sun-here-box">${sunHereHTML(uid)}</div>
-    ${sheetData ? `<div class="strip" role="img" aria-label="Etapa actual: ${esc(sheetData.stage_label)}">${sheetData.strip}</div>` : ""}
     <div class="issues" id="plant-issues" aria-label="Vecinos y suelo"></div>
     <div class="section">
       <div class="plant-in"><h2>Plantada en</h2>
@@ -1867,7 +1886,7 @@ async function openPlant(uid) {
       <button class="disc-btn" data-act="disc-toggle" aria-expanded="false" aria-controls="size-body">Ajustar tamaño${icon("chev", "sm")}</button>
       <div class="disc-body" id="size-body"><div>
         <p class="faint" style="font-size:12px">Adulta según catálogo: ${c.sx} × ${c.sy} × ${c.h} cm</p>
-        ${sl("sx", "Ancho", 10, Math.max(400, c.sx * 2))}${sl("sy", "Largo", 10, Math.max(400, c.sy * 2))}${sl("h", "Alto", 10, Math.max(500, c.h * 2))}
+        ${sl("sx", "Ancho", 10, Math.min(space.w, Math.max(400, c.sx * 2)))}${sl("sy", "Largo", 10, Math.min(space.l, Math.max(400, c.sy * 2)))}${sl("h", "Alto", 10, Math.max(500, c.h * 2))}
       </div></div>
     </div>
     ${harvestSection(uid, sheetData)}
@@ -1886,7 +1905,9 @@ function refreshPlantIssues() {
 }
 function bindSliders(p) {
   sheetBody.querySelectorAll("input[type=range]").forEach((inp) => {
+    let before = null; // as it was before this pull of the slider, for undo
     inp.addEventListener("input", () => {
+      before = before || snapshot(p);
       const v = +inp.value; p[inp.dataset.key] = v;
       if (inp.dataset.key !== "h") {
         p.x = clamp(p.x, Math.min(p.sx / 2, space.w / 2), Math.max(space.w - p.sx / 2, space.w / 2));
@@ -1896,7 +1917,9 @@ function bindSliders(p) {
       drawSpace({ keepSheet: true });
     });
     inp.addEventListener("change", () => {
-      pushPatch(p); // snapshot keeps post-drag values; undo restores pre-slider state anyway via server canonical values — acceptable approximation
+      history.push({ t: "patch", uid: p.uid, before: before || snapshot(p) });
+      before = null;
+      updateUndoBtn();
       fail(async () => {
         const res = await api(`/plantas/${p.uid}/`, "PATCH", { x: p.x, y: p.y, sx: p.sx, sy: p.sy, h: p.h, pot: p.pot });
         applyResponse(res); refreshPlantIssues();
@@ -2328,6 +2351,28 @@ document.addEventListener("click", (e) => {
       });
       break;
     }
+    case "stage": if (p) {
+      if (offline()) { blockEdit(); break; }
+      const at = sheetBody.scrollTop;
+      pushPatch(p);
+      fail(async () => {
+        try {
+          applyResponse(await api(`/plantas/${p.uid}/`, "PATCH", { stage_own: b.dataset.v }));
+        } catch (err) { history.pop(); updateUndoBtn(); throw err; }
+        await openPlant(p.uid);
+        sheetBody.scrollTop = at;
+        sheetBody.querySelector(`.stage-row [data-v="${b.dataset.v}"]`)?.focus({ preventScroll: true });
+      });
+      break;
+    }
+    case "stage-wait": if (p) {
+      fail(async () => {
+        applyResponse(await api(`/plantas/${p.uid}/`, "PATCH", { stage_own: p.stage_own, stage_seen: true }));
+        toast("Dale, te volvemos a preguntar más adelante");
+        openPlant(p.uid);
+      });
+      break;
+    }
     case "ref-pop": setRefPop(!$("#ref-pop")?.classList.contains("open")); break;
     case "disc-toggle": {
       const d = b.closest(".disc"); d.classList.toggle("open");
@@ -2429,6 +2474,9 @@ document.addEventListener("change", (e) => {
 // opens straight into the roots view.
 if (new URLSearchParams(location.search).get("vista") === "raices") viewMode = "roots";
 drawSpace();
+// ?planta=<uid> (the "ya cambió de etapa" task) opens that plant's sheet
+const askedFor = +new URLSearchParams(location.search).get("planta");
+if (askedFor && plantByUid(askedFor)) openPlant(askedFor);
 
 /* One-time hint pointing at "Ver raíces" on a first visit, so the
    flagship view is found. It waits for the onboarding coach mark (its
@@ -2449,9 +2497,15 @@ function rootsHint() {
   // which is narrower), just above the rail; its tail points at the button
   const row = rb.closest(".sandbox-row"), rail = rb.closest(".tools");
   row.appendChild(tip);
-  tip.style.bottom = `${row.offsetHeight - rail.offsetTop + 12}px`;
-  const tb = tip.getBoundingClientRect(), bb = rb.getBoundingClientRect();
-  tip.style.setProperty("--tail", `${bb.left + bb.width / 2 - tb.left}px`);
+  if (matchMedia("(min-width: 900px)").matches) {
+    // on a computer the rail sits right under the title: hang below it
+    tip.classList.add("under");
+    tip.style.top = `${rail.offsetTop + rail.offsetHeight + 12}px`;
+    tip.style.left = `${rail.offsetLeft + tip.offsetWidth / 2}px`; // starts with the rail
+  } else tip.style.bottom = `${row.offsetHeight - rail.offsetTop + 12}px`;
+  // offsets, not the bubble's rect: it is scaled down while it pops in
+  const tipLeft = row.getBoundingClientRect().left + tip.offsetLeft - tip.offsetWidth / 2, bb = rb.getBoundingClientRect();
+  tip.style.setProperty("--tail", `${bb.left + bb.width / 2 - tipLeft}px`);
   const bye = () => {
     tip.classList.add("bye");
     setTimeout(() => tip.remove(), reduceMotion() ? 0 : 200);

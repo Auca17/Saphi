@@ -171,7 +171,8 @@ def plan_markup(space: Space, placements, palette: dict, scale: float, *, max_la
                 f'stroke="{P["pot"]}" stroke-opacity=".45" stroke-width="{_n(0.8 * px)}"/>'
             )
         s += (
-            f'<ellipse rx="{_n(pl.sx / 2)}" ry="{_n(pl.sy / 2)}" fill="{c.color}" '
+            f'<rect x="{_n(-pl.sx / 2)}" y="{_n(-pl.sy / 2)}" width="{_n(pl.sx)}" '
+            f'height="{_n(pl.sy)}" rx="{_n(min(pl.sx, pl.sy) * 0.14)}" fill="{c.color}" '
             f'fill-opacity="{P["plant_fill"]}" stroke="{c.color}" stroke-width="{_n(1.5 * px)}"/>'
         )
         # species illustration as the marker; initial letter when too small

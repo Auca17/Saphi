@@ -246,6 +246,14 @@ def _placement_fields(space, data, plant=None, pl=None):
             errors["planted_at"] = _("Fecha inválida (usá AAAA-MM-DD).")
         else:
             vals["planted_at"] = d
+    if "stage_own" in data:
+        stage = data["stage_own"] or ""
+        if stage not in ("", *Placement.Stage.values):
+            errors["stage_own"] = _("Elegí una etapa de la lista.")
+        elif pl is None or stage != pl.stage or data.get("stage_seen"):
+            # a new mark, or "todavía no": the reminder starts counting again
+            vals["stage"] = stage
+            vals["stage_set_at"] = timezone.localdate() if stage else None
     if "notes" in data:
         vals["notes"] = str(data["notes"])[:500]
 

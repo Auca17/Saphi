@@ -2,9 +2,10 @@
 
 Honest tasks derived only from data the app already has: catalog sowing
 months (southern hemisphere — all zones are Mendoza), placements missing
-``planted_at``, open harvest windows and rule-engine issues left
-unresolved for a week. There are no watering reminders: the app has no
-sensor and inventing a schedule would be a lie (CR-8).
+``planted_at``, plants whose owner-set stage has run its usual time, open
+harvest windows and rule-engine issues left unresolved for a week. There are
+no watering reminders: the app has no sensor and inventing a schedule would
+be a lie (CR-8).
 """
 
 from django.db.models import prefetch_related_objects
@@ -17,6 +18,7 @@ from apps.catalog.glosslink import GlossLinker
 from apps.catalog.rules_adapter import all_pair_specs
 
 from . import engine
+from .growth import next_stage_due
 from .models import CareTaskState, IssueSighting, Space
 from .timeline import timeline_rows
 
@@ -29,12 +31,13 @@ _ICONS = {
     "plant": "i-leaf",
     "harvest": "i-basket",
     "issue": "i-alert",
+    "stage": "i-sprout",
 }
 
 # Display order behind the dated weather precautions: ready-to-harvest
 # first, then nagging issues and missing data. Sowing suggestions are
 # not tasks — the "Sembrá en <mes>" carousel already covers them.
-_KIND_ORDER = {"harvest": 0, "issue": 1, "plant": 2}
+_KIND_ORDER = {"harvest": 0, "issue": 1, "stage": 2, "plant": 3}
 
 
 def issue_key(issue: dict) -> str:
@@ -119,6 +122,21 @@ def _derive(user, today, spaces=None) -> list[dict]:
     linker, pairs = GlossLinker(), all_pair_specs()
     for space in spaces:
         space.user = user
+        for pl in space.placements.all():
+            due = next_stage_due(pl, today)
+            if due:
+                tasks.append(
+                    _task(
+                        "stage",
+                        # the date is part of the key: a new mark, a new task
+                        f"stage-{pl.pk}-{pl.stage_set_at:%Y%m%d}",
+                        _("¿%(name)s ya cambió de etapa?") % {"name": pl.plant.name},
+                        _("Miral%(g)s y marcala en %(space)s")
+                        % {"g": "o" if pl.plant.g == "m" else "a", "space": space.name},
+                        f"{reverse('sandbox', args=[space.pk])}?planta={pl.pk}",
+                        today,
+                    )
+                )
         if space.kind == Space.Kind.HARVEST:
             # Only harvest placements get the '¿Ya plantaste?' task: the
             # Cosecha tab has the inline date form that resolves it; the

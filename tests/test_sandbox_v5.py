@@ -22,12 +22,31 @@ def test_small_plants_are_pins_not_inflated_footprints():
     loop = _draw_loop()
     # the inflated size is only the invisible tap target
     assert "const pin = p.sx > real.sx + 0.01 || p.sy > real.sy + 0.01;" in loop
-    assert 'class="hit" rx="${p.sx / 2}"' in loop
+    assert 'class="hit" ${plotAttrs(p.sx, p.sy)}' in loop
     # the worked-soil footprint and the outline are the real size
-    assert 'class="body" rx="${real.sx / 2}" ry="${real.sy / 2}"' in loop
-    assert 'class="true-size" rx="${real.sx / 2}"' in loop
+    assert 'class="body" ${plotAttrs(real.sx, real.sy)}' in loop
+    assert 'class="true-size" ${plotAttrs(real.sx, real.sy)}' in loop
     assert 'class="pin"' in loop
-    assert re.search(r"\.sbx \.pl ellipse\.hit \{[^}]*fill: transparent", CSS)
+    assert re.search(r"\.sbx \.pl rect\.hit \{[^}]*fill: transparent", CSS)
+
+
+def test_every_footprint_on_the_plan_is_a_square():
+    # squares line up and read as a tidy bed; circles did not
+    loop = _draw_loop()
+    for cls in ("hit", "body", "grow-now", "sel-ring", "breathe", "true-size"):
+        assert f'<rect class="{cls}"' in loop, cls
+        assert f'<ellipse class="{cls}"' not in loop, cls
+
+
+def test_a_young_plant_shows_no_flowers_on_the_plan():
+    # its accent is an empty string; `||` used to fall through to the fruit
+    assert 'acc?.[p.stage] ?? c.marker_top.acc?.fruto ?? ""' in _draw_loop()
+
+
+def test_the_owner_marks_the_stage_from_the_sheet():
+    assert "¿Cómo está hoy?" in JS
+    assert 'case "stage":' in JS and 'case "stage-wait":' in JS
+    assert "Ya pasó un tiempo" in JS
 
 
 def test_young_plants_show_their_size_today():
@@ -35,7 +54,7 @@ def test_young_plants_show_their_size_today():
     assert "const k = real.grow != null && !pin ? Math.max(real.grow, 0.2) : 1;" in loop
     assert 'class="grow-now"' in loop
     # the species drawing shrinks to the size it has today
-    assert "const mw = Math.min(p.sx, p.sy) * 0.7 * k;" in loop
+    assert "const mw = Math.min(p.sx, p.sy) * 0.84 * k;" in loop
 
 
 def test_plant_sheet_shows_growth_and_toxicity():

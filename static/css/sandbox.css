@@ -48,8 +48,8 @@
 
 .pl { cursor: grab; }
 .pl:active { cursor: grabbing; }
-.pl ellipse.body { fill-opacity: var(--plant-fill); transition: fill-opacity .2s; }
-.pl:hover ellipse.body { fill-opacity: calc(var(--plant-fill) + .1); }
+.pl rect.body { fill-opacity: var(--plant-fill); transition: fill-opacity .2s; }
+.pl:hover rect.body { fill-opacity: calc(var(--plant-fill) + .1); }
 .pl text { font-family: var(--f-body); font-weight: 600; fill: var(--ink); paint-order: stroke; stroke: var(--bed); stroke-linejoin: round; pointer-events: none; }
 .pl .art { pointer-events: none; }
 .lbl-layer { pointer-events: none; }
@@ -63,19 +63,14 @@
 .issue-layer { transition: opacity .2s; pointer-events: none; }
 .shade-layer { pointer-events: none; }
 .sel-ring { stroke: var(--ink); fill: none; }
-.pl-b { transform-box: fill-box; transform-origin: center; transition: transform .12s var(--ease), filter .12s; }
-.pl.lift .pl-b { transform: scale(1.04); filter: drop-shadow(0 5px 6px rgba(0,0,0,.2)); }
-.pl.settle .pl-b { transform-origin: 50% 100%; animation: settle .32s ease-out; }
-@keyframes settle { 0% { transform: scale(1.09); } 45% { transform: scale(1.07, .90); } 78% { transform: scale(.99, 1.02); } 100% { transform: none; } }
-/* drop landing: soil specks bursting outward and up from the plant's base
-   (emitted once per real drop; per-speck --dx/--dy come from the markup,
-   and a redraw mid-flight re-emits them with negative delays so the burst
-   continues instead of restarting) */
-.pl.settle .puff { pointer-events: none; }
-.pl.settle .puff .pd { fill: var(--soil); opacity: 0; animation: puffDot .45s ease-out forwards; }
-@keyframes puffDot { 0% { opacity: .9; transform: translate(0, 0) scale(.5); } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(1.4); } }
-.pl.settle .puff .puff-ring { fill: none; stroke: var(--soil); stroke-width: 3; opacity: 0; transform-box: fill-box; transform-origin: 50% 50%; animation: puffRing .5s ease-out forwards; }
-@keyframes puffRing { 0% { opacity: .7; transform: scale(.45); } 100% { opacity: 0; transform: scale(1.6); } }
+/* everything on a plant scales around its own centre (0,0 of its group):
+   a fill-box would include the badge and the shadow and drift off it */
+.pl-b { transform-origin: 0 0; transition: transform .12s var(--ease), filter .12s; }
+.pl.lift .pl-b { transform: scale(1.05); filter: drop-shadow(0 5px 6px rgba(0,0,0,.2)); }
+/* the drop: it lands from the lifted size onto its square, once. A redraw
+   mid-flight re-emits it with a negative delay, so it goes on, not again */
+.pl.settle .pl-b { animation: settle .26s var(--ease); }
+@keyframes settle { from { transform: scale(1.05); } to { transform: none; } }
 /* attention badge pops in once when a new issue flags a plant */
 .pl .flag-badge { transform-box: fill-box; transform-origin: center; }
 .pl .flag-badge.pop { animation: badgePop .3s var(--ease) backwards; }
@@ -103,7 +98,7 @@
    lifted marker, so the space the plant will take is always visible */
 .drag-ring { fill: none; stroke-width: 1.5; stroke-dasharray: 6 4; opacity: .55; pointer-events: none; }
 /* a plant added from the catalog "plants itself": seed dot -> footprint */
-.pl.planted .pl-b { transform-origin: center; animation: plantIn .4s var(--ease); }
+.pl.planted .pl-b { animation: plantIn .4s var(--ease); }
 @keyframes plantIn { 0% { transform: scale(.06); opacity: 0; } 55% { transform: scale(1.06); opacity: 1; } 100% { transform: none; } }
 
 /* map key (lives inside the Detalles "Referencias" row now) */
@@ -135,6 +130,8 @@
   transform: translateX(-50%); animation: hint-in .32s var(--ease) both;
 }
 .roots-hint::after { content: ""; position: absolute; top: 100%; left: var(--tail, 50%); margin-left: -7px; border: 7px solid transparent; border-top-color: var(--ink); }
+.roots-hint.under { bottom: auto; }
+.roots-hint.under::after { top: auto; bottom: 100%; border-top-color: transparent; border-bottom-color: var(--ink); }
 .roots-hint .ic { color: var(--leaf); flex: none; }
 .roots-hint.bye { opacity: 0; transform: translateX(-50%) translateY(4px); transition: opacity .15s var(--ease-in), transform .15s var(--ease-in); }
 @keyframes hint-in { from { opacity: 0; transform: translateX(-50%) translateY(8px) scale(.96); } }
@@ -179,11 +176,19 @@ button.stat:hover { background: var(--line); }
 .sheet.full .sheet-body { flex: 1 1 auto; min-height: 0; }
 .sheet.dragging { transition: none; }
 .sheet-body { overflow-y: auto; padding: 10px max(18px, env(safe-area-inset-right, 0px)) 22px max(18px, env(safe-area-inset-left, 0px)); display: flex; flex-direction: column; gap: 16px; }
-.sheet-art { display: flex; justify-content: center; }
-.sheet-art svg { height: 110px; width: auto; }
-.strip svg { width: 100%; height: auto; display: block; }
-.strip .strip-on rect { fill: var(--good-bg); }
-.strip .strip-on text { font-weight: 700; }
+/* the four stages as pictures to tap */
+.stages { display: flex; flex-direction: column; gap: 8px; }
+.stage-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.stage-row button {
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; min-height: 104px;
+  padding: 6px 2px 8px; border-radius: var(--r-md); border: 1.5px solid var(--line); font-size: 13px; font-weight: 600; color: var(--ink-2);
+}
+.stage-row span { width: 100%; display: grid; place-items: center; }
+.stage-row svg { width: min(64px, 100%); height: auto; }
+.stage-row button:hover { background: var(--line); }
+.stage-row button[aria-pressed="true"] { border-color: var(--leaf); background: var(--good-bg); color: var(--ink); }
+.stage-due .actions { margin-top: 6px; }
+.stage-due .btn { font-size: 14px; }
 
 .slider { display: grid; grid-template-columns: 64px 1fr 62px; align-items: center; gap: 10px; }
 .slider label { font-size: 13px; color: var(--ink-2); }
@@ -276,8 +281,8 @@ select.input { height: 44px; border-radius: 12px; border: 1px solid var(--line);
    outright so nothing visibly plays) */
 @media (prefers-reduced-motion: reduce) {
   .tool, .tool-tip, .scrim, .sheet, .sheet-body.enter > *, .issue-layer,
-  .pl ellipse.body, .pl-b, .pl.lift .pl-b, .pl.settle .pl-b,
-  .pl.settle .puff *, .pl .flag-badge.pop, .pl .resolved *, .pl .breathe,
+  .pl rect.body, .pl-b, .pl.lift .pl-b, .pl.settle .pl-b,
+  .pl .flag-badge.pop, .pl .resolved *, .pl .breathe,
   .pl.planted .pl-b, .pair-clip, .roots.reveal .soil-band,
   .roots.reveal .rt-clip, .rt .rt-art, .skel::after, #undo-btn.rewinding .ic, .field.nudge, .disc-btn .ic,
   .disc-body, .disc-body > div, .disc.open .disc-body, .disc.open .disc-body > div,
@@ -298,12 +303,18 @@ select.input { height: 44px; border-radius: 12px; border: 1px solid var(--line);
   .roots-note, .roots-legend, .rt-row .grow span, .stat .label, .stat .sub, .legend { font-size: 14px; }
   .roots-legend .mono { font-size: 13px; }
 
-  :root { --app-w: min(1240px, 100%); --pane: min(24em, 34vw); --pane-gap: 28px; }
-  .app.sbx { max-width: var(--app-w); }
+  :root { --app-w: min(1320px, calc(100% - var(--rail))); --pane: min(24em, 34vw); --pane-gap: 28px; }
+  .sbx.has-nav .screens { max-width: 1320px; padding-inline: 24px; }
+  .sbx.has-nav .view { max-width: none; }
   .sbx .view { display: grid; grid-template-columns: minmax(0, 1fr) var(--pane); column-gap: var(--pane-gap); row-gap: 18px; align-items: start; }
   .sbx .view > * { grid-column: 1; }
   .sbx #space-info { grid-column: 2; grid-row: 1 / span 3; position: sticky; top: 24px; display: flex; flex-direction: column; gap: 12px; }
   .sbx .stage { padding-top: 4px; }
+  /* title and plan actions share one line: more height for the plan */
+  .sbx .view > :is(.topbar, .dims) { grid-row: 1; }
+  .sbx .view > .topbar { justify-self: start; }
+  .sbx .view > .dims { justify-self: end; }
+  .sbx .view > .dims > .mono { display: none; } /* the rulers already say it */
   /* the tool rail leads the plan: a long plan scrolls, the tools don't hide under the nav */
   .sbx .tools { order: -1; align-self: flex-start; }
   /* Ver raíces: the species list sits in the side panel, scrolling inside */
@@ -317,7 +328,7 @@ select.input { height: 44px; border-radius: 12px; border: 1px solid var(--line);
   .sbx #space-info { transition: opacity .2s var(--ease); }
   .sbx .view:has(.sheet.open) #space-info { opacity: 0; visibility: hidden; }
   .sbx .sheet {
-    left: auto; right: calc((100% - var(--app-w)) / 2 + 16px); top: 24px; bottom: 24px; width: var(--pane); max-height: none;
+    left: auto; right: calc((100% - var(--rail) - var(--app-w)) / 2 + 24px); top: 24px; bottom: 24px; width: var(--pane); max-height: none;
     border-radius: 26px; border-bottom: 1px solid var(--glass-edge); box-shadow: var(--shadow), inset 0 1px 0 var(--glass-hi);
     transform: translateX(calc(100% + 40px));
   }
@@ -325,11 +336,6 @@ select.input { height: 44px; border-radius: 12px; border: 1px solid var(--line);
   .sbx .sheet.full { height: auto; }
   .sbx .sheet .grab { display: none; }
   .sbx .sheet-body { flex: 1 1 auto; min-height: 0; padding-top: 18px; }
-  /* the nav centres over the plan pane so the docked panel never covers it */
-  .sbx .nav {
-    left: calc((100% - var(--app-w)) / 2 + 16px + (var(--app-w) - 32px - var(--pane) - var(--pane-gap)) / 2);
-    width: min(536px, calc(var(--app-w) - 32px - var(--pane) - var(--pane-gap)));
-  }
 }
 /* mouse users: hover lifts a plant slightly, keyboard focus gets a clear
    ring, and a selected plant can be moved by clicking a free spot */

@@ -23,7 +23,7 @@ day (crops), after ``years_to_adult`` (trees) or at the same 180-day
 """
 
 import math
-from datetime import date
+from datetime import date, timedelta
 
 from django.utils import timezone
 
@@ -52,6 +52,40 @@ def growth_stage(plant: Plant, planted_at: date | None, today: date | None = Non
         if age < max_age:
             return stage
     return "fruto"
+
+
+def current_stage(pl, today: date | None = None) -> str:
+    """What the plan draws: the stage its owner set, else the estimate."""
+    return pl.stage or growth_stage(pl.plant, pl.planted_at, today=today)
+
+
+# Size on the plan for a stage set by eye, as a share of the adult footprint.
+STAGE_SCALE = {"brote": 0.35, "crecimiento": 0.6, "flor": 0.85, "fruto": None}
+
+# Usual share of the time to adult spent in each stage (the crop thresholds
+# above: 25 / 65 / 100 %), and the stage that follows it.
+_STAGE_SHARE = {
+    "brote": (0.25, "crecimiento"),
+    "crecimiento": (0.40, "flor"),
+    "flor": (0.35, "fruto"),
+}
+
+
+def next_stage_due(pl, today: date | None = None) -> str | None:
+    """The stage to suggest once the owner's own mark has sat longer than
+    that stage usually lasts. Never moves the plant: the owner decides."""
+    if pl.stage not in _STAGE_SHARE or not pl.stage_set_at:
+        return None
+    share, following = _STAGE_SHARE[pl.stage]
+    plant = pl.plant
+    total = (
+        plant.years_to_adult * 365
+        if plant.years_to_adult
+        else plant.days_to_harvest_min or _PERENNIAL_ADULT_DAYS
+    )
+    today = today or timezone.localdate()
+    due = pl.stage_set_at + timedelta(days=math.ceil(total * share))
+    return following if today >= due else None
 
 
 # Same as the last perennial threshold: from here growth_stage says "madurez".

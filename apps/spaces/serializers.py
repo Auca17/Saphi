@@ -20,18 +20,17 @@ from apps.catalog.models import Plant
 from saphi_art import (
     TOP_D,
     get_species,
-    growth_strip_svg,
     plant_inner_svg,
     plant_svg,
     root_frag,
     top_marker_parts,
 )
-from saphi_art.descriptors import STAGE_LABELS
+from saphi_art.descriptors import STAGE_LABELS, STAGES
 from saphi_art.render import H as ART_H
 from saphi_art.render import W as ART_W
 
 from .engine import compute_issues, stats_dict, sun_dict, sun_hours_dict, to_rules_space
-from .growth import growth_outlook, growth_stage
+from .growth import STAGE_SCALE, current_stage, growth_outlook, next_stage_due
 from .models import HarvestEntry, Placement, ShadeObject, Space
 
 
@@ -122,7 +121,8 @@ def placement_dict(pl: Placement, *, today=None) -> dict:
         "pot": pl.pot_diameter_cm,
         "count": pl.count if pl.count is not None else pl.plant.default_count,
         "planted": pl.planted_at.isoformat() if pl.planted_at else None,
-        "stage": growth_stage(pl.plant, pl.planted_at, today=today),
+        "stage": current_stage(pl, today),
+        "stage_own": pl.stage or None,  # set by the owner, None = estimated
         # demo-v5: share of the way to the adult footprint (0-1) for a dated,
         # still-growing plant, so the plan can draw its size today inside it
         "grow": _grow_now(pl, today),
@@ -130,6 +130,8 @@ def placement_dict(pl: Placement, *, today=None) -> dict:
 
 
 def _grow_now(pl: Placement, today) -> float | None:
+    if pl.stage:
+        return STAGE_SCALE[pl.stage]
     o = growth_outlook(pl.plant, pl.planted_at, today=today)
     if not o or o["now"] is None or o["now"] >= 1:
         return None
@@ -188,7 +190,7 @@ def space_state(space: Space) -> dict:
 
 
 def sheet_payload(pl: Placement) -> dict:
-    """Plant sheet extras: stage art, the highlighted growth strip, labels.
+    """Plant sheet extras: the four stages as pictures, the reminder, labels.
 
     `facts_html` carries the sheet's key facts with glossary terms linked
     (one GlossLinker for the sheet, like the `gloss` tag does per page).
@@ -196,8 +198,10 @@ def sheet_payload(pl: Placement) -> dict:
     the sandbox catalog rows.
     """
     key = pl.plant.art_key
-    stage = growth_stage(pl.plant, pl.planted_at)
+    stage = current_stage(pl)
     species = get_species(key)
+    labels = {s: STAGE_LABELS[s] if s != "fruto" else species.final_stage_label for s in STAGES}
+    due = next_stage_due(pl)
     plant = plant_dict(pl.plant, marker=False)
     linker = GlossLinker()
     # demo-v5 (S5 fix 5): toxicity reaches the plan, not only the catalog
@@ -213,10 +217,14 @@ def sheet_payload(pl: Placement) -> dict:
         "placement": placement_dict(pl),
         "plant": plant,
         "stage": stage,
-        "stage_label": STAGE_LABELS[stage] if stage != "fruto" else species.final_stage_label,
-        "art": plant_svg(key, stage, size=120),
-        "strip": growth_strip_svg(key, current=stage),
-        "growth": outlook["label"] if outlook else None,
+        "stage_label": labels[stage],
+        # the four stages as buttons: the owner marks the one they see
+        "stages": [
+            {"key": s, "label": labels[s], "art": plant_svg(key, s, size=64)} for s in STAGES
+        ],
+        "stage_due": {"key": due, "label": labels[due]} if due else None,
+        # an estimate from the sowing date; the owner's own mark replaces it
+        "growth": outlook["label"] if outlook and not pl.stage else None,
         # Latest first (model Meta ordering); only meaningful in harvest
         # spaces, where the sheet shows the log.
         "harvests": [harvest_dict(e) for e in pl.harvests.all()],
@@ -244,7 +252,7 @@ def roots_payload(space: Space) -> dict:
     """
     items = []
     for pl in space.placements.select_related("plant"):
-        stage = growth_stage(pl.plant, pl.planted_at)
+        stage = current_stage(pl)
         frag = root_frag(pl.plant.art_key, stage, color=pl.plant.color)
         items.append(
             {
