@@ -1,4 +1,4 @@
-# HANDOFF — 2026-12-20
+# HANDOFF — 2026-12-22
 
 ## Qué es el proyecto
 Saphi: app web instalable (PWA) de jardinería para principiantes de Mendoza/Cuyo. Django 5.2 + HTMX + JS vanilla.
@@ -11,7 +11,11 @@ Usuario objetivo: "gente que no tiene mucha idea, y les gustaria un patio lindo,
   - #47: carga más rápida (página del plano: Lighthouse 78→95, HTML 64→20 KB gzip).
   - #48: tamaños reales de plantas, línea de crecimiento ("hoy chica → adulta en ~N días"), plantas chicas como punto, avisos `undersized`, `row_crowded` y `toxic_overhang`.
   - #49: las plantas comestibles muestran "Qué parte es tóxica" sin la etiqueta roja.
-- No hay nada a medio hacer.
+- **`feat/simple-sheet-tutorial` junta todo lo posterior a #49** (reemplaza a `feat/seo-share-preview`, `feat/ceibo-toxic`, `feat/plant-pests` y `feat/veg-art`). Falta abrir el PR y mergear.
+  - Sitemap y vista previa de WhatsApp, ceibo marcado como tóxico, plagas en la ficha, y zapallito y papa redibujados.
+  - Ficha de planta en dos capas: primero dónde, riego, lugar, siembra y toxicidad; el resto cerrado, una línea por pregunta.
+  - Tutorial de 5 paradas sobre el plano real (`static/js/tour.js`): sale una vez después de la guía y se repite desde Perfil.
+  - La app instalada avisa "Hay una versión nueva" cuando cambia algún archivo estático de `SHELL_STATIC`.
 - `odd/` y `db.sqlite3` no se suben al repo: lo importante de esos archivos está resumido acá.
 
 ## Decisiones tomadas y por qué
@@ -24,6 +28,8 @@ Usuario objetivo: "gente que no tiene mucha idea, y les gustaria un patio lindo,
 - **Cambios de datos del catálogo:** van en migraciones nuevas con valores congelados (ver 0009 y 0010). Las migraciones de siembra 0002, 0004, 0006 y 0007 importan los `seed_data*.py` en vivo, así que no hay que editar datos viejos contando con ellas.
 - **Diferencias con el prototipo:** `prototype/` no se edita. Si el texto difiere a propósito, se registra en `INTENTIONAL_DIVERGENCES` (`saphi_rules/tests/test_parity.py`).
 - **CSP:** los scripts inline llevan nonce; nada de handlers inline.
+
+- **Poca información a la vista:** la app puede saber mucho, pero muestra poco. Una función nueva que no ayuda a decidir qué hacer hoy va cerrada o no va. La toxicidad nunca se esconde.
 
 ## Lo que descartamos o rechazó el usuario
 - La etiqueta roja "Tóxica" en plantas que se comen.
@@ -51,10 +57,7 @@ Lanzamiento previsto: principios de enero de 2027.
 2. Configurar el mail de login en producción (ver Pendientes del usuario).
 3. Backups de la base y cron del pronóstico (`fetch_forecast`, ver `docs/weather.md`).
 4. Arreglos chicos:
-   - el marcador del zapallito se ve torcido;
-   - la papa grande se ve rara;
    - falta dar más personalidad a las demás verduras;
-   - falta marcar el ceibo como tóxico;
    - hay que confirmar con fuentes los `years_to_adult`.
 4b. Hecho en `feat/seo-share-preview`: `sitemap.xml`, `robots.txt`, vista previa de links (Open Graph) con `static/icons/share-card.png`, postal del jardín como vista previa de los links compartidos, datos estructurados en la landing y HSTS de 1 hora por defecto en producción.
 5. Más adelante:
