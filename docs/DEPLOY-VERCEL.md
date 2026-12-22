@@ -55,7 +55,8 @@ a moment on the new schema. Rolling back in Vercel does not undo a migration.
 
 ## 4. Daily job
 
-`vercel.json` schedules `/api/cron/diario/` at 09:00 UTC (06:00 in Mendoza). It
+`vercel.json` schedules `/api/cron/diario/` at 09:00 UTC (06:00 in
+Mendoza; on Hobby it can start up to 15 minutes later). It
 deletes expired login codes and refreshes the forecast. Vercel sends
 `CRON_SECRET` by itself; any other caller gets a 401. Run it once by hand from
 the project's **Schedules** page after the first deployment, so the forecast is
@@ -73,6 +74,8 @@ uv run python manage.py createsuperuser
 ## 6. Check it
 
 - `/healthz` answers `ok`, and `/catalogo/` lists the plants.
+- Share a space and open its postal: it reads the fonts from disk, so it proves
+  the static files reached the function.
 - Ask for a login code and confirm the email arrives.
 - On the phone, open the production URL and choose **Install app**.
 
