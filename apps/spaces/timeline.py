@@ -10,7 +10,7 @@ a guessed bar; a species with no catalog estimate says so instead of
 inventing a window.
 """
 
-from datetime import date
+from datetime import date, timedelta
 
 from django.utils import timezone
 
@@ -117,6 +117,18 @@ def timeline_rows(space: Space, today: date | None = None) -> list[dict]:
         return (0, -r["in_window"], -r["past_window"], r["days_left"])
 
     return sorted(rows, key=order)
+
+
+def next_harvests(timelines: list[dict], limit: int = 3) -> list[dict]:
+    """What to pick next across every space: ready crops, then the closest
+    ones, each with the day its window opens."""
+    rows = [
+        {**r, "space": t["space"], "ready_on": r["planted"] + timedelta(days=r["days_min"])}
+        for t in timelines
+        for r in t["rows"]
+        if "days_left" in r and not r["past_window"]
+    ]
+    return sorted(rows, key=lambda r: (not r["in_window"], r["days_left"]))[:limit]
 
 
 def _fmt_amount(value) -> str:

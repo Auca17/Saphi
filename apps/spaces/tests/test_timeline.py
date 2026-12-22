@@ -239,11 +239,28 @@ class TestCosechaPage:
         html = logged.get("/jardin/").content.decode()
         assert "Calendario de cosecha" not in html
 
-    def test_missing_date_renders_inline_ask(self, logged, space):
-        mk_placed(space, "tomate", days_ago=None)
+    def test_missing_dates_are_asked_once_in_a_notice(self, logged, space):
+        a = mk_placed(space, "tomate", days_ago=None)
+        b = mk_placed(space, "lechuga", days_ago=None)
         html = logged.get("/cosecha/").content.decode()
-        assert "uándo la plantaste" in html
-        assert 'name="date"' in html
+        assert "Faltan 2 fechas de siembra" in html
+        assert html.count("uándo la plantaste") == 1
+        assert f'name="date-{a.pk}"' in html and f'name="date-{b.pk}"' in html
+        assert "Calendario de cosecha" not in html  # nothing dated to draw yet
+
+    def test_next_harvest_comes_first(self, logged, space):
+        pl = mk_placed(space, "tomate", days_ago=77)
+        html = logged.get("/cosecha/").content.decode()
+        assert html.index("Lo próximo a cosechar") < html.index("Calendario de cosecha")
+        assert f"/espacios/{space.pk}/?planta={pl.pk}" in html
+        assert "fechas de siembra" not in html
+
+    def test_space_says_how_it_is(self, logged, space):
+        assert "Todavía sin plantas" in logged.get("/cosecha/").content.decode()
+        mk_placed(space, "tomate", days_ago=10)
+        assert "Todo en orden" in logged.get("/cosecha/").content.decode()
+        mk_placed(space, "tomate", days_ago=10)  # same spot: they crowd each other
+        assert "para revisar" in logged.get("/cosecha/").content.decode()
 
     def test_summary_rendered_with_totals(self, logged, space):
         pl = mk_placed(space, "tomate", days_ago=77)
@@ -270,6 +287,77 @@ class TestCosechaPage:
         html = logged.get("/cosecha/").content.decode()
         assert not re.search(r'style="[^"]*,\d', html)
         assert re.search(r'class="tl-dot" style="left:\d+\.\d%"', html)
+
+
+class TestNextHarvests:
+    @staticmethod
+    def row(name, left, past=False):
+        return {
+            "name": name,
+            "days_left": left,
+            "in_window": left == 0 and not past,
+            "past_window": past,
+            "planted": TODAY - timedelta(days=50),
+            "days_min": 50 + left,
+        }
+
+    def test_ready_first_then_soonest_across_spaces(self):
+        a = {"space": "A", "rows": [self.row("far", 40), self.row("ready", 0)]}
+        b = {"space": "B", "rows": [self.row("soon", 3), self.row("gone", 0, past=True)]}
+        found = timeline.next_harvests([a, b])
+        assert [(r["name"], r["space"]) for r in found] == [
+            ("ready", "A"),
+            ("soon", "B"),
+            ("far", "A"),
+        ]
+        assert found[1]["ready_on"] == TODAY + timedelta(days=3)
+
+    def test_limit_and_rows_without_estimate(self):
+        rows = [self.row(str(i), i + 1) for i in range(5)] + [{"name": "x", "no_estimate": True}]
+        assert len(timeline.next_harvests([{"space": "A", "rows": rows}])) == 3
+
+
+class TestPlantedDates:
+    URL = "/cosecha/fechas/"
+
+    @pytest.fixture
+    def logged(self, client, user):
+        client.force_login(user)
+        return client
+
+    def test_saves_filled_rows_and_skips_blanks(self, logged, space):
+        a, b = (mk_placed(space, s, days_ago=None) for s in ("tomate", "lechuga"))
+        response = logged.post(self.URL, {f"date-{a.pk}": "2026-10-01", f"date-{b.pk}": ""})
+        assert response.status_code == 302 and response.url == "/cosecha/"
+        a.refresh_from_db()
+        b.refresh_from_db()
+        assert a.planted_at == date(2026, 10, 1)
+        assert b.planted_at is None
+
+    @pytest.mark.parametrize(
+        "bad", ["primavera", "2026-02-31", (TODAY + timedelta(days=1)).isoformat()]
+    )
+    def test_one_bad_date_saves_nothing(self, logged, space, bad):
+        a, b = (mk_placed(space, s, days_ago=None) for s in ("tomate", "lechuga"))
+        response = logged.post(self.URL, {f"date-{a.pk}": "2026-10-01", f"date-{b.pk}": bad})
+        assert response.status_code == 400
+        a.refresh_from_db()
+        assert a.planted_at is None
+
+    def test_other_users_plants_are_untouched(self, logged, other_user):
+        foreign = Space.objects.create(
+            user=other_user, kind=Space.Kind.HARVEST, name="Ajena", width_cm=120, length_cm=300
+        )
+        pl = mk_placed(foreign, "tomate", days_ago=None)
+        logged.post(self.URL, {f"date-{pl.pk}": "2026-10-01"})
+        pl.refresh_from_db()
+        assert pl.planted_at is None
+
+    def test_needs_post_and_login(self, client, logged):
+        assert logged.get(self.URL).status_code == 405
+        client.logout()
+        response = client.post(self.URL)
+        assert response.status_code == 302 and response.url.startswith("/entrar")
 
 
 class TestSetPlanted:

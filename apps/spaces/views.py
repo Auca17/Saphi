@@ -4,7 +4,8 @@ the sandbox page itself. JSON lives in api.py."""
 from datetime import timedelta
 
 from django.contrib.auth.decorators import login_required
-from django.db.models import Count
+from django.db import transaction
+from django.db.models import Count, prefetch_related_objects
 from django.http import Http404, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -12,12 +13,14 @@ from django.utils.dateparse import parse_date
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
-from . import care
+from apps.catalog.rules_adapter import all_pair_specs
+
+from . import care, engine
 from .example import GARDEN_NAME, HARVEST_NAME, seed_example
 from .miniplan import mini_plan_svg
-from .models import CareTaskState, Space
+from .models import CareTaskState, Placement, Space
 from .serializers import space_state
-from .timeline import harvest_summary, timeline_rows
+from .timeline import harvest_summary, next_harvests, timeline_rows
 from .validation import HINT_DEPTH, HINT_SIDE, space_form
 
 _KIND_META = {
@@ -39,9 +42,14 @@ def space_list(request, kind, form=None, status=200):
         .annotate(plant_count=Count("placements"))
         .prefetch_related("placements__plant")
     )
+    prefetch_related_objects(spaces, "shades")
+    pairs = all_pair_specs() if spaces else []
     for s in spaces:
+        s.user = request.user
         s.preview = mini_plan_svg(s, s.placements.all())
-    timelines = None
+        found = engine.issue_objects(s, placements=s.placements.all(), pairs=pairs)
+        s.to_review = sum(1 for i in found if i.severity != "good")
+    timelines, asks, upcoming = None, [], []
     if kind == Space.Kind.HARVEST:
         timelines = [
             {
@@ -51,6 +59,12 @@ def space_list(request, kind, form=None, status=200):
             }
             for s in spaces
         ]
+        for t in timelines:
+            # a missing date is asked once, in the notice above the spaces
+            asks += [{**r, "space": t["space"]} for r in t["rows"] if r["ask_date"]]
+            t["rows"] = [r for r in t["rows"] if not r["ask_date"]]
+        timelines = [t for t in timelines if t["rows"] or t["summary"]]
+        upcoming = next_harvests(timelines)
     return render(
         request,
         "spaces/space_list.html",
@@ -60,6 +74,8 @@ def space_list(request, kind, form=None, status=200):
             "kind": kind,
             "spaces": spaces,
             "timelines": timelines,
+            "asks": asks,
+            "upcoming": upcoming,
             "today": timezone.localdate(),
             "example_name": meta["example"],
             "form": form or {"values": {}, "errors": {}},
@@ -70,6 +86,15 @@ def space_list(request, kind, form=None, status=200):
     )
 
 
+def _past_date(value):
+    """A real calendar date up to today, else None."""
+    try:
+        day = parse_date(value)
+    except ValueError:  # well formed but impossible, like 2026-02-31
+        return None
+    return day if day and day <= timezone.localdate() else None
+
+
 @login_required
 @require_POST
 def placement_planted(request, pk, pid):
@@ -77,11 +102,32 @@ def placement_planted(request, pk, pid):
     the window math has real input. Past dates only — no guessing."""
     space = get_object_or_404(Space, pk=pk, user=request.user)
     pl = get_object_or_404(space.placements, pk=pid)
-    day = parse_date(str(request.POST.get("date", "")))
-    if day is None or day > timezone.localdate():
+    day = _past_date(request.POST.get("date", ""))
+    if day is None:
         return HttpResponseBadRequest("date")
     pl.planted_at = day
     pl.save(update_fields=["planted_at", "updated_at"])
+    return redirect("cosecha")
+
+
+@login_required
+@require_POST
+def planted_dates(request):
+    """The Cosecha notice: several planting dates in one save. Blank rows
+    are skipped; one bad date saves nothing."""
+    days = {}
+    for key, value in request.POST.items():
+        prefix, _sep, pid = key.partition("date-")
+        if prefix or not pid.isdecimal() or len(pid) > 18 or not value:
+            continue
+        day = _past_date(value)
+        if day is None:
+            return HttpResponseBadRequest("date")
+        days[int(pid)] = day
+    with transaction.atomic():
+        for pl in Placement.objects.filter(space__user=request.user, pk__in=days):
+            pl.planted_at = days[pl.pk]
+            pl.save(update_fields=["planted_at", "updated_at"])
     return redirect("cosecha")
 
 

@@ -15,6 +15,47 @@
   <div class="title-row"><h1>{{ page_title }}</h1></div>
 </header>
 
+{% if upcoming %}
+<section class="section" aria-labelledby="next-h">
+  <div class="section-head"><h2 id="next-h">{% translate "Lo próximo a cosechar" %}</h2></div>
+  <div class="next-list">
+    {% for r in upcoming %}
+    <a class="next-card{% if r.in_window %} ready{% endif %}" href="{% url "sandbox" r.space.pk %}?planta={{ r.uid }}" style="--c:{{ r.color }}">
+      {% if r.has_art %}<span class="next-art" aria-hidden="true">{% plant_art r.art_key "fruto" size=84 crop=True %}</span>{% endif %}
+      <span class="next-text">
+        <b>{{ r.name }}</b>
+        {% if r.in_window %}<strong>{% translate "Lista para cosechar" %}</strong>
+        {% else %}<strong>{% blocktranslate count n=r.days_left %}Falta {{ n }} día{% plural %}Faltan {{ n }} días{% endblocktranslate %}</strong>{% endif %}
+        <span class="muted">{% if not r.in_window %}{% blocktranslate with d=r.ready_on|date:"j/n" %}Cerca del {{ d }}{% endblocktranslate %} · {% endif %}{{ r.space.name }}</span>
+      </span>
+    </a>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{% if asks %}
+<details class="ask-box">
+  <summary>
+    <svg class="ic" aria-hidden="true"><use href="#i-sprout"/></svg>
+    <span class="grow"><b>{% blocktranslate count n=asks|length %}Falta {{ n }} fecha de siembra{% plural %}Faltan {{ n }} fechas de siembra{% endblocktranslate %}</b>
+      <span>{% translate "Con la fecha te decimos cuándo cosechar." %}</span></span>
+    <svg class="ic sm" aria-hidden="true"><use href="#i-plus"/></svg>
+  </summary>
+  <form method="post" action="{% url "planted-dates" %}">
+    {% csrf_token %}
+    <p class="muted">{% translate "¿Cuándo la plantaste? Completá las que sepas; una fecha aproximada sirve." %}</p>
+    {% for r in asks %}
+    <div class="ask-row">
+      <label for="pl-{{ r.uid }}">{{ r.name }}{% if spaces|length > 1 %} <span class="faint">{{ r.space.name }}</span>{% endif %}</label>
+      <input id="pl-{{ r.uid }}" type="date" name="date-{{ r.uid }}" max="{{ today|date:"Y-m-d" }}">
+    </div>
+    {% endfor %}
+    <button class="btn primary" type="submit">{% translate "Guardar fechas" %}</button>
+  </form>
+</details>
+{% endif %}
+
 {% if spaces %}
 <section class="panel glass space-list" aria-label="{{ page_title }}">
   {% for s in spaces %}
@@ -25,6 +66,9 @@
         <h2>{{ s.name }}</h2>
         <p class="mono">{{ s.dims_label }} ·
           {{ s.plant_count }} {% if s.plant_count == 1 %}{% translate "planta" %}{% else %}{% translate "plantas" %}{% endif %}</p>
+        {% if s.to_review %}<p class="space-state warn"><svg class="ic sm" aria-hidden="true"><use href="#i-alert"/></svg>{% blocktranslate count n=s.to_review %}{{ n }} cosa para revisar{% plural %}{{ n }} cosas para revisar{% endblocktranslate %}</p>
+        {% elif s.plant_count %}<p class="space-state good"><svg class="ic sm" aria-hidden="true"><use href="#i-check"/></svg>{% translate "Todo en orden" %}</p>
+        {% else %}<p class="space-state">{% translate "Todavía sin plantas" %}</p>{% endif %}
       </div>
       <svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg>
     </a>
@@ -81,18 +125,11 @@
             <span class="pill good">{% translate "Lista para cosechar" %}</span>
           {% elif r.past_window %}
             <span class="pill plain">{% translate "Pasó la ventana" %}</span>
-          {% elif not r.ask_date and not r.no_estimate %}
+          {% elif not r.no_estimate %}
             <span class="mono faint">{% blocktranslate with n=r.days_left %}Lista en {{ n }} días{% endblocktranslate %}</span>
           {% endif %}
         </div>
-        {% if r.ask_date %}
-          <form method="post" action="{% url "placement-planted" t.space.pk r.uid %}" class="tl-ask">
-            {% csrf_token %}
-            <label for="pl-{{ r.uid }}">{% translate "¿Cuándo la plantaste?" %}</label>
-            <input id="pl-{{ r.uid }}" type="date" name="date" max="{{ today|date:"Y-m-d" }}" required>
-            <button class="chip" type="submit">{% translate "Guardar" %}</button>
-          </form>
-        {% elif r.no_estimate %}
+        {% if r.no_estimate %}
           <p class="muted small">{% blocktranslate %}El catálogo todavía no tiene estimación de cosecha para {{ r.name }}.{% endblocktranslate %}</p>
         {% else %}
           <div class="tl-track" role="img"
@@ -112,8 +149,6 @@
         {% endif %}
       </div>
     </div>
-    {% empty %}
-      <p class="muted">{% translate "Todavía no hay cultivos en este espacio. Agregalos desde Jardín → +." %}</p>
     {% endfor %}
     {% if t.summary %}
     <div class="tl-sum">
