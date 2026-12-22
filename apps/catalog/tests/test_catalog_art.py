@@ -29,7 +29,7 @@ class TestCatalogList:
     def test_htmx_partial_uses_the_same_thumbs(self, client):
         html = client.get("/catalogo/", {"q": "tomate"}, HTTP_HX_REQUEST="true").content.decode()
         tags = _svgs(html, "cat-art")
-        assert tags and all('width="80"' in t for t in tags)
+        assert tags and all('width="120"' in t for t in tags)
 
     def test_catalog_css_loads_on_catalog_pages_only(self, client):
         assert "css/catalog.css" in client.get("/catalogo/").content.decode()

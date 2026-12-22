@@ -16,3 +16,9 @@ watchRows(document);
 document.body.addEventListener("htmx:afterSwap", (e) => {
   if (e.detail?.target?.id === "catalogo-lista") watchRows(e.detail.target);
 });
+/* Sun and shade are opposite answers to one question: picking one drops
+   the other (runs before the form sends itself). */
+document.querySelector(".cat-filters")?.addEventListener("change", (e) => {
+  if (e.target.name !== "sol" || !e.target.checked) return;
+  for (const box of document.querySelectorAll('.cat-filters [name="sol"]')) if (box !== e.target) box.checked = false;
+}, true);

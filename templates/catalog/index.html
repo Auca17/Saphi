@@ -17,31 +17,41 @@
   <p class="muted">{% translate "Todas las plantas de Saphi, con el lugar que ocupan de grandes." %}</p>
 </section>
 
+<div class="cat-tools">
 <div class="seg glass" role="group" aria-label="{% translate "Tipo de planta" %}">
-  <a href="?kind=&q={{ q|urlencode }}"
-     hx-get="?kind=&q={{ q|urlencode }}" hx-target="#catalogo-lista" hx-push-url="true"
+  <a href="?kind=" hx-get="?kind=" hx-include="#cat-form" hx-target="#catalogo-lista" hx-push-url="true"
      aria-current="{{ kind|current:"" }}">{% translate "Todas" %}</a>
-  <a href="?kind=garden&q={{ q|urlencode }}"
-     hx-get="?kind=garden&q={{ q|urlencode }}" hx-target="#catalogo-lista" hx-push-url="true"
+  <a href="?kind=garden" hx-get="?kind=garden" hx-include="#cat-form" hx-target="#catalogo-lista" hx-push-url="true"
      aria-current="{{ kind|current:"garden" }}">{% translate "Jardín" %}</a>
-  <a href="?kind=harvest&q={{ q|urlencode }}"
-     hx-get="?kind=harvest&q={{ q|urlencode }}" hx-target="#catalogo-lista" hx-push-url="true"
+  <a href="?kind=harvest" hx-get="?kind=harvest" hx-include="#cat-form" hx-target="#catalogo-lista" hx-push-url="true"
      aria-current="{{ kind|current:"harvest" }}">{% translate "Huerta" %}</a>
 </div>
 
-<form method="get" action="{% url "catalog-index" %}" role="search"
-      hx-get="{% url "catalog-index" %}" hx-target="#catalogo-lista"
-      hx-trigger="input changed delay:250ms from:#cat-q" hx-push-url="true">
+{% comment %}The kind lives outside the form: the tabs send their own and
+borrow the form's search and filters; the form borrows the current kind
+(public.js keeps #cat-kind in step with the tabs).{% endcomment %}
+<input type="hidden" id="cat-kind" name="kind" value="{{ kind }}">
+<form id="cat-form" method="get" action="{% url "catalog-index" %}" role="search"
+      hx-get="{% url "catalog-index" %}" hx-target="#catalogo-lista" hx-include="#cat-kind"
+      hx-trigger="input changed delay:250ms from:#cat-q, change from:.cat-filters, submit" hx-push-url="true">
   <label class="search">
     <svg class="ic sm" aria-hidden="true"><use href="#i-search"/></svg>
     <input id="cat-q" type="search" name="q" value="{{ q }}" autocomplete="off"
            aria-label="{% translate "Buscar plantas" %}"
-           placeholder="{% translate "Buscá por nombre o nombre científico" %}">
-    {% if kind %}<input type="hidden" name="kind" value="{{ kind }}">{% endif %}
+           placeholder="{% translate "Buscá una planta" %}">
   </label>
+  <fieldset class="cat-filters">
+    <legend class="visually-hidden">{% translate "Filtros" %}</legend>
+    <label class="chip"><input type="checkbox" name="sol" value="sol"{% if sun == "sol" %} checked{% endif %}><svg class="ic sm" aria-hidden="true"><use href="#i-sun"/></svg>{% translate "Sol" %}</label>
+    <label class="chip"><input type="checkbox" name="sol" value="sombra"{% if sun == "sombra" %} checked{% endif %}><svg class="ic sm" aria-hidden="true"><use href="#i-cloud"/></svg>{% translate "Sombra" %}</label>
+    <label class="chip"><input type="checkbox" name="riego" value="poco"{% if dry %} checked{% endif %}><svg class="ic sm" aria-hidden="true"><use href="#i-drop"/></svg>{% translate "Poco riego" %}</label>
+    <label class="chip"><input type="checkbox" name="toxicas" value="no"{% if no_toxic %} checked{% endif %}><svg class="ic sm" aria-hidden="true"><use href="#i-shield"/></svg>{% translate "Sin tóxicas" %}</label>
+  </fieldset>
+  <noscript><button class="btn" type="submit">{% translate "Filtrar" %}</button></noscript>
 </form>
+</div>
 
-<div class="panel glass" id="catalogo-lista" style="padding:0" aria-live="polite">
+<div id="catalogo-lista" class="cat-grid" aria-live="polite">
   {% include "catalog/_plant_list.html" %}
 </div>
 

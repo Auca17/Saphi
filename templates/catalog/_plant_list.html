@@ -1,22 +1,20 @@
 {% load i18n catalog_extras art_tags %}
+{% if filtered and plants %}<p class="cat-count muted">{% blocktranslate count n=plants|length %}{{ n }} planta{% plural %}{{ n }} plantas{% endblocktranslate %}</p>{% endif %}
 {% for plant in plants %}
-<a class="row cat-row" href="{% url "plant-detail" plant.slug %}">
-  <span class="cat-art" aria-hidden="true" style="view-transition-name:plant-{{ plant.slug }}">{% plant_art plant.art_key plant.art_stage 80 crop=True %}</span>
-  <div class="grow">
-    <h2>{{ plant.name }}
-      {% if plant.native %}<span class="pill good">{% translate "Nativa" %}</span>{% endif %}
-      {% if plant.invasive_ar %}<span class="pill crit">{% translate "Invasora" %}</span>{% endif %}
-      {% if plant.toxic_label %}<span class="pill crit">{{ plant.toxic_label }}</span>{% endif %}
-    </h2>
-    <p class="mono cat-size"><span class="nw">{{ plant.spread_x_cm_min|msize:plant.spread_x_cm_max }} de ancho</span> · <span class="nw">{{ plant.height_cm_min|msize:plant.height_cm_max }} de alto</span></p>
-  </div>
-  {% if plant.sun != "full" %}
-  <span class="fact" style="height:26px"><svg class="ic sm" aria-hidden="true"><use href="#i-leaf"/></svg>{{ plant.get_sun_display }}</span>
-  {% endif %}
+<a class="cat-row cat-card" href="{% url "plant-detail" plant.slug %}" style="--c:{{ plant.color }}">
+  <span class="cat-art" aria-hidden="true" style="view-transition-name:plant-{{ plant.slug }}">{% plant_art plant.art_key plant.art_stage 120 crop=True %}</span>
+  <h2>{{ plant.name }}</h2>
+  <p class="cat-size"><span>{{ plant.spread_x_cm_min|msize:plant.spread_x_cm_max }} de ancho</span><span>{{ plant.height_cm_min|msize:plant.height_cm_max }} de alto</span></p>
+  <span class="cat-pills">
+    {% if plant.sun != "full" %}<span class="pill plain">{{ plant.get_sun_display }}</span>{% endif %}
+    {% if plant.native %}<span class="pill good">{% translate "Nativa" %}</span>{% endif %}
+    {% if plant.invasive_ar %}<span class="pill crit">{% translate "Invasora" %}</span>{% endif %}
+    {% if plant.toxic_label %}<span class="pill crit">{{ plant.toxic_label }}</span>{% endif %}
+  </span>
 </a>
 {% empty %}
 <div class="empty-state">
   <span aria-hidden="true">{% sow_strip %}</span>
-  <p class="muted">{% translate "Ninguna planta coincide. Probá con el nombre común o el científico." %}</p>
+  <p class="muted">{% translate "Ninguna planta coincide. Probá con otro nombre o sacá algún filtro." %}</p>
 </div>
 {% endfor %}

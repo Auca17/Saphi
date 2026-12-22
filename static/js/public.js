@@ -12,8 +12,11 @@
   }
   function resyncSeg(path) {
     var seg = document.querySelector(".seg");
-    if (!seg) return;
+    var held = document.getElementById("cat-kind");
+    // the search form's own request carries no kind in its path: keep it
+    if (!seg || (held && path.indexOf("kind=") < 0)) return;
     var kind = new URLSearchParams((path.split("?")[1] || "")).get("kind") || "";
+    if (held) held.value = kind;
     seg.querySelectorAll("a").forEach(function (a) {
       var aKind =
         new URLSearchParams((a.getAttribute("href") || "").split("?")[1] || "").get(

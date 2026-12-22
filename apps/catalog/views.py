@@ -24,6 +24,10 @@ MONTHS = (
 )
 
 
+# `riego` says "poco" up to this score (templatetags/catalog_extras.py).
+WATER_LOW_MAX = 3
+
+
 def _is_htmx(request):
     return request.headers.get("HX-Request") == "true"
 
@@ -45,7 +49,28 @@ def catalog_index(request):
             | Q(scientific_name__icontains=q)
             | Q(family__icontains=q)
         )
-    context = {"plants": plants, "q": q, "kind": kind}
+    sun = request.GET.get("sol", "")
+    if sun == "sol":
+        plants = plants.filter(sun=Plant.Sun.FULL)
+    elif sun == "sombra":
+        plants = plants.exclude(sun=Plant.Sun.FULL)
+    else:
+        sun = ""
+    dry, no_toxic = request.GET.get("riego") == "poco", request.GET.get("toxicas") == "no"
+    if dry:
+        plants = plants.filter(water__lte=WATER_LOW_MAX)
+    if no_toxic:
+        # any note counts: a tomato is food, but its leaves are not
+        plants = plants.filter(toxic_people=False, toxic_pets=False, toxicity_note="")
+    context = {
+        "plants": plants,
+        "q": q,
+        "kind": kind,
+        "sun": sun,
+        "dry": dry,
+        "no_toxic": no_toxic,
+        "filtered": bool(q or kind or sun or dry or no_toxic),
+    }
     if _is_htmx(request):
         return render(request, "catalog/_plant_list.html", context)
     return render(request, "catalog/index.html", context)

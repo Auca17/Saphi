@@ -3,7 +3,6 @@
 import re
 
 import pytest
-from django.conf import settings
 
 from apps.catalog.models import Plant
 from apps.catalog.templatetags.catalog_extras import msize
@@ -65,19 +64,57 @@ class TestCatalogRows:
 
     def test_sizes_read_in_metres_from_a_metre_up(self, client):
         html = client.get("/catalogo/").content.decode()
-        assert '<span class="nw">8 m de ancho</span> · <span class="nw">12 m de alto</span>' in html
-        assert (
-            '<span class="nw">60 cm de ancho</span> · <span class="nw">60 cm de alto</span>' in html
-        )
+        assert "<span>8 m de ancho</span><span>12 m de alto</span>" in html
+        assert "<span>60 cm de ancho</span><span>60 cm de alto</span>" in html
 
-    def test_size_line_breaks_only_between_measures(self, client):
-        """Review follow-up: '90 cm de ancho · 1 m de alto' wrapped mid-
-        measure ('90 cm de' / 'ancho'). Each measure is an
-        inline block (wraps inside only if it alone overflows the row)."""
+    def test_each_measure_has_its_own_line(self, client):
+        """'90 cm de ancho · 1 m de alto' used to wrap mid-measure or leave
+        a dangling dot; on a card each measure is a line."""
         html = client.get("/catalogo/").content.decode()
-        assert '<p class="mono cat-size">' in html
-        css = (settings.BASE_DIR / "static/css/catalog.css").read_text(encoding="utf-8")
-        assert ".cat-size .nw { display: inline-block; }" in css
+        line = re.search(r'<p class="cat-size">(.*?)</p>', html).group(1)
+        assert line.count("<span>") == 2
+        assert "·" not in line
+
+
+class TestCatalogFilters:
+    """Sun, water and toxicity narrow the list; they add up with the rest."""
+
+    @staticmethod
+    def slugs(client, **params):
+        html = client.get("/catalogo/", params).content.decode()
+        return set(re.findall(r'cat-card" href="/catalogo/([^/"]+)/"', html))
+
+    def test_sun_and_shade_split_the_catalog(self, client):
+        sun, shade = self.slugs(client, sol="sol"), self.slugs(client, sol="sombra")
+        assert "tomate" in sun and "azalea" in shade
+        assert not sun & shade
+        assert sun | shade == self.slugs(client)
+
+    def test_low_water(self, client):
+        names = self.slugs(client, riego="poco")
+        assert "lavanda" in names
+        assert "hortensia" not in names
+
+    def test_no_toxic_also_drops_plants_with_a_toxic_part(self, client):
+        """A tomato is food, but its leaves carry a note: not 'sin tóxicas'."""
+        names = self.slugs(client, toxicas="no")
+        assert "tomate" not in names
+        toxic = Plant.objects.exclude(toxicity_note="") | Plant.objects.filter(toxic_pets=True)
+        assert toxic.exists() and names
+        assert not names & set(toxic.values_list("slug", flat=True))
+
+    def test_filters_add_up_with_kind_and_search(self, client):
+        both = self.slugs(client, kind="garden", riego="poco")
+        assert both and both < self.slugs(client, riego="poco")
+        assert self.slugs(client, riego="poco", q="lavanda") == {"lavanda"}
+
+    def test_unknown_values_are_ignored(self, client):
+        assert self.slugs(client, sol="luna", riego="x", toxicas="x") == self.slugs(client)
+
+    def test_form_keeps_what_was_chosen(self, client):
+        html = client.get("/catalogo/", {"sol": "sombra", "kind": "garden"}).content.decode()
+        assert re.search(r'value="sombra"[^>]*checked', html)
+        assert re.search(r'id="cat-kind"[^>]*value="garden"', html)
 
 
 class TestMsize:

@@ -2,19 +2,38 @@
    index.html and plant_detail.html only; overrides the shared .cat-art
    rule in app.css so the list shows readable 80 px plants. */
 
-/* list rows: an 80 px square thumb cropped to the plant, on a soft bed */
-.cat-row .cat-art {
-  width: 80px; height: 80px; border-radius: var(--r-md);
-  background: linear-gradient(var(--paper-2) 60%, var(--bed));
-  overflow: hidden;
+/* a shelf of cards: the drawing does the talking, on a bed tinted with the
+   plant's own color */
+.cat-tools { display: flex; flex-direction: column; gap: 12px; }
+.cat-tools form { display: flex; flex-direction: column; gap: 12px; }
+.cat-filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.cat-filters .chip { gap: 6px; cursor: pointer; font-size: 14px; }
+.cat-filters .chip input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.cat-filters .chip:has(:checked) { background: var(--forest); color: var(--forest-ink); }
+.cat-filters .chip:has(:focus-visible) { outline: 2px solid var(--leaf); outline-offset: 2px; }
+.cat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.cat-grid > :is(.cat-count, .empty-state) { grid-column: 1 / -1; }
+.cat-card {
+  display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 10px 10px 14px; border-radius: 22px;
+  background: var(--paper-2); border: 1px solid var(--line); transition: border-color .15s, background-color .15s;
 }
-.cat-row .cat-art svg { width: 80px; height: 80px; }
-
-/* size line: monospace numbers wrapped mid-measure ("90 cm de" / "ancho").
-   Each measure is an inline block, so a narrow row breaks at the "·"
-   between them; a block still wraps inside if it alone is wider than the
-   row (no nowrap, so it can never push the page wider). */
-.cat-size .nw { display: inline-block; }
+.cat-card:hover { background: color-mix(in srgb, var(--c) 9%, var(--paper-2)); border-color: color-mix(in srgb, var(--c) 45%, transparent); }
+.cat-card .cat-art {
+  width: 100%; display: grid; place-items: center; padding: 8px 0; margin-bottom: 6px; border-radius: 15px; overflow: hidden;
+  background: radial-gradient(70% 70% at 50% 45%, color-mix(in srgb, var(--c) 30%, transparent), color-mix(in srgb, var(--c) 7%, transparent));
+}
+.cat-card .cat-art svg { width: 112px; height: 112px; }
+.cat-card h2 { font-size: 17px; line-height: 1.25; padding-inline: 4px; }
+.cat-size { display: flex; flex-direction: column; padding-inline: 4px; font-size: 14px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.cat-pills { display: flex; flex-wrap: wrap; gap: 5px; padding: 4px 4px 0; }
+.cat-pills:not(:has(*)) { display: none; }
+@media (width >= 900px) {
+  .app.pub-cat:has(.cat-grid) { max-width: 1080px; }
+  .cat-tools { display: grid; grid-template-columns: 320px 1fr; align-items: start; gap: 12px 16px; }
+  .cat-tools form { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .cat-grid { grid-template-columns: repeat(auto-fill, minmax(188px, 1fr)); gap: 16px; }
+  .cat-card .cat-art svg { width: 140px; height: 140px; }
+}
 
 /* plant page: the plant's own color lights the hero, then one titled
    block per question. Big answers first, the detail under them. */
