@@ -123,7 +123,19 @@ EXTRA = {
         "local_src": [SOURCES["osu_acid"]],
     },
     "Passiflora caerulea": {"sun": (6, 8, False)},
-    "Erythrina crista-galli": {"sun": (6, 8, False)},
+    # Ceibo seeds: Erythrina alkaloids (migration 0011 freezes these values).
+    "Erythrina crista-galli": {
+        "sun": (6, 8, False),
+        "people": True,
+        "pets": True,
+        "note": "Las semillas de las chauchas son tóxicas si se comen, y la corteza también.",
+        "toxicity_src": (
+            "Confianza media: alcaloides de Erythrina concentrados en las semillas — "
+            "USDA Phytochemical DB (https://phytochem.nal.usda.gov/node/5434), "
+            "Plants For A Future (https://temperate.theferns.info/plant/Erythrina+crista-galli). "
+            "Sin estudio clínico específico de la especie."
+        ),
+    },
     "Gleditsia triacanthos": {"sun": (6, 8, False)},
     "Robinia pseudoacacia": {
         "sun": (6, 8, False),

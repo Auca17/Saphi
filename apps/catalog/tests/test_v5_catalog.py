@@ -131,11 +131,11 @@ class TestToxicity:
         assert not p.toxic_people and not p.toxic_pets
         assert "savia" in p.toxicity_note
 
-    def test_ceibo_and_fennel_stay_unflagged(self):
-        # ceibo: no source could be fetched; fennel is never "toxic"
-        for slug in ("ceibo", "hinojo"):
-            p = plant(slug)
-            assert not p.toxic_people and not p.toxic_pets and not p.toxicity_note, slug
+    def test_fennel_stays_unflagged(self):
+        # fennel is never "toxic"; the ceibo is flagged since migration 0011
+        # (see test_ceibo_toxicity.py)
+        p = plant("hinojo")
+        assert not p.toxic_people and not p.toxic_pets and not p.toxicity_note
 
     def test_adapter_passes_toxic_people(self):
         assert plant_spec(plant("acacia-blanca")).toxic_people
