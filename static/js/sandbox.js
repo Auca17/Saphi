@@ -1797,13 +1797,14 @@ const fmtSize = (cm) => (cm >= 100 ? `${fmtM(cm)} m` : `${cm} cm`);
    much room it takes, when it was sown, when it fruits, who it likes. */
 const keyFactsHTML = (c, p) => {
   const f = c.facts_html || {}; // server-linked glossary HTML (safe); plain strings otherwise
+  const fact = (ic, label, value, cls = "") => `<div class="fact-tile ${cls}"><span>${icon(ic, "sm")}${label}</span><b>${value}</b></div>`;
   const facts = [
-    `<span class="fact">${icon("sun", "sm")}Dónde: ${f.sun || SUN[c.sun]}</span>`,
-    `<span class="fact">${icon("drop", "sm")}Riego: ${RIEGO(c.water)}</span>`,
-    `<span class="fact">Cuánto lugar: ${fmtSize(c.sx)} × ${fmtSize(c.sy)}</span>`,
+    fact("sun", "Dónde", f.sun || SUN[c.sun], "f-sun"),
+    fact("drop", "Riego", RIEGO(c.water).replace(/^./, (x) => x.toUpperCase()), "f-water"),
+    fact("ruler", "Cuánto lugar", `${fmtSize(c.sx)} × ${fmtSize(c.sy)}`, "f-room"),
   ];
-  if (p && p.planted) facts.push(`<span class="fact">Cuándo sembrar: ${fmtD(p.planted)}</span>`);
-  if (c.days) facts.push(`<span class="fact">Cuándo cosechar: a los ${c.days[0]}–${c.days[1]} días</span>`);
+  if (p && p.planted) facts.push(fact("sprout", "Cuándo sembrar", fmtD(p.planted)));
+  if (c.days) facts.push(fact("basket", "Cuándo cosechar", `a los ${c.days[0]}–${c.days[1]} días`));
   if (p) {
     const good = [], bad = [];
     for (const i of issues) {
@@ -1814,7 +1815,7 @@ const keyFactsHTML = (c, p) => {
     }
     if (good.length || bad.length) {
       const t = [good.length ? `bien con ${good.slice(0, 3).join(", ")}` : "", bad.length ? `mal con ${bad.slice(0, 3).join(", ")}` : ""].filter(Boolean).join("; ");
-      facts.push(`<span class="fact">Con quién se lleva: ${t}</span>`);
+      facts.push(fact("leaf", "Con quién se lleva", t.replace(/^./, (x) => x.toUpperCase()), "wide"));
     }
   }
   return facts.join("");
@@ -1886,8 +1887,25 @@ function stagesHTML(uid, p, c, d) {
         : p.stage_own ? "" : `<p class="faint">${p.planted ? "Lo estimamos por la fecha en que la plantaste." : "Tocá la que más se parece a la tuya."}</p>`}
     </div>`;
 }
+/* One closed line per extra topic. What the owner opened stays open while
+   the same plant's sheet redraws (switching to a pot redraws it). */
+let openTopics = { uid: null, ids: new Set() };
+const topic = (id, title, body, note = "", hidden = false) => {
+  const on = openTopics.ids.has(id);
+  return `<div class="disc topic${on ? " open" : ""}" id="topic-${id}"${hidden ? " hidden" : ""}>
+      <button class="disc-btn" data-act="disc-toggle" data-topic="${id}" aria-expanded="${on}" aria-controls="topic-${id}-body"><span class="grow">${title}</span>${note}${icon("chev", "sm")}</button>
+      <div class="disc-body" id="topic-${id}-body"><div>${body}</div></div>
+    </div>`;
+};
+const sunPill = (uid) => {
+  const h = sunHours[uid];
+  if (!h) return "";
+  const ok = h.effective >= h.min;
+  return `<span class="pill ${ok ? "good" : "warn"}">${ok ? "Le alcanza" : "Le falta sol"}</span>`;
+};
 async function openPlant(uid) {
   selected = uid;
+  if (openTopics.uid !== uid) openTopics = { uid, ids: new Set() };
   selectedShade = null;
   drawSpace({ keepSheet: true });
   const p = plantByUid(uid); if (!p) return;
@@ -1897,31 +1915,30 @@ async function openPlant(uid) {
   // a cap is rarely a multiple of 5: the sizes step by 1 so they can reach it
   const sl = (key, label, min, max, step = 5) => `<div class="slider"><label for="sl-${key}">${label}</label><input type="range" id="sl-${key}" min="${min}" max="${max}" step="${step}" value="${p[key]}" data-key="${key}"><output class="mono num" id="out-${key}">${p[key]} cm</output></div>`;
   openSheet(`
-    <div class="sh-head"><span class="swatch" style="--c:${c.color}"></span><div class="grow"><h2>${esc(c.name)}${p.count > 1 ? ` <span class="faint mono">×${p.count}</span>` : ""}</h2></div><button class="icon-btn" data-act="close" aria-label="Cerrar">${icon("x")}</button></div>
+    <div class="sh-head plant-head"><span class="swatch" style="--c:${c.color}"></span><div class="grow"><h2>${esc(c.name)}${p.count > 1 ? ` <span class="faint mono">×${p.count}</span>` : ""}</h2></div><button class="icon-btn" data-act="close" aria-label="Cerrar">${icon("x")}</button></div>
     ${sheetData ? stagesHTML(uid, p, c, sheetData) : ""}
-    <div class="facts">${keyFactsHTML(sheetData?.plant || c, p)}</div>
     ${sheetData && sheetData.growth ? `<p class="grow-line">${icon("sprout", "sm")}${esc(sheetData.growth)}</p>` : ""}
     ${sheetData && sheetData.plant.toxicity_note ? `<div class="issue ${sheetData.plant.toxic_label ? "crit" : "warn"} tox-note">${icon("alert")}<div class="grow"><b>${esc(sheetData.plant.toxic_label || "Qué parte es tóxica")}</b><span>${esc(sheetData.plant.toxicity_note)}</span></div></div>` : ""}
-    <div id="sun-here-box">${sunHereHTML(uid)}</div>
     <div class="issues" id="plant-issues" aria-label="Vecinos y suelo"></div>
     <div class="section">
-      <div class="plant-in"><h2>Plantada en</h2>
+      <h2>Lo que necesita</h2>
+      <div class="fact-tiles">${keyFactsHTML(sheetData?.plant || c, p)}</div>
+    </div>
+    ${harvestSection(uid, sheetData)}
+    <div class="topics">
+    ${topic("sun", "Sol en este lugar", `<div id="sun-here-box">${sunHereHTML(uid)}</div>`, `<span id="sun-pill">${sunPill(uid)}</span>`, !sunHours[uid])}
+    ${topic("size", "Tamaño y maceta", `
+      <div class="plant-in"><h3>Plantada en</h3>
         <div class="seg glass" role="group" aria-label="Plantada en" style="grid-template-columns:1fr 1fr">
           <button data-act="pot-mode" data-v="ground" data-uid="${uid}" aria-pressed="${!p.pot}">Suelo</button>
           <button data-act="pot-mode" data-v="pot" data-uid="${uid}" aria-pressed="${!!p.pot}">${potGlyph()}Maceta</button>
         </div>
       </div>
-      ${p.pot ? `${sl("pot", "Maceta Ø", 15, 120)}${p.pot < Math.min(p.sx, p.sy) * 0.4 ? `<p style="font-size:13px;color:var(--warn)">Parece chica para una planta de ${p.sx} cm.</p>` : ""}` : ""}
-    </div>
-    <div class="disc" id="size-disc">
-      <button class="disc-btn" data-act="disc-toggle" aria-expanded="false" aria-controls="size-body">Ajustar tamaño${icon("chev", "sm")}</button>
-      <div class="disc-body" id="size-body"><div>
-        <p class="faint" style="font-size:12px">Adulta según catálogo: ${c.sx} × ${c.sy} × ${c.h} cm</p>
+      ${p.pot ? `${sl("pot", "Maceta Ø", 15, 120)}${p.pot < Math.min(p.sx, p.sy) * 0.4 ? `<p style="font-size:14px;color:var(--warn)">Parece chica para una planta de ${p.sx} cm.</p>` : ""}` : ""}
+        <p class="faint" style="font-size:14px">Adulta según catálogo: ${c.sx} × ${c.sy} × ${c.h} cm</p>
         ${sl("sx", "Ancho", 10, sizeCap(p, "x"), 1)}${sl("sy", "Largo", 10, sizeCap(p, "y"), 1)}${sl("h", "Alto", 10, Math.max(40, c.h * 2, p.h))}
-        <p class="size-cap" id="size-cap" role="status"></p>
-      </div></div>
+        <p class="size-cap" id="size-cap" role="status"></p>`)}
     </div>
-    ${harvestSection(uid, sheetData)}
     <div class="actions">
       <button class="btn icon danger" data-act="remove" data-uid="${uid}" aria-label="Quitar ${esc(the(p.pid))}">${icon("trash")}</button>
       <button class="btn primary" data-act="close">Listo</button>
@@ -1932,6 +1949,8 @@ async function openPlant(uid) {
 function refreshPlantIssues() {
   const box = $("#plant-issues"); if (!box || selected == null) return;
   const sun = $("#sun-here-box"); if (sun) sun.innerHTML = sunHereHTML(selected);
+  const pill = $("#sun-pill"); if (pill) pill.innerHTML = sunPill(selected);
+  const sunTopic = $("#topic-sun"); if (sunTopic) sunTopic.hidden = !sunHours[selected]; // no shades drawn, no hours
   const mine = issues.filter((i) => i.a === selected || i.b === selected);
   box.innerHTML = mine.length ? mine.map((i) => issueHTML(i, false)).join("") : `<div class="issue good">${icon("check")}<div class="grow"><b>Sin conflictos</b><span>Esta planta tiene lugar, luz y tierra compatible a su alrededor.</span></div></div>`;
 }
@@ -2421,6 +2440,7 @@ document.addEventListener("click", (e) => {
     case "ref-pop": setRefPop(!$("#ref-pop")?.classList.contains("open")); break;
     case "disc-toggle": {
       const d = b.closest(".disc"); d.classList.toggle("open");
+      if (b.dataset.topic) openTopics.ids[d.classList.contains("open") ? "add" : "delete"](b.dataset.topic);
       b.setAttribute("aria-expanded", d.classList.contains("open")); break;
     }
     case "dup": if (p) {

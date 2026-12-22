@@ -184,3 +184,23 @@ class TestShareSheet:
     def test_more_options_disc_styles(self):
         assert ".share-more" in SHARE_CSS
         assert 'data-sact="more"' in SHARE
+
+
+class TestPlantPanel:
+    """The plant sheet opens with how it is; the rest waits closed."""
+
+    sheet = re.search(r"async function openPlant[\s\S]*?\n\}", JS).group(0)
+
+    def test_status_then_needs_then_closed_topics(self):
+        order = ["stagesHTML(uid", 'id="plant-issues"', "Lo que necesita", 'topic("sun"']
+        found = [self.sheet.index(part) for part in [*order, 'topic("size"']]
+        assert found == sorted(found)
+
+    def test_sun_topic_hides_without_drawn_shades(self):
+        """No shades, no hours: the line would open onto nothing."""
+        assert "!sunHours[uid])" in self.sheet
+        assert "sunTopic.hidden = !sunHours[selected]" in JS
+
+    def test_topic_ids_do_not_clash_with_the_details_sheet(self):
+        assert 'id="topic-${id}-body"' in JS
+        assert JS.count('id="sun-body"') == 1

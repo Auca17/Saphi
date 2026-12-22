@@ -206,6 +206,23 @@ input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border-radius: 
 .btn.danger { color: var(--crit); background: var(--crit-bg); }
 .btn.icon { width: 44px; padding: 0; flex: none; }
 .disc-btn { width: 100%; min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 10px; font-weight: 600; }
+/* plant sheet: small answer tiles, then one closed line per extra topic */
+.fact-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.fact-tile { --n: var(--leaf); display: flex; flex-direction: column; gap: 3px; padding: 11px 12px; border-radius: 16px; background: color-mix(in srgb, var(--n) 12%, var(--paper-2)); }
+.fact-tile.f-sun { --n: #E5AE52; } .fact-tile.f-water { --n: #6FB4D6; } .fact-tile.f-room { --n: #C99A78; }
+.fact-tile.wide { grid-column: 1 / -1; }
+.fact-tile > span { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-2); }
+.fact-tile > span .ic { color: color-mix(in srgb, var(--n) 62%, var(--ink)); }
+.fact-tile b { font-size: 15.5px; line-height: 1.3; font-weight: 650; }
+.topics { border-bottom: 1px solid var(--line); }
+#sheet-body .plant-head h2 { font-family: var(--f-display); font-weight: 650; font-size: 24px; line-height: 1.2; }
+.topic { border-top: 1px solid var(--line); }
+.topic .disc-btn { min-height: 54px; font-size: 16px; text-align: left; }
+.topic .disc-btn .grow { flex: 1; }
+.topic .disc-body > div { gap: 8px; }
+.topic.open .disc-body > div { padding-bottom: 14px; }
+.topic .sun-head .pill { display: none; } /* the closed line says it */
+.topic h3 { font-size: 15px; }
 .disc-btn .ic { transition: transform .2s var(--ease); }
 .disc-btn[aria-expanded="true"] .ic { transform: rotate(180deg); }
 .disc-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .15s var(--ease-in); }

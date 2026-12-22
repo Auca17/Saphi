@@ -25,6 +25,10 @@ Usuario objetivo: "gente que no tiene mucha idea, y les gustaria un patio lindo,
   - Ficha de planta con subtítulos y "Preguntas frecuentes" al final. `pests.py` suma `product`: tipo o principio activo con fuente, nunca marca ni dosis. Quedan plantas sin plagas cargadas por falta de fuente; la ficha lo dice.
   - 8 plantas de vivero (73 en total): las 7 de las fotos del Easy y la violeta de los Alpes, cuya parte más tóxica es la raíz (`seed_data_nursery.py`, migración `catalog/0012`).
   - La colección muestra el nombre de las plantas por descubrir.
+  - Cosecha: arriba va "Lo próximo a cosechar" (`next_harvests` en `timeline.py`) y un solo aviso junta las fechas de siembra que faltan (`/cosecha/fechas/`). Cada espacio dice "N cosas para revisar" o "Todo en orden".
+  - Catálogo: grilla de dibujos grandes y filtros por sol, poco riego y sin tóxicas. "Sin tóxicas" también saca las que tienen una parte tóxica, como el tomate. Sombra y poco riego a la vez dan cero plantas: es un dato real, no un error.
+  - Perfil: la colección va aparte de los ajustes, y "Borrar mi cuenta" queda sola al final.
+  - Panel de planta en el plano: primero cómo está y qué avisos tiene; "Sol en este lugar" (solo si hay sombras dibujadas) y "Tamaño y maceta" van cerrados.
 - `odd/` y `db.sqlite3` no se suben al repo: lo importante de esos archivos está resumido acá.
 
 ## Decisiones tomadas y por qué
