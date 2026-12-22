@@ -4,6 +4,8 @@ Weak signal is the normal case in nurseries and Mendoza patios, so the app
 shell must work from cache and never pretend it saved something it did not.
 """
 
+import re
+
 import pytest
 
 pytestmark = pytest.mark.django_db
@@ -71,6 +73,24 @@ class TestServiceWorkerStrategy:
         sw = client.get("/sw.js").content.decode()
         assert "CLEAR_CACHES" in sw
         assert "caches.delete" in sw
+
+
+class TestNoMixedVersions:
+    """An old sandbox.js under a new app.css painted black blots on the plan:
+    the new worker had filled its cache from the browser's HTTP cache."""
+
+    def test_the_shell_is_fetched_past_the_http_cache(self, client):
+        sw = client.get("/sw.js").content.decode()
+        assert 'new Request(url, { cache: "reload" })' in sw
+        assert "cache.addAll(SHELL)" not in sw
+
+    def test_only_hashed_files_are_served_cache_first(self, client):
+        sw = client.get("/sw.js").content.decode()
+        assert "HASHED_STATIC.test(url.pathname)" in sw
+        pattern = re.search(r"HASHED_STATIC = /(.+)/;", sw).group(1)
+        assert re.search(pattern, "/static/css/app.0123456789ab.css")
+        assert not re.search(pattern, "/static/css/app.css")
+        assert not re.search(pattern, "/static/vendor/htmx.min.js")
 
 
 class TestOfflinePage:
@@ -149,7 +169,7 @@ class TestNoCrossUserPageCache:
         # Otherwise the offline fallback page is gone until the next install.
         sw = self._sw(client)
         handler = sw[sw.index('"CLEAR_CACHES"') :]
-        assert "addAll(SHELL)" in handler
+        assert "addAll(shellRequests())" in handler
 
     def test_login_page_clears_caches_left_by_an_expired_session(self, client):
         # A 60-day session can expire without logout; the next person to

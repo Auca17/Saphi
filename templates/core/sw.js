@@ -1,6 +1,7 @@
 {% load static %}/* Saphi service worker: keeps the app usable with weak or no
-   signal. Static assets are cache-first under a version tied to the static
-   manifest; pages are network-first with a short timeout, falling back to
+   signal. Static assets with a content hash in their name are cache-first;
+   the ones without it (development) are network-first, so two versions of
+   the app can never be mixed; pages are network-first with a short timeout, falling back to
    the last cached copy and then to the friendly /offline/ page.
    Authenticated JSON is never cached, and logout/account deletion wipes
    every cache so one user's data can never reach the next on a shared
@@ -27,10 +28,16 @@ const SHELL = [
 // under an app URL.
 const SHORTCUT_URLS = [{% for url in shortcuts %}"{{ url }}",{% endfor %}];
 
+// The browser's own HTTP cache may still hold the previous build's files:
+// go to the network for every shell file, or a new worker would freeze the
+// old ones under the new version.
+const shellRequests = () => SHELL.map((url) => new Request(url, { cache: "reload" }));
+const HASHED_STATIC = /\.[0-9a-f]{12}\.[a-z0-9]+$/;
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE).then((cache) =>
-      cache.addAll(SHELL).then(() =>
+      cache.addAll(shellRequests()).then(() =>
         Promise.all(
           SHORTCUT_URLS.map((url) =>
             fetch(url, { redirect: "manual" })
@@ -65,7 +72,7 @@ self.addEventListener("message", (event) => {
         .keys()
         .then((keys) => Promise.all(keys.map((key) => caches.delete(key))))
         .then(() => caches.open(CACHE))
-        .then((cache) => cache.addAll(SHELL))
+        .then((cache) => cache.addAll(shellRequests()))
     );
   }
 });
@@ -112,18 +119,20 @@ self.addEventListener("fetch", (event) => {
   // cache for someone else.
   const url = new URL(event.request.url);
   if (url.origin === location.origin && url.pathname.startsWith("/static/")) {
+    const hashed = HASHED_STATIC.test(url.pathname);
+    const fromNetwork = () =>
+      fetch(event.request, hashed ? {} : { cache: "no-cache" }).then((response) => {
+        if (response.ok) {
+          const copy = response.clone();
+          caches.open(CACHE).then((cache) => cache.put(event.request, copy));
+        }
+        return response;
+      });
+    const fromCache = () => caches.match(event.request);
     event.respondWith(
-      caches.match(event.request).then(
-        (hit) =>
-          hit ||
-          fetch(event.request).then((response) => {
-            if (response.ok) {
-              const copy = response.clone();
-              caches.open(CACHE).then((cache) => cache.put(event.request, copy));
-            }
-            return response;
-          })
-      )
+      hashed
+        ? fromCache().then((hit) => hit || fromNetwork())
+        : fromNetwork().catch(() => fromCache().then((hit) => hit || Response.error()))
     );
   }
 });
