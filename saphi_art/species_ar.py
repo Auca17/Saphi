@@ -1054,6 +1054,8 @@ DRAW_KEY_TIPS = {
 }
 
 # demo-v4: the Mendoza trees, potato, blueberry and grapevine.
+from saphi_art.species_nursery import DRAW_KEY_NURSERY  # noqa: E402
 from saphi_art.species_v4 import DRAW_KEY_V4  # noqa: E402
 
 DRAW_KEY.update(DRAW_KEY_V4)
+DRAW_KEY.update(DRAW_KEY_NURSERY)

@@ -97,11 +97,22 @@ EXPECTED_KEYS_V4 = {
     "vitis-vinifera",
 }
 EXPECTED_KEYS |= EXPECTED_KEYS_V4
+# Nursery ornamentals (labels photographed in Mendoza) plus the cyclamen
+EXPECTED_KEYS |= {
+    "hibiscus-rosa-sinensis",
+    "euonymus-japonicus",
+    "buxus-sempervirens",
+    "rosa-x-hybrida",
+    "pyracantha-crenatoserrata",
+    "mandevilla-sanderi",
+    "ligustrum-ovalifolium",
+    "cyclamen-persicum",
+}
 
 
-def test_catalog_has_65_species_keyed_by_scientific_slug():
+def test_catalog_has_73_species_keyed_by_scientific_slug():
     assert set(species_keys()) == EXPECTED_KEYS
-    assert len(species_keys()) == 65
+    assert len(species_keys()) == 73
 
 
 @pytest.mark.parametrize("key", sorted(EXPECTED_KEYS))

@@ -84,15 +84,30 @@ EXPECTED_V4_NAMES = {
 }
 
 
+EXPECTED_NURSERY_NAMES = {
+    "Hibiscus rosa-sinensis",
+    "Euonymus japonicus",
+    "Buxus sempervirens",
+    "Rosa × hybrida",
+    "Pyracantha crenatoserrata",
+    "Mandevilla sanderi",
+    "Ligustrum ovalifolium",
+    "Cyclamen persicum",
+}
+
+
 def plant(sci):
     return Plant.objects.get(scientific_name=sci)
 
 
 class TestPlantSeed:
-    def test_seeds_the_23_prototype_species_plus_the_argentine_19_plus_v4_23(self):
-        assert Plant.objects.count() == 65
+    def test_seeds_the_23_prototype_species_plus_the_argentine_19_plus_v4_23_plus_nursery_8(self):
+        assert Plant.objects.count() == 73
         assert set(Plant.objects.values_list("scientific_name", flat=True)) == (
-            EXPECTED_SCIENTIFIC_NAMES | EXPECTED_AR_NAMES | EXPECTED_V4_NAMES
+            EXPECTED_SCIENTIFIC_NAMES
+            | EXPECTED_AR_NAMES
+            | EXPECTED_V4_NAMES
+            | EXPECTED_NURSERY_NAMES
         )
 
     def test_single_prototype_values_become_min_max(self):

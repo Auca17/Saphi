@@ -14,6 +14,7 @@ light-theme palette (the design tokens live in the app, and the goldens
 are about the *drawing*, not the theme).
 """
 
+import math
 import xml.etree.ElementTree as ET
 
 from saphi_art import raster
@@ -197,3 +198,20 @@ def grids_differ(a_grid, b_grid) -> int:
         for ca, cb in zip(ra, rb, strict=False)
         if ca != cb
     )
+
+
+def paint_overlap(a, b, tol: float = 30) -> float:
+    """Share of the painted cells (either grid) that both paint in about the
+    same color: 1.0 for the same drawing, near 0 for two that share neither
+    shape nor paint."""
+
+    def rgb(c):
+        return tuple(int(c[i : i + 2], 16) for i in (1, 3, 5))
+
+    either = same = 0
+    for row_a, row_b in zip(a, b, strict=True):
+        for ca, cb in zip(row_a, row_b, strict=True):
+            if ca or cb:
+                either += 1
+                same += bool(ca and cb and math.dist(rgb(ca), rgb(cb)) < tol)
+    return same / either if either else 0.0

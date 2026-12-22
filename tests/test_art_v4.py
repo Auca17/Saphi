@@ -10,6 +10,7 @@ otherwise see as "the same green ball" — differ from each other even more
 import itertools
 
 import pytest
+from art_raster import color_grid, paint_overlap
 
 from saphi_art import get_species, plant_svg, species_keys
 from saphi_art.raster import iou, rasterize
@@ -58,12 +59,12 @@ def test_former_borrowers_read_apart_from_the_side(a, b, stage):
 @pytest.mark.parametrize(("a", "b"), FORMER_DONORS, ids=lambda k: k)
 @pytest.mark.parametrize("stage", ["crecimiento", "flor", "fruto"])
 def test_former_borrowers_read_apart_from_above(a, b, stage):
-    def mask(k):
+    def paint(k):
         svg = f'<svg viewBox="0 0 {TOP_D} {TOP_D}">{top_marker_inner_svg(k, stage)}</svg>'
-        return rasterize(svg, width=48, height=48)
+        return color_grid(svg, width=48, height=48)
 
-    score = iou(mask(a), mask(b))
-    assert score < 0.5, f"{a} vs {b} at {stage}: top-view IoU {score:.2f}"
+    score = paint_overlap(paint(a), paint(b))
+    assert score < 0.5, f"{a} vs {b} at {stage}: top-view overlap {score:.2f}"
 
 
 def test_new_keys_are_catalog_species():

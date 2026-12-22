@@ -122,3 +122,20 @@ walnut codling moth from
 - No entry means no source was found, not that the plant has no pests
   (natives, salvias, parsley, fennel, arugula, radish, chives, blueberry).
 - Never add brands, doses or home-made nicotine recipes.
+
+# Nursery ornamentals
+
+`apps/catalog/seed_data_nursery.py` holds the seven plants photographed with
+their shelf labels in a Mendoza garden centre (December 2026) and the
+cyclamen. Each entry links its own sources.
+
+- Light, watering and growth follow the label, except the hibiscus: the label
+  says little water, NC State says to keep it moist, so it is medium.
+- "Crataegus vanhedeni" is sold in Argentina for *Pyracantha crenatoserrata*;
+  the plant keeps the name on the label.
+- "Oliveta Aurea" has no published match. It was identified from the photo as
+  golden privet (*Ligustrum ovalifolium* 'Aureum'): to be confirmed.
+- Cyclamen: the genus page at NC State lists the root as the poisonous part;
+  ASPCA ties the serious cases to eating tubers.
+- Approximate, not sourced per species: root depth and reach, sun hours, soil
+  pH, and the clipped size of the box.

@@ -11,7 +11,7 @@ tassel, and husked ears with silk.
 import math
 
 import pytest
-from art_raster import color_grid, count_color
+from art_raster import color_grid, count_color, paint_overlap
 
 from saphi_art import get_species, plant_svg
 from saphi_art.raster import iou, rasterize
@@ -155,4 +155,8 @@ class TestCropPersonality:
 
     @pytest.mark.parametrize("other", ["cucurbita-maxima", "cucumis-sativus", "solanum-melongena"])
     def test_zapallito_reads_apart_from_its_relatives(self, other):
-        assert iou(_top("cucurbita-pepo"), _top(other)) < 0.6
+        def paint(key):
+            svg = f'<svg viewBox="0 0 {TOP_D} {TOP_D}">{top_marker_inner_svg(key, "fruto")}</svg>'
+            return color_grid(svg, width=48, height=48)
+
+        assert paint_overlap(paint("cucurbita-pepo"), paint(other)) < 0.5

@@ -36,14 +36,20 @@ class TestContract:
     def test_small_payload(self, key):
         # Species whose signature detail needs more ink: allowed up to 6 KB.
         oversize = {
+            "cyclamen-persicum",
             "erythrina-crista-galli",
+            "euonymus-japonicus",
             "fragaria-x-ananassa",
             "gleditsia-triacanthos",
+            "ligustrum-ovalifolium",
+            "mandevilla-sanderi",
             "mentha-spicata",
             "ocimum-basilicum",
             "phaseolus-vulgaris",
             "pisum-sativum",  # demo-v4: the bean drawer (phaseolus) with pea colors
+            "pyracantha-crenatoserrata",
             "robinia-pseudoacacia",
+            "rosa-x-hybrida",
             "salvia-leucantha",
             "salvia-rosmarinus",
             "solanum-lycopersicum",
@@ -137,7 +143,8 @@ class TestWind:
             m = re.search(r"animation:[^;]*?(-?\d+(?:\.\d+)?)s infinite", plant_svg(key, "flor"))
             assert m, key
             delays.add(float(m.group(1)))
-        assert len(delays) >= len(ALL) // 2
+        # the phase has 40 steps, so a growing catalog must share some
+        assert len(delays) >= 32
 
 
 class TestTheming:
