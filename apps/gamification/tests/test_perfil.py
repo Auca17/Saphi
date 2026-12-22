@@ -151,3 +151,25 @@ class TestSettings:
         assert html.index('id="coll-h"') < html.index('id="set-h"') < html.index("Cerrar sesión")
         assert html.index("Cerrar sesión") < html.index('class="danger-zone"')
         assert html.count('href="/perfil/borrar/"') == 1
+
+
+class TestEarnedCard:
+    def test_profile_loads_it_apart(self, logged_client):
+        html = logged_client.get("/perfil/").content.decode()
+        assert 'hx-get="/perfil/logros/?resumen=1"' in html
+
+    def test_lists_only_what_was_earned(self, logged_client, user):
+        html = logged_client.get("/perfil/logros/?resumen=1").content.decode()
+        assert "Todavía ninguno" in html and "<html" not in html
+        space = mk_space(user)
+        for i, slug in enumerate(("lavanda", "romero", "tomate", "lechuga", "albahaca")):
+            mk_plant(space, slug, x=50 + 60 * i)
+        html = logged_client.get("/perfil/logros/?resumen=1").content.decode()
+        assert "Coleccionista" in html and "Bronce" in html
+        assert "Cosechador" not in html
+
+    def test_looking_at_the_card_does_not_spend_the_celebration(self, logged_client, user):
+        from apps.gamification.models import AchievementUnlock
+
+        logged_client.get("/perfil/logros/?resumen=1")
+        assert not AchievementUnlock.objects.exists()

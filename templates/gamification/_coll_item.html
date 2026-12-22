@@ -1,10 +1,10 @@
 {% load i18n art_tags %}
-<div class="glass coll-item{% if not item.placed %} undisc{% endif %}" style="--c:{{ item.plant.color }}">
+<a class="glass coll-item{% if not item.placed %} undisc{% endif %}" href="{% url "plant-detail" item.plant.slug %}" data-name="{{ item.plant.name|lower }}" data-kind="{{ item.plant.kind }}{% if item.plant.native %} native{% endif %}" style="--c:{{ item.plant.color }}">
   <span class="coll-art" aria-hidden="true">
-    {% if item.art_key %}{% plant_art item.art_key "fruto" size=44 %}
+    {% if item.art_key %}{% produce_icon item.art_key 72 %}
     {% elif item.placed %}<span class="leafmark"><svg class="ic"><use href="#i-leaf"/></svg></span>
     {% else %}<span class="leafmark"><svg class="ic"><use href="#i-lock"/></svg></span>{% endif %}
   </span>
   <h3>{{ item.plant.name }}</h3>
   {% if not item.placed %}<span class="visually-hidden">{% translate "Por descubrir" %}</span>{% endif %}
-</div>
+</a>

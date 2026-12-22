@@ -4,9 +4,10 @@
 {% block app_class %}has-nav{% endblock %}
 {% block view_class %} wide me-page{% endblock %}
 {% block title %}{% translate "Perfil" %} · Saphi{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'css/profile.css' %}">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/sections.css' %}"><link rel="stylesheet" href="{% static 'css/profile.css' %}">{% endblock %}
 
 {% block content %}
+<div class="me-card">
 <header class="me">
   <div class="avatar" aria-hidden="true">
     <svg class="lvl-ring" viewBox="0 0 56 56">
@@ -36,12 +37,30 @@
   </p>
   {% endif %}
 </div>
+<ul class="facts">
+  <li><svg class="ic sm" aria-hidden="true"><use href="#i-ruler"/></svg>{% blocktranslate count n=space_count %}<b>{{ n }}</b> espacio{% plural %}<b>{{ n }}</b> espacios{% endblocktranslate %}</li>
+  <li><svg class="ic sm" aria-hidden="true"><use href="#i-leaf"/></svg>{% blocktranslate count n=placed_count %}<b>{{ n }}</b> especie{% plural %}<b>{{ n }}</b> especies{% endblocktranslate %}</li>
+  <li><svg class="ic sm" aria-hidden="true"><use href="#i-basket"/></svg>{% blocktranslate count n=harvest_count %}<b>{{ n }}</b> cosecha anotada{% plural %}<b>{{ n }}</b> cosechas anotadas{% endblocktranslate %}</li>
+</ul>
+</div>
 
-<section class="section" aria-labelledby="coll-h">
+<section class="section me-coll" aria-labelledby="coll-h">
   <div class="section-head">
     <h2 id="coll-h">{% translate "Colección" %}</h2>
     <span class="faint num">{{ placed_count }}/{{ total_species }}</span>
   </div>
+  {% if placed_items %}
+  <div class="coll-tools" id="coll-tools" hidden>
+    <label class="find"><svg class="ic sm" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="coll-q" placeholder="{% translate "Buscá en tu colección" %}" aria-label="{% translate "Buscar en tu colección" %}"></label>
+    <div class="coll-chips" role="group" aria-label="{% translate "Mostrar" %}">
+      <button type="button" data-coll="" aria-pressed="true">{% translate "Todas" %}</button>
+      <button type="button" data-coll="harvest" aria-pressed="false">{% translate "Huerta" %}</button>
+      <button type="button" data-coll="garden" aria-pressed="false">{% translate "Jardín" %}</button>
+      <button type="button" data-coll="native" aria-pressed="false">{% translate "Nativas" %}</button>
+    </div>
+    <p class="muted" id="coll-none" role="status" hidden>{% translate "Ninguna de tus plantas coincide." %}</p>
+  </div>
+  {% endif %}
   <div class="herb">
     {% for item in placed_items %}{% include "gamification/_coll_item.html" %}{% empty %}
       <p class="muted">{% translate "Las plantas que agregues a tus espacios aparecen acá." %}</p>
@@ -57,6 +76,7 @@
   {% endif %}
 </section>
 
+<div class="me-side">
 <section class="section" id="ajustes" aria-labelledby="set-h">
   <div class="section-head"><h2 id="set-h">{% translate "Ajustes" %}</h2></div>
   <div class="set-groups">
@@ -126,6 +146,12 @@
   </div>
 </section>
 
+<section class="section" aria-labelledby="ach-h">
+  <div class="section-head"><h2 id="ach-h">{% translate "Logros" %}</h2><a class="link" href="{% url "perfil-logros" %}">{% translate "Ver todos" %}</a></div>
+  <div class="panel glass earned-box" hx-get="{% url "perfil-logros" %}?resumen=1" hx-trigger="load" hx-swap="innerHTML"><p class="muted">{% translate "Mirá qué llevás ganado y qué te falta." %}</p></div>
+</section>
+</div>
+
 {% comment %}Kept away from everyday settings, last on the page.{% endcomment %}
 <section class="danger-zone" aria-labelledby="del-h">
   <div>
@@ -137,3 +163,5 @@
 {% endblock %}
 
 {% block nav %}{% include "partials/nav.html" %}{% endblock %}
+
+{% block scripts %}<script src="{% static 'js/profile.js' %}" defer></script>{% endblock %}

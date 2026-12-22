@@ -1,0 +1,8 @@
+{% load i18n %}
+{% if earned %}
+<ul class="earned">
+  {% for c in earned %}<li><span class="medal t{{ c.tier }}" aria-hidden="true"><svg class="ic"><use href="#i-{{ c.icon }}"/></svg></span><span><b>{{ c.name }}</b><span class="muted">{{ c.tier_name }}</span></span></li>{% endfor %}
+</ul>
+{% else %}
+<p class="muted">{% blocktranslate with name=following.name %}Todavía ninguno. El más cercano: {{ name }}.{% endblocktranslate %}</p>
+{% endif %}

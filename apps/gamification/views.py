@@ -8,6 +8,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods
 
 from apps.accounts.emails import send_account_deleted
+from apps.spaces.models import HarvestEntry
 from apps.waitlist.models import Signup, Zone
 
 from . import services
@@ -24,7 +25,8 @@ def perfil(request):
     items = services.collection(user)
     placed = [i for i in items if i.placed]
     undiscovered = [i for i in items if not i.placed]
-    level = services.level_info(user)
+    stats = services.activity_stats(user)
+    level = services.level_for_points(services.points_for(stats))
     # Greet by first name when the waitlist signup told it to us.
     signup = Signup.objects.filter(email__iexact=user.email).first()
     display_name = signup.name.split()[0] if signup and signup.name.strip() else ""
@@ -34,6 +36,8 @@ def perfil(request):
         {
             "nav_active": "perfil",
             "level": level,
+            "space_count": stats["spaces"],
+            "harvest_count": HarvestEntry.objects.filter(placement__space__user=user).count(),
             # filled length of the level ring inside the avatar (r=26 → C≈163.4)
             "ring_fill": f"{163.4 * level.pct:.1f}",
             "display_name": display_name,
@@ -52,6 +56,13 @@ def perfil(request):
 def logros(request):
     """Achievements live ONLY here, behind the profile's trophy icon."""
     chains = services.achievement_chains(request.user)
+    if "resumen" in request.GET:
+        # the profile's side card asks for this after it loads: counting the
+        # chains is slow and the page does not wait for it
+        earned = [c for c in chains if c.tier]
+        return render(
+            request, "gamification/_earned.html", {"earned": earned, "following": chains[0]}
+        )
     new = services.record_unlocks(request.user, chains)
     return render(
         request,
