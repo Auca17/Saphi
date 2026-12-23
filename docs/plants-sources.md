@@ -162,7 +162,8 @@ entry links its own pages. Their pests come from the same Toolbox pages.
   - Oxalis: *O. triangularis*, the one Argentine sellers list under that name.
   - Sedum: *Phedimus spurius*, from the round leaves rimmed in red.
   - Senecio: *Jacobaea maritima* (formerly *Senecio cineraria*), by name: the
-    most grown garden senecio. No Argentine listing could be read to confirm it.
+    most grown garden senecio. The owner thinks it is the silver-leaved one seen
+    at the nursery; no Argentine listing could be read to confirm it.
 - Left out: the generic labels Suculenta, Aromáticas and Cactus.
 - Approximate, not sourced per species: root depth and reach, sun hours, the
   exact pH limits when the source only says "neutral" or "acid", and the years

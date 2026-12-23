@@ -13,6 +13,7 @@ from apps.catalog.sowing import sowable
 from apps.spaces import care
 from apps.spaces.miniplan import mini_plan_svg
 from apps.spaces.models import Space
+from apps.spaces.overview import garden_overview
 from apps.spaces.timeline import next_harvests, rows_once
 from apps.waitlist.models import Zone
 from apps.weather import services as wx
@@ -190,9 +191,10 @@ def inicio(request):
             "pending_count": len(pending),
             "expanded": expanded,
             "done_count": sum(1 for i in items if i["done"]),
-            "sow": sowable(today.month)[:6],
+            "sow": sowable(today.month)[:8],
             "upcoming": upcoming,
             "outside": outside,
+            "overview": garden_overview(spaces),
             "month": date_format(today, "F"),
             "home_spaces": spaces[:4],
         },

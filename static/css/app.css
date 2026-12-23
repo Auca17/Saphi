@@ -499,7 +499,7 @@ a.gloss::after { content: ""; position: absolute; inset: -13px -8px; }
 /* 'Hoy': upcoming alert days collapse to one plain line of mentions,
    each linking to its day sheet */
 .week-note {
-  margin: 2px 12px 8px; font-size: 13px; color: var(--ink-2);
+  margin: 2px 20px 12px; font-size: 13px; color: var(--ink-2);
 }
 .week-note a { color: var(--forest); font-weight: 600; }
 
@@ -583,7 +583,7 @@ details.field.disclose[open] > summary.disclose-sum { grid-column: 1 / -1; }
 .sheet .grab { width: 40px; height: 5px; border-radius: 3px; background: var(--line); margin: 8px auto 0; flex: none; cursor: grab; touch-action: none; }
 .sheet .grab:active { cursor: grabbing; }
 .sheet-body { overflow-y: auto; overscroll-behavior: contain; padding: 10px max(18px, env(safe-area-inset-right, 0px)) 22px max(18px, env(safe-area-inset-left, 0px)); display: flex; flex-direction: column; gap: 16px; }
-.forecast { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 4px; }
+.forecast { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; }
 .fday { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 2px; border-radius: 14px; text-align: center; text-decoration: none; color: inherit; }
 .fday:hover { background: var(--line); }
 .fday.alert { background: var(--warn-bg); }
@@ -890,7 +890,7 @@ a.fday { transition: background-color .15s, transform .1s var(--ease); }
 .home-space { scroll-snap-align: start; border-radius: var(--r-lg); padding: 10px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .hs-open { display: flex; flex-direction: column; gap: 8px; text-decoration: none; color: inherit; border-radius: 16px; }
 .hs-thumb { height: 120px; border-radius: 14px; background: var(--paper-2); border: 1px solid var(--line); padding: 6px; display: block; overflow: hidden; }
-.hs-thumb svg { width: 100%; height: 100%; display: block; }
+.hs-thumb svg, .plot-plan svg { --bed: var(--bed-card); width: 100%; height: 100%; display: block; }
 .hs-open h3 { font-size: 15px; padding: 0 4px; overflow-wrap: anywhere; }
 .hs-roots {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 14px;

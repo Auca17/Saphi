@@ -1,0 +1,9 @@
+{% load i18n %}
+<section class="section desk" aria-labelledby="ov-h">
+  <div class="panel glass overview">
+    <header><h2 id="ov-h">{% translate "Tus plantas" %}</h2><span class="muted">{% blocktranslate with n=overview.total %}{{ n }} en total{% endblocktranslate %}</span></header>
+    {% translate "En qué etapa están" as t_stage %}{% translate "Cuánto riego piden" as t_water %}
+    {% include "core/_split.html" with title=t_stage parts=overview.stages tone="grow" %}
+    {% include "core/_split.html" with title=t_water parts=overview.water tone="water" %}
+  </div>
+</section>

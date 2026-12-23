@@ -146,6 +146,28 @@
 .gauge .grow > i > i { display: block; height: 100%; border-radius: 3px; background: var(--leaf); }
 .gauge > .num { color: var(--ink-2); font-size: 14.5px; }
 
+.overview { flex-direction: column; gap: 18px; padding: 18px; }
+.overview header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.overview h2 { font-size: 17px; }
+.split { display: flex; flex-direction: column; gap: 9px; }
+.split h3 { font-size: 14.5px; }
+.split-bar { display: flex; gap: 2px; height: 12px; }
+.split-bar i { flex: 1 1 0; min-width: 6px; }
+.split-bar i:first-child { border-radius: 4px 0 0 4px; }
+.split-bar i:last-child { border-radius: 0 4px 4px 0; }
+.split-bar i:only-child { border-radius: 4px; }
+.split ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 14px; color: var(--ink-2); }
+.split li { display: inline-flex; align-items: center; gap: 6px; }
+.split li i { width: 10px; height: 10px; border-radius: 3px; }
+.split li b { color: var(--ink); font-weight: 600; }
+/* one hue per bar, stronger as it goes up a step */
+.split.grow { --tone: var(--leaf); }
+.split.water { --tone: var(--water-bar); }
+.split i { background: var(--tone); }
+.split .s-brote, .split .s-low { background: color-mix(in srgb, var(--tone) 38%, var(--paper-2)); }
+.split .s-crecimiento, .split .s-mid { background: color-mix(in srgb, var(--tone) 58%, var(--paper-2)); }
+.split .s-flor { background: color-mix(in srgb, var(--tone) 78%, var(--paper-2)); }
+
 /* Perfil */
 .me-page .level p { margin-top: 10px; }
 .me-page .coll-art { height: 76px; place-items: center; }
@@ -171,7 +193,7 @@
 @media (width >= 900px) {
   :is(span, li).desk { display: inline-flex; }
   .hide-stuck .desk { display: inline; }
-  .find.desk, .outside { display: flex; }
+  .find.desk, .outside, .overview { display: flex; }
   section.desk { display: flex; }
   .page-top .title-row { margin-right: 6px; }
 
@@ -184,12 +206,12 @@
   .home > .h-sow { grid-column: 1 / -1; }
   .home .find { flex: 0 1 320px; }
   .home .home-spaces, .home .home-spaces:has(> :only-child) { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: minmax(0, 1fr); overflow: visible; gap: 14px; }
-  .home .home-space { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 46%; grid-template-rows: auto auto 1fr; gap: 8px 14px; min-height: 210px; padding: 16px; }
+  .home .home-space { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 54%; grid-template-rows: auto auto 1fr; gap: 8px 14px; height: 232px; padding: 16px; }
   .home .hs-open { display: contents; }
   .home .hs-text { grid-area: 1 / 1; }
   .home .hs-text h3 { padding: 0; font-family: var(--f-display); font-size: 19px; line-height: 1.2; }
   .home .hs-text h3::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
-  .home .hs-thumb { grid-area: 1 / 2 / span 3; height: 100%; max-height: 230px; padding: 0; border: 0; background: none; }
+  .home .hs-thumb { grid-area: 1 / 2 / span 3; height: auto; min-height: 0; margin: -8px -8px -8px 0; padding: 10px; border-radius: 16px; }
   .home .home-space .space-state { grid-area: 2 / 1; margin: 0; }
   .home .hs-roots { position: relative; grid-area: 3 / 1; align-self: end; justify-self: start; }
   .home .sow { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px; overflow: visible; }
@@ -198,7 +220,7 @@
 
   .plots { grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); gap: 20px; }
   .plot { padding: 20px; }
-  .plot-plan { height: clamp(260px, 44vh, 460px); background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px); background-size: 28px 28px; background-position: center; }
+  .plot-plan { height: clamp(260px, 44vh, 460px); }
   .plot footer { justify-content: flex-end; }
   .plot footer .btn { flex: 0 0 auto; }
 

@@ -1,0 +1,5 @@
+<div class="split {{ tone }}">
+  <h3>{{ title }}</h3>
+  <div class="split-bar" aria-hidden="true">{% for p in parts %}{% if p.n %}<i class="s-{{ p.step }}" style="flex-grow:{{ p.n }}" title="{{ p.label }}: {{ p.n }}"></i>{% endif %}{% endfor %}</div>
+  <ul>{% for p in parts %}{% if p.n %}<li><i class="s-{{ p.step }}" aria-hidden="true"></i>{{ p.label }} <b class="num">{{ p.n }}</b></li>{% endif %}{% endfor %}</ul>
+</div>

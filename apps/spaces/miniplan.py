@@ -21,14 +21,28 @@ def _n(v: float) -> str:
     return f"{v:.2f}".rstrip("0").rstrip(".")
 
 
-def _grid(space, w: float) -> str:
-    """A line per metre; a plot with cut corners goes without."""
+DOTS = 9  # along the longest side
+MIN_ART = 0.06  # smallest drawing, as a share of the longest side
+
+
+def _texture(space, r: float) -> str:
+    """Evenly spread dots over the ground. Lines per metre left a narrow plot
+    with a single stray one down its side; at this size nobody measures."""
     W, L = space.width_cm, space.length_cm
-    if any(z.kind == "out" for z in space.zones.all()):
-        return ""
-    d = "".join(f"M{x} 0V{_n(L)}" for x in range(100, int(W), 100))
-    d += "".join(f"M0 {y}H{_n(W)}" for y in range(100, int(L), 100))
-    return f'<path d="{d}" stroke="var(--bed-major)" stroke-width="{_n(w)}"/>' if d else ""
+    cuts = [z for z in space.zones.all() if z.kind == "out"]
+    nx, ny = (max(2, round(DOTS * side / max(W, L))) for side in (W, L))
+    d = ""
+    for i in range(nx):
+        for j in range(ny):
+            x, y = (i + 0.5) * W / nx, (j + 0.5) * L / ny
+            if not any(
+                z.x_cm <= x <= z.x_cm + z.width_cm and z.y_cm <= y <= z.y_cm + z.length_cm
+                for z in cuts
+            ):
+                d += f"M{_n(x)} {_n(y)}h0"
+    return (
+        f'<path d="{d}" stroke="var(--bed-major)" stroke-width="{_n(r)}" stroke-linecap="round"/>'
+    )
 
 
 def mini_plan_svg(space, placements) -> str:
@@ -39,7 +53,7 @@ def mini_plan_svg(space, placements) -> str:
     s = (
         f'<svg viewBox="{_n(-pad)} {_n(-pad)} {_n(W + 2 * pad)} {_n(L + 2 * pad)}"'
         ' aria-hidden="true" focusable="false">'
-    ) + ground_svg(space, big * 0.006, grid=_grid(space, big * 0.003))
+    ) + ground_svg(space, big * 0.006, grid=_texture(space, big * 0.012))
     # one drawing per species and stage; twins point at the first
     drawn: dict[tuple[str, str], str] = {}
     for pl in sorted(placements, key=lambda p: p.sx * p.sy, reverse=True):
@@ -59,7 +73,8 @@ def mini_plan_svg(space, placements) -> str:
         key = pl.plant.art_key
         if key not in SPECIES:
             continue
-        side = min(sx, sy) * 0.9
+        # a seedling or a narrow pot still shows which plant it is
+        side = max(min(sx, sy) * 0.9, big * MIN_ART)
         box = (
             f'x="{_n(pl.x_cm - side / 2)}" y="{_n(pl.y_cm - side / 2)}"'
             f' width="{_n(side)}" height="{_n(side)}"'
