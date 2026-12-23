@@ -85,6 +85,21 @@ the ground (faithful to the prototype). Rules 3, 7, 8 ignore pots.
 - Southern hemisphere: noon sun comes from the north (the top edge), so
   shadows fall toward +y and "las plantas altas van del lado sur".
 
+## Ground zones (`Space.zones`)
+
+A space stays a rectangle; zones say what covers it. Kinds: `out` (not part of
+the plot: cutting a corner makes an L), `build`, `pool`, `deck`, `path` and
+`bed` (soil again, a planter on a patio). `round` turns the rectangle into its
+inscribed ellipse. No zones means all soil, exactly as before.
+
+- `zone_at` / `is_soil`: `out` always wins, else the zone drawn last.
+- `terrain_area_m2` / `terrain_outline`: the plot without its cuts. The outline
+  and `zone_at` are ported to `sandbox.js` and pinned by a node parity test.
+- `free_soil` only counts soil; `find_free_spot` keeps a plant's whole box off
+  pools and patios.
+- Finding `no_soil` ("Sin tierra", crit): a plant centered on anything but soil.
+  A pot may stand on `deck` or `path`, so there the fix is a pot.
+
 ## Helpers
 
 - `free_soil(space)` → `FreeSoil(pct, area_m2)`: adaptive sampling grid,

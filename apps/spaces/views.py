@@ -31,7 +31,7 @@ from .timeline import (
     next_harvests,
     timeline_rows,
 )
-from .validation import HINT_DEPTH, HINT_SIDE, space_form
+from .validation import HINT_DEPTH, HINT_SIDE, SHAPE_CORNERS, corner_cut, space_form
 
 _KIND_META = {
     Space.Kind.GARDEN: {"nav": "jardin", "title": _("Jardín"), "example": GARDEN_NAME},
@@ -52,7 +52,7 @@ def space_list(request, kind, form=None, status=200, harvest_form=None):
         .annotate(plant_count=Count("placements"))
         .prefetch_related("placements__plant")
     )
-    prefetch_related_objects(spaces, "shades")
+    prefetch_related_objects(spaces, "shades", "zones")
     pairs = all_pair_specs() if spaces else []
     for s in spaces:
         s.user = request.user
@@ -69,6 +69,7 @@ def space_list(request, kind, form=None, status=200, harvest_form=None):
         "form": form or {"values": {}, "errors": {}},
         "hint_side": HINT_SIDE,
         "hint_depth": HINT_DEPTH,
+        "corners": SHAPE_CORNERS.items(),
     }
     if kind == Space.Kind.HARVEST:
         context |= _harvest_context(request, spaces, harvest_form)
@@ -242,6 +243,9 @@ def space_create(request):
             request, kind, form={"values": request.POST, "errors": errors}, status=400
         )
     space = Space.objects.create(user=request.user, kind=kind, **values)
+    corner = request.POST.get("corner")
+    if request.POST.get("shape") == "l" and corner in SHAPE_CORNERS:
+        space.zones.create(**corner_cut(corner, space.width_cm, space.length_cm))
     return redirect("sandbox", pk=space.pk)
 
 
@@ -262,7 +266,7 @@ def plant_add(request, slug):
     spaces = list(
         request.user.spaces.filter(kind=plant.kind)
         .order_by("created_at")
-        .prefetch_related("placements__plant")
+        .prefetch_related("placements__plant", "zones")
     )
     if len(spaces) == 1:
         return redirect(f"{reverse('sandbox', args=[spaces[0].pk])}?plantar={plant.slug}")

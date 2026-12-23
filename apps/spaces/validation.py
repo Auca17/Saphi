@@ -40,6 +40,28 @@ def depth_cm(raw: str) -> tuple[int | None, str | None]:
     return int(raw), None
 
 
+# the corner an L-shaped plot is missing, as seen on the plan
+SHAPE_CORNERS = {
+    "tl": _("Arriba a la izquierda"),
+    "tr": _("Arriba a la derecha"),
+    "bl": _("Abajo a la izquierda"),
+    "br": _("Abajo a la derecha"),
+}
+
+
+def corner_cut(corner: str, width: int, length: int) -> dict:
+    """The missing quarter of an L: half of each side, on the 10 cm grid.
+    The owner drags it to its real size on the plan."""
+    w, h = max(10, round(width / 20) * 10), max(10, round(length / 20) * 10)
+    return {
+        "kind": "out",
+        "x_cm": width - w if corner.endswith("r") else 0,
+        "y_cm": length - h if corner.startswith("b") else 0,
+        "width_cm": w,
+        "length_cm": h,
+    }
+
+
 def space_form(post) -> tuple[dict, dict]:
     """Validate the 'Otro espacio' form. Returns (cleaned values, errors),
     errors keyed by the form field name."""

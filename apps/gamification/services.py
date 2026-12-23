@@ -352,7 +352,7 @@ def export_data(user) -> dict:
     spaces = []
     share_links = []
     for space in user.spaces.prefetch_related(
-        "placements__plant", "placements__harvests"
+        "placements__plant", "placements__harvests", "zones"
     ).select_related("share_link"):
         link = getattr(space, "share_link", None)
         if link:
@@ -372,6 +372,16 @@ def export_data(user) -> dict:
                 "length_cm": space.length_cm,
                 "depth_cm": space.depth_cm,
                 "irrigation": space.irrigation,
+                "zones": [
+                    {
+                        "kind": z.get_kind_display(),
+                        "x_cm": z.x_cm,
+                        "y_cm": z.y_cm,
+                        "width_cm": z.width_cm,
+                        "length_cm": z.length_cm,
+                    }
+                    for z in space.zones.all()
+                ],
                 "created_at": space.created_at.isoformat(),
                 "placements": [
                     {

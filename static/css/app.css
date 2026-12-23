@@ -1159,3 +1159,25 @@ a.fday { transition: background-color .15s, transform .1s var(--ease); }
 .sbx .pl rect.grow-now { fill: var(--fp-soil); fill-opacity: calc(var(--fp-a) * 1.6); stroke-opacity: .85; }
 .grow-line { display: flex; align-items: center; gap: 6px; margin: 8px 2px 0; font-size: 14px; }
 .issue.tox-note { margin-top: 8px; }
+
+/* an L with the corner that is missing */
+.ell { display: block; width: 24px; height: 24px; margin: auto; background: currentColor; border-radius: 3px; }
+.ell-tl { clip-path: polygon(50% 0, 100% 0, 100% 100%, 0 100%, 0 50%, 50% 50%); }
+.ell-tr { clip-path: polygon(0 0, 50% 0, 50% 50%, 100% 50%, 100% 100%, 0 100%); }
+.ell-bl { clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 100%, 50% 50%, 0 50%); }
+.ell-br { clip-path: polygon(0 0, 100% 0, 100% 50%, 50% 50%, 50% 100%, 0 100%); }
+
+.ell-full { display: block; width: 24px; height: 24px; background: currentColor; border-radius: 3px; }
+/* the shape question of a new space */
+.shape-pick { border: 0; margin: 0; padding: 0; }
+.shape-pick legend { padding: 0; margin-bottom: 6px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.shape-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.shape-opts.four { grid-template-columns: repeat(4, 1fr); }
+.shape-opts label { position: relative; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; border-radius: 12px; border: 1px solid var(--line); background: var(--paper); font-size: 14px; cursor: pointer; }
+.shape-opts label i { margin: 0; color: var(--ink-3); }
+.shape-opts input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.shape-opts label:has(:checked) { border-color: var(--leaf); background: var(--good-bg); color: var(--ink); }
+.shape-opts label:has(:checked) i { color: var(--leaf); }
+.shape-opts label:has(:focus-visible) { outline: 2px solid var(--leaf); outline-offset: 2px; }
+.shape-corner { display: none; flex-direction: column; gap: 8px; }
+.shape-pick:has([value="l"]:checked) .shape-corner { display: flex; }

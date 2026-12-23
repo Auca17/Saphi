@@ -42,6 +42,9 @@ let rootsData = null; // cached /raices/ payload
 let viewMode = "top"; // "top" | "roots"
 let shades = state.shades || []; // hand-drawn shade objects (S7)
 let sunHours = state.sun_hours || {}; // placement uid -> sun under those shades
+let zones = state.zones || []; // pool, patio, cut-out corners... (drawing order)
+let selectedZone = null;
+let sunMapOn = false; // "Mapa de sol": hours of direct sun over the whole bed
 let selectedShade = null;
 let sunClock = null; // sun-path mode (S7b): the scrubbed clock hour, null when off
 
@@ -319,6 +322,58 @@ function hull(pts) {
   for (const q of p.reverse()) { while (upper.length >= 2 && cross(upper.at(-2), upper.at(-1), q) <= 0) upper.pop(); upper.push(q); }
   return lower.slice(0, -1).concat(upper.slice(0, -1));
 }
+/* The plot's edge without the corners cut off it, as closed corner lists.
+   The same math as saphi_rules/geometry.py (terrain_outline); a parity test
+   runs both. cuts: [{x, y, w, l}]. */
+function terrainOutline(W, L, cuts) {
+  const boxes = cuts.map((c) => [Math.max(0, c.x), Math.max(0, c.y), Math.min(W, c.x + c.w), Math.min(L, c.y + c.l)])
+    .filter((b) => b[0] < b[2] && b[1] < b[3]);
+  const marks = (end, a, b) => [...new Set([0, end, ...boxes.map((x) => x[a]), ...boxes.map((x) => x[b])])].sort((p, q) => p - q);
+  const xs = marks(W, 0, 2), ys = marks(L, 1, 3);
+  const inside = (i, j) => i >= 0 && j >= 0 && i < xs.length - 1 && j < ys.length - 1
+    && !boxes.some((b) => b[0] <= xs[i] && xs[i] < b[2] && b[1] <= ys[j] && ys[j] < b[3]);
+  const next = new Map();
+  for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < ys.length - 1; j++) {
+    if (!inside(i, j)) continue;
+    for (const [ni, nj, a, b] of [[i, j - 1, [i, j], [i + 1, j]], [i + 1, j, [i + 1, j], [i + 1, j + 1]],
+      [i, j + 1, [i + 1, j + 1], [i, j + 1]], [i - 1, j, [i, j + 1], [i, j]]]) {
+      if (inside(ni, nj)) continue;
+      const k = a.join();
+      if (!next.has(k)) next.set(k, []);
+      next.get(k).push(b);
+    }
+  }
+  const loops = [];
+  while (next.size) {
+    const start = [...next.keys()].map((k) => k.split(",").map(Number)).sort((a, b) => a[0] - b[0] || a[1] - b[1])[0];
+    const loop = [];
+    let at = start;
+    do {
+      loop.push(at);
+      const k = at.join(), ends = next.get(k), to = ends.pop();
+      if (!ends.length) next.delete(k);
+      at = to;
+    } while (at.join() !== start.join());
+    const n = loop.length;
+    loops.push(loop.filter((p, k) => {
+      const a = loop[(k + n - 1) % n], b = loop[(k + 1) % n];
+      return !((a[0] === p[0] && p[0] === b[0]) || (a[1] === p[1] && p[1] === b[1]));
+    }).map(([i, j]) => [xs[i], ys[j]]));
+  }
+  return loops;
+}
+/* What covers a point of the plan, like saphi_rules (zone_at): outside the
+   plot wins, else the zone drawn last. */
+function zoneAt(list, x, y) {
+  let found = null;
+  for (const z of list) {
+    if (!(z.x < x && x < z.x + z.w && z.y < y && y < z.y + z.l)) continue;
+    if (z.round && (((x - z.x) / z.w) * 2 - 1) ** 2 + (((y - z.y) / z.l) * 2 - 1) ** 2 > 1) continue;
+    if (z.kind === "out") return z;
+    found = z;
+  }
+  return found;
+}
 /* "18.5" -> "18:30": clock hours as a beginner reads them. */
 function clockLabel(h) {
   const m = Math.round(h * 60), hh = Math.floor(m / 60) % 24, mm = m % 60;
@@ -454,8 +509,7 @@ function shadeDefs(px) {
   // cloth: a fine mesh; roof: slate courses; shadows clip to the bed
   const m = 7 * px;
   return `<pattern id="shd-mesh" width="${m}" height="${m}" patternUnits="userSpaceOnUse"><rect width="${m}" height="${m}" class="shd-wash" opacity=".45"/><path d="M0 0H${m}M0 0V${m}" class="shd-line" stroke-width="${0.9 * px}"/></pattern>`
-    + `<pattern id="shd-roof" width="${9 * px}" height="${9 * px}" patternUnits="userSpaceOnUse"><rect width="${9 * px}" height="${9 * px}" class="roof-fill"/><path d="M0 ${8.5 * px}H${9 * px}" class="roof-line" stroke-width="${0.9 * px}"/></pattern>`
-    + `<clipPath id="bed-clip"><rect x="0" y="0" width="${space.w}" height="${space.l}"/></clipPath>`;
+    + `<pattern id="shd-roof" width="${9 * px}" height="${9 * px}" patternUnits="userSpaceOnUse"><rect width="${9 * px}" height="${9 * px}" class="roof-fill"/><path d="M0 ${8.5 * px}H${9 * px}" class="roof-line" stroke-width="${0.9 * px}"/></pattern>`;
 }
 
 function shadeObjectsSVG(px, scale) {
@@ -495,6 +549,159 @@ function shadeGripSVG(px) {
   const sh = selectedShade != null ? shadeById(selectedShade) : null;
   if (!sh) return "";
   return `<g class="shd-grip" data-sid="${sh.id}" transform="translate(${sh.x + sh.w} ${sh.y + sh.l})"><circle r="${22 * px}" fill="transparent"/><circle r="${7 * px}" class="shd-grip-dot" stroke-width="${1.6 * px}"/></g>`;
+}
+
+/* ---------- the ground: the plot's shape and what covers it ---------- */
+/* A space is still width x length, but a real garden is not a rectangle:
+   "fuera del terreno" cuts a corner off (an L), a pool, a patio, a path or
+   the house take soil away, a planter puts it back. Same drawing as
+   apps/spaces/ground.py, with a little texture on top. */
+const ZONE_KINDS = {
+  out: { name: "Recorte del terreno", the: "el recorte", hint: "Quitale una esquina o un pedazo: así queda en forma de L." },
+  pool: { name: "Pileta", the: "la pileta", hint: "Rectangular u ovalada, donde está de verdad.", round: true },
+  deck: { name: "Patio o losa", the: "el patio", hint: "Piso firme: ahí solo van plantas en maceta.", round: true },
+  path: { name: "Camino", the: "el camino", hint: "Por donde caminás y no plantás." },
+  build: { name: "Casa o quincho", the: "la casa", hint: "También un galpón o la cochera." },
+  bed: { name: "Cantero", the: "el cantero", hint: "Un sector con tierra y borde, para armar grupos.", round: true },
+};
+const STAGE_WORDS = { brote: "Brote", crecimiento: "Creciendo", flor: "En flor", fruto: "Madura" };
+const zoneById = (id) => zones.find((z) => z.id === id);
+const zoneSize = (z) => `${fmtM(z.w)} × ${fmtM(z.l)} m`;
+/* Can this plant live at (x, y)? A pot may stand on a patio or a path. */
+function hasGround(p, x, y) {
+  const z = zoneAt(zones, x, y);
+  return !z || z.kind === "bed" || (!!p.pot && (z.kind === "deck" || z.kind === "path"));
+}
+const plotLoops = () => terrainOutline(space.w, space.l, zones.filter((z) => z.kind === "out"));
+const plotPath = (loops) => loops.map((l) => `M${l.map((p) => p.join(" ")).join("L")}Z`).join("");
+
+function groundDefs(px) {
+  const t = 26 * px, g = (v) => (v * px).toFixed(2);
+  // a few blades of grass, a few clods: enough to say lawn or tilled soil
+  const blades = [[3, 7], [9, 20], [14, 5], [19, 14], [23, 23], [6, 14]].map(([x, y]) => `M${g(x)} ${g(y)}l${g(1.2)} ${g(-3.2)}M${g(x + 1.8)} ${g(y)}l${g(0.2)} ${g(-2.4)}`).join("");
+  const clods = [[4, 5, 1], [12, 11, 1.3], [21, 6, 0.8], [7, 19, 0.9], [18, 20, 1.2], [24, 14, 0.7]].map(([x, y, r]) => `<circle cx="${g(x)}" cy="${g(y)}" r="${g(r)}"/>`).join("");
+  return `<pattern id="gr-lawn" width="${t}" height="${t}" patternUnits="userSpaceOnUse"><rect width="${t}" height="${t}" fill="var(--grass)"/><path d="${blades}" stroke="var(--grass-2)" stroke-width="${g(0.9)}" stroke-linecap="round" fill="none"/></pattern>`
+    + `<pattern id="gr-soil" width="${t}" height="${t}" patternUnits="userSpaceOnUse"><rect width="${t}" height="${t}" fill="var(--dirt)"/><g fill="var(--dirt-2)">${clods}</g></pattern>`
+    + `<clipPath id="bed-clip"><path id="bed-clip-d" d="${plotPath(plotLoops())}" clip-rule="evenodd"/></clipPath>`;
+}
+function zoneBox(z, cls, inset, rx, attrs) {
+  const w = Math.max(z.w - 2 * inset, 0.1), l = Math.max(z.l - 2 * inset, 0.1);
+  return z.round
+    ? `<ellipse class="${cls}" cx="${z.x + z.w / 2}" cy="${z.y + z.l / 2}" rx="${w / 2}" ry="${l / 2}" ${attrs}/>`
+    : `<rect class="${cls}" x="${z.x + inset}" y="${z.y + inset}" width="${w}" height="${l}" rx="${Math.min(rx, w / 2, l / 2)}" ${attrs}/>`;
+}
+function zoneBody(z, u) {
+  if (z.kind === "pool") {
+    let d = "";
+    const rows = clamp(Math.floor(z.l / (z.w * 0.35 + 1)) + 1, 1, 4);
+    for (let i = 1; i <= rows; i++) {
+      const t = i / (rows + 1), half = z.w * 0.3 * (z.round ? Math.sqrt(Math.max(0, 1 - (2 * t - 1) ** 2)) : 1), q = half / 2;
+      d += `M${z.x + z.w / 2 - half} ${z.y + z.l * t}q${q / 2} ${-q * 0.35} ${q} 0t${q} 0t${q} 0t${q} 0`;
+    }
+    return zoneBox(z, "zn-body", 0, 3 * u, `fill="var(--paving)"`) + zoneBox(z, "", 2 * u, 2 * u, `fill="var(--water)"`)
+      + `<path class="zn-waves" d="${d}" fill="none" stroke="var(--water-2)" stroke-width="${u * 0.9}" stroke-linecap="round"/>`;
+  }
+  if (z.kind === "deck") {
+    let d = "";
+    const step = Math.max(50, z.w / 12, z.l / 12);
+    if (!z.round) {
+      for (let x = step; x < z.w - step * 0.2; x += step) d += `M${z.x + x} ${z.y}v${z.l}`;
+      for (let y = step; y < z.l - step * 0.2; y += step) d += `M${z.x} ${z.y + y}h${z.w}`;
+    }
+    return zoneBox(z, "zn-body", 0, u, `fill="var(--paving)" stroke="var(--paving-2)" stroke-width="${u * 0.7}"`) + `<path d="${d || "M0 0"}" stroke="var(--paving-2)" stroke-width="${u * 0.6}"/>`;
+  }
+  if (z.kind === "path") {
+    const tall = z.l >= z.w, long = tall ? z.l : z.w, wide = tall ? z.w : z.l;
+    const n = clamp(Math.round(long / Math.max(wide * 0.8, 1)), 1, 14);
+    let s = `<rect class="zn-body" x="${z.x}" y="${z.y}" width="${z.w}" height="${z.l}" fill="transparent"/>`;
+    for (let i = 0; i < n; i++) {
+      const mid = ((i + 0.5) / n) * long, a = wide * 0.42, b = (long / n) * 0.4;
+      const [cx, cy, rx, ry] = tall ? [z.x + wide / 2, z.y + mid, a, b] : [z.x + mid, z.y + wide / 2, b, a];
+      s += `<rect x="${cx - rx}" y="${cy - ry}" width="${2 * rx}" height="${2 * ry}" rx="${Math.min(rx, ry) * 0.5}" fill="var(--paving)" stroke="var(--paving-2)" stroke-width="${u * 0.5}"/>`;
+    }
+    return s;
+  }
+  if (z.kind === "build") {
+    const k = Math.min(z.w, z.l) / 2, x2 = z.x + z.w, y2 = z.y + z.l, ax = z.x + k, ay = z.y + k, bx = x2 - k, by = y2 - k;
+    return zoneBox(z, "zn-body", 0, u, `fill="var(--roof)" stroke="var(--roof-2)" stroke-width="${u}"`)
+      + `<path d="M${z.x} ${z.y}L${ax} ${ay}M${x2} ${y2}L${bx} ${by}M${ax} ${ay}L${bx} ${by}M${z.x} ${y2}L${ax} ${by}M${x2} ${z.y}L${bx} ${ay}" fill="none" stroke="var(--roof-2)" stroke-width="${u * 0.8}"/>`;
+  }
+  if (z.kind === "bed") return zoneBox(z, "zn-body", u, 3 * u, `fill="url(#gr-soil)" stroke="var(--brick)" stroke-width="${2 * u}"`);
+  // cut off the plot: nothing there but a place to grab it
+  return `<rect class="zn-body zn-cut" x="${z.x}" y="${z.y}" width="${z.w}" height="${z.l}" stroke-width="${u * 0.7}" stroke-dasharray="${3 * u} ${3 * u}"/>`;
+}
+function groundSVG(px, scale) {
+  const u = 1.5 * px, loops = plotLoops(), d = plotPath(loops);
+  const whole = `x="0" y="0" width="${space.w}" height="${space.l}"`;
+  let s = "";
+  const zone = (z) => {
+    const k = ZONE_KINDS[z.kind];
+    let g = `<g class="zn zn-${z.kind}${selectedZone === z.id ? " on" : ""}" data-zid="${z.id}" tabindex="0" role="button" aria-label="${k.name} de ${fmtM(z.w)} por ${fmtM(z.l)} metros. Enter para editar, flechas para mover">${zoneBody(z, u)}`;
+    if (selectedZone === z.id) g += zoneBox(z, "zn-sel", -2 * px, 4 * px, `fill="none" stroke-width="${2 * px}"`);
+    if (z.kind !== "bed" && z.kind !== "path" && k.name.length * 5.8 < z.w * scale - 8 && z.l * scale > 26
+      && (z.kind !== "out" || !under(z).length)) {
+      g += `<text class="zn-tag" x="${z.x + z.w / 2}" y="${z.y + z.l - 8 * px}" font-size="${10 * px}" stroke-width="${3 * px}" text-anchor="middle">${z.kind === "out" ? "Fuera del terreno" : k.name}</text>`;
+    }
+    return g + `</g>`;
+  };
+  s += zones.filter((z) => z.kind === "out").map(zone).join("");
+  s += `<path d="${d}" fill-rule="evenodd" fill="url(#${space.kind === "garden" ? "gr-lawn" : "gr-soil"})"/>`;
+  s += `<g clip-path="url(#bed-clip)">`;
+  if (space.cell * scale >= 5) s += `<rect ${whole} fill="url(#gn)"/>`;
+  s += `<rect ${whole} fill="url(#gM)"/>`;
+  s += zones.filter((z) => z.kind !== "out").map(zone).join("") + `</g>`;
+  // the brick edge: mortar under a dashed line of bricks, a post per corner
+  s += `<g class="plot-edge"><path d="${d}" fill="none" stroke="var(--mortar)" stroke-width="${4 * u}" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="var(--brick)" stroke-width="${3 * u}" stroke-dasharray="${5 * u} ${u}"/>`;
+  for (const [x, y] of loops.flat()) s += `<rect x="${x - 2.75 * u}" y="${y - 2.75 * u}" width="${5.5 * u}" height="${5.5 * u}" rx="${u}" fill="var(--post)" stroke="var(--mortar)" stroke-width="${u * 0.5}"/>`;
+  return s + `</g>`;
+}
+function zoneGripSVG(px) {
+  const z = selectedZone != null ? zoneById(selectedZone) : null;
+  if (!z) return "";
+  return `<g class="shd-grip zn-grip" data-zid="${z.id}" transform="translate(${z.x + z.w} ${z.y + z.l})"><circle r="${22 * px}" fill="transparent"/><circle r="${7 * px}" class="shd-grip-dot" stroke-width="${1.6 * px}"/></g>`;
+}
+
+/* ---------- sun map: hours of direct sun over the whole bed ---------- */
+/* Walls, roofs, trees and shade cloths drawn on the plan, plus the plants
+   taller than a person, hour by hour with the plan's own sun. Three bands,
+   the same words as the plant cards. */
+const SUN_BANDS = [["full", 6, "Sol pleno", "6 h o más"], ["partial", 3, "Media sombra", "3 a 6 h"], ["shade", 0, "Sombra", "menos de 3 h"]];
+function sunCasters() {
+  return [...shades, ...space.plants.filter((p) => p.h >= 150).map((p) => ({ kind: "tree", x: p.x - p.sx / 2, y: p.y - p.sy / 2, w: p.sx, l: p.sy, h: p.h }))];
+}
+function sunMapSVG(px) {
+  const cell = Math.max(space.w, space.l) / 30, ori = space.orientation_deg || 0;
+  const things = sunCasters(), hours = [];
+  for (let h = 4; h < 23; h++) {
+    const { elev, az } = sunAtClock(h + 0.5);
+    if (elev > 0.5) hours.push({ h, sh: things.filter((o) => o.kind !== "cloth" && o.h > 0).map((o) => [o, shadowVector(o.h, elev, az, ori)]) });
+  }
+  const cloths = things.filter((o) => o.kind === "cloth");
+  const d = { full: "", partial: "", shade: "" };
+  for (let y = 0; y < space.l; y += cell) for (let x = 0; x < space.w; x += cell) {
+    const cx = x + cell / 2, cy = y + cell / 2;
+    let sun = 0;
+    for (const { h, sh } of hours) {
+      let f = sh.some(([o, v]) => inShadow(o, cx, cy, v[0], v[1])) ? 0 : 1;
+      for (const o of cloths) if (f && h >= o.from && h < o.to && cx >= o.x && cx <= o.x + o.w && cy >= o.y && cy <= o.y + o.l) f *= 1 - o.pct / 100;
+      sun += f;
+    }
+    d[SUN_BANDS.find((b) => sun >= b[1])[0]] += `M${x.toFixed(1)} ${y.toFixed(1)}h${cell.toFixed(1)}v${cell.toFixed(1)}h${(-cell).toFixed(1)}z`;
+  }
+  return `<g class="sun-map" clip-path="url(#bed-clip)"><filter id="sm-blur"><feGaussianBlur stdDeviation="${(cell * 0.7).toFixed(2)}"/></filter><g filter="url(#sm-blur)">${SUN_BANDS.map(([k]) => `<path class="sm-${k}" d="${d[k]}"/>`).join("")}</g></g>`;
+}
+function sunMapHTML() {
+  if (!sunMapOn) return "";
+  return `<section class="sun-legend glass" aria-label="Mapa de sol"><div class="sp-head"><h2>Mapa de sol</h2><button class="icon-btn" data-act="sun-map" aria-label="Cerrar el mapa de sol">${icon("x")}</button></div>
+    <ul>${SUN_BANDS.map(([k, , name, hrs]) => `<li><i class="sm-${k}"></i><b>${name}</b><span>${hrs}</span></li>`).join("")}</ul>
+    ${sunCasters().length ? `<p class="hint">Horas de sol directo por día ${state.sun.season_label}, según las paredes, techos, árboles y plantas altas de tu plano.</p>`
+      : `<p class="hint">Todavía no hay nada que dé sombra en el plano. Si tenés una medianera o un árbol cerca, dibujalos.</p><button class="chip shd-add" data-act="shade-new">${icon("plus", "sm")}Agregar una sombra</button>`}</section>`;
+}
+function setSunMap(on) {
+  sunMapOn = on;
+  if (on) { viewMode = "top"; quitSunMode(); }
+  drawSpace({ keepSheet: true });
+  const b = $("#sunmap-btn"); if (b) b.setAttribute("aria-pressed", on);
 }
 
 /* ---------- sun path (S7b): the shade sweeps across the bed ---------- */
@@ -622,6 +829,7 @@ function playSun() {
 function startSunPath() {
   closeSheet(true);
   if (viewMode !== "top") viewMode = "top";
+  sunMapOn = false; $("#sunmap-btn")?.setAttribute("aria-pressed", "false");
   sunClock = SUNRISE;
   drawSpace();
   $(".sun-player")?.scrollIntoView({ block: "nearest", behavior: reduceMotion() ? "auto" : "smooth" });
@@ -728,9 +936,14 @@ function applyResponse(res) {
   }
   if (res.stats) stats = res.stats;
   if (res.sun_hours) sunHours = res.sun_hours;
+  if (res.zones) zones = res.zones; // resizing the space moves them
   if (res.shade) {
     const i = shades.findIndex((x) => x.id === res.shade.id);
     if (i >= 0) shades[i] = res.shade; else shades.push(res.shade);
+  }
+  if (res.zone) {
+    const i = zones.findIndex((x) => x.id === res.zone.id);
+    if (i >= 0) zones[i] = res.zone; else zones.push(res.zone);
   }
   if (res.space) Object.assign(space, res.space);
   if (res.placement) {
@@ -821,6 +1034,32 @@ async function undo() {
       } catch (e) { restore(e); }
     });
     toast("Sombra recuperada");
+  } else if (h.t === "zone-patch") {
+    const z = zoneById(h.id); if (!z) return;
+    const after = { ...z };
+    await fail(async () => {
+      try {
+        Object.assign(z, h.before);
+        applyResponse(await api(`/zonas/${h.id}/`, "PATCH", h.before));
+      } catch (e) { Object.assign(z, after); restore(e); }
+    });
+    toast("Cambio deshecho");
+  } else if (h.t === "zone-created") {
+    await fail(async () => {
+      try {
+        const res = await api(`/zonas/${h.id}/`, "DELETE");
+        zones = zones.filter((x) => x.id !== h.id);
+        if (selectedZone === h.id) { selectedZone = null; closeSheet(true); }
+        applyResponse(res);
+      } catch (e) { restore(e); }
+    });
+    toast("El terreno quedó como antes");
+  } else if (h.t === "zone-removed") {
+    const { id, ...z } = h.data;
+    await fail(async () => {
+      try { applyResponse(await api(`/zonas/`, "POST", z)); } catch (e) { restore(e); }
+    });
+    toast(`Volvió ${ZONE_KINDS[z.kind].the}`);
   }
 }
 function updateUndoBtn() { const b = $("#undo-btn"); if (b) b.disabled = !history.length; }
@@ -889,7 +1128,7 @@ function sandboxSVG(scale) {
   const vbW = B.x1 - B.x0 + pad.l + pad.r, vbH = B.y1 - B.y0 + pad.t + pad.b;
   const px = 1 / scale;
   const showMinor = space.cell * scale >= 5;
-  let s = `<svg xmlns="http://www.w3.org/2000/svg"${ring ? ` class="sun-on"` : ""} viewBox="${B.x0 - pad.l} ${B.y0 - pad.t} ${vbW} ${vbH}" width="${Math.round(vbW * scale)}" height="${Math.round(vbH * scale)}" role="group" aria-label="${esc(space.name)}, ${fmtM(W)} por ${fmtM(L)} metros, ${space.plants.length} plantas">`;
+  let s = `<svg xmlns="http://www.w3.org/2000/svg" class="${ring ? "sun-on " : ""}${space.kind === "garden" ? "on-lawn " : ""}${sunMapOn ? "on-sun" : ""}" viewBox="${B.x0 - pad.l} ${B.y0 - pad.t} ${vbW} ${vbH}" width="${Math.round(vbW * scale)}" height="${Math.round(vbH * scale)}" role="group" aria-label="${esc(space.name)}, ${fmtM(W)} por ${fmtM(L)} metros, ${space.plants.length} plantas">`;
   s += `<defs>`;
   if (showMinor) s += `<pattern id="gn" width="${space.cell}" height="${space.cell}" patternUnits="userSpaceOnUse"><path d="M${space.cell} 0H0V${space.cell}" fill="none" stroke="var(--bed-line)" stroke-width="${px}"/></pattern>`;
   s += `<pattern id="gM" width="100" height="100" patternUnits="userSpaceOnUse"><path d="M100 0H0V100" fill="none" stroke="var(--bed-major)" stroke-width="${px}"/></pattern>`;
@@ -899,15 +1138,13 @@ function sandboxSVG(scale) {
   }
   s += issueZoneClips();
   s += shadeDefs(px);
+  s += groundDefs(px);
   // a soft contact shadow under every plant drawing (S5): one gradient,
   // offset down-right like the light on the canopies (upper left)
   s += `<radialGradient id="pl-cast"><stop offset="0" stop-color="#000" stop-opacity=".5"/><stop offset=".62" stop-color="#000" stop-opacity=".2"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>`;
   s += `</defs>`;
-  const rr = 8 * px;
-  s += `<rect x="0" y="0" width="${W}" height="${L}" rx="${rr}" fill="var(--bed)"/>`;
-  if (showMinor) s += `<rect x="0" y="0" width="${W}" height="${L}" rx="${rr}" fill="url(#gn)"/>`;
-  s += `<rect x="0" y="0" width="${W}" height="${L}" rx="${rr}" fill="url(#gM)"/>`;
-  s += `<rect x="0" y="0" width="${W}" height="${L}" rx="${rr}" fill="none" stroke="var(--bed-edge)" stroke-width="${1.5 * px}"/>`;
+  s += `<g id="ground">${groundSVG(px, scale)}</g>`;
+  if (sunMapOn) s += sunMapSVG(px);
   const fs = 10 * px;
   // round-metre steps that never collide (S2): 44 px across, 28 px down
   const stepM = rulerStep(scale, 44);
@@ -974,7 +1211,7 @@ function sandboxSVG(scale) {
     const pin = p.sx > real.sx + 0.01 || p.sy > real.sy + 0.01;
     const c = cat(p);
     const flag = flags[p.uid];
-    s += `<g class="pl${settling && settleUid === p.uid ? " settle" : ""}${shelters(real) ? " canopy" : ""}" data-uid="${p.uid}" transform="translate(${p.x} ${p.y})" tabindex="0" role="button" aria-label="${esc(c.name)}, ${real.sx} por ${real.sy} cm${p.pot ? `, en maceta de ${p.pot} cm` : ""}${flag ? ", necesita atención" : ""}"><g class="pl-b"${settling && settleUid === p.uid ? ` style="animation-delay:${(-settleAge).toFixed(0)}ms"` : ""}>`;
+    s += `<g class="pl${settling && settleUid === p.uid ? " settle" : ""}${shelters(real) ? " canopy" : ""}${real.h >= 250 ? " big" : ""}" data-uid="${p.uid}" transform="translate(${p.x} ${p.y})" tabindex="0" role="button" aria-label="${esc(c.name)}, ${real.sx} por ${real.sy} cm${p.pot ? `, en maceta de ${p.pot} cm` : ""}${flag ? ", necesita atención" : ""}"><g class="pl-b"${settling && settleUid === p.uid ? ` style="animation-delay:${(-settleAge).toFixed(0)}ms"` : ""}>`;
     if (p.pot) {
       const R = p.pot / 2, rim = Math.max(3 * px, Math.min(p.pot * 0.09, 6 * px));
       s += `<circle cy="${2 * px}" r="${R + px}" fill="#000" fill-opacity=".16"/>`;
@@ -1107,7 +1344,7 @@ function sandboxSVG(scale) {
   s += `</g>`;
   if (prefs.showShadows && sunClock == null) s += `<g class="sun-tags">${sunHourTags(px)}</g>`;
   if (sunClock != null) s += sunPathSVG(px, B, scale);
-  s += shadeGripSVG(px);
+  s += shadeGripSVG(px) + zoneGripSVG(px);
   return s + `</svg>`;
 }
 
@@ -1455,7 +1692,7 @@ function drawInfo() {
   const n = stats.problem_count;
   const prev = shownStats;
   shownStats = { pct: stats.free_soil_pct, n };
-  info.innerHTML = `${viewMode === "top" ? sunPlayerHTML() : ""}<div class="stats glass">
+  info.innerHTML = `${viewMode === "top" ? sunPlayerHTML() + sunMapHTML() : ""}<div class="stats glass">
     <div class="stat"><span class="label">Suelo libre</span><span class="value num" id="st-pct">${stats.free_soil_pct}%</span><span class="sub num">${fmt1(stats.free_soil_m2)} m²</span></div>
     <button class="stat" data-act="issues"><span class="label">${icon("alert", "sm")} Para revisar</span><span class="value num" id="st-n" style="color:${n ? "var(--warn)" : "var(--good)"}">${n}</span><span class="sub">${n ? "Tocá para verlas" : "Todo en orden"}</span></button>
   </div>
@@ -1517,6 +1754,8 @@ function bindSandbox(svg) {
     drag.vx = bx == null ? drag.nx : bx; drag.vy = by == null ? drag.ny : by;
     drag.g.setAttribute("transform", `translate(${drag.vx} ${drag.vy})`);
     drag.ring.setAttribute("transform", `translate(${drag.vx} ${drag.vy})`);
+    // over the pool or the patio the outline says so before it lands
+    drag.ring.classList.toggle("no-ground", !hasGround(p, drag.nx, drag.ny));
   });
   const commit = (d) => {
     holding = false;
@@ -1592,6 +1831,28 @@ function bindSandbox(svg) {
     ghost.setAttribute("transform", `translate(${nx} ${ny})`);
   });
   svg.addEventListener("pointerleave", dropGhost);
+  // a mouse resting on a plant reads what it is without opening it
+  let tip = null, tipUid = null;
+  const dropTip = () => { tip?.remove(); tip = null; tipUid = null; };
+  svg.addEventListener("pointermove", (e) => {
+    const g = e.pointerType === "mouse" && !drag && e.target.closest(".pl");
+    if (!g) { dropTip(); return; }
+    if (tipUid === g.dataset.uid) return;
+    dropTip();
+    const p = plantByUid(+g.dataset.uid); if (!p) return;
+    tipUid = g.dataset.uid;
+    const n = issues.filter((i) => i.sev !== "good" && (i.a === p.uid || i.b === p.uid)).length;
+    tip = document.createElement("div");
+    tip.className = "pl-tip";
+    tip.setAttribute("aria-hidden", "true");
+    tip.innerHTML = `<b>${esc(cat(p).name)}</b>${p.count > 1 ? `<span>${p.count} plantas · </span>` : ""}<span>${STAGE_WORDS[p.stage] || ""}</span>${n ? `<div class="warn">${n === 1 ? "1 cosa para revisar" : `${n} cosas para revisar`}</div>` : ""}`;
+    const box = g.querySelector(".body, .pin").getBoundingClientRect(), host = $("#stage").getBoundingClientRect();
+    tip.style.left = `${box.left + box.width / 2 - host.left}px`;
+    tip.style.top = `${Math.max(box.top - host.top, 64)}px`;
+    $("#stage").appendChild(tip);
+  });
+  svg.addEventListener("pointerleave", dropTip);
+  svg.addEventListener("pointerdown", dropTip);
   svg.addEventListener("click", (e) => {
     const p = sel();
     if (!p || e.target.closest(".pl")) return;
@@ -1671,6 +1932,79 @@ function bindSandbox(svg) {
     e.preventDefault();
     const r = shadeRect(sh, mv[0] * space.cell, mv[1] * space.cell, "move", space.w, space.l, space.cell, isSolid(sh) ? SHADE_MARGIN : 0);
     if (r.x !== sh.x || r.y !== sh.y) saveShade(sh, { x: r.x, y: r.y });
+  });
+  bindZones(svg, toCm, () => !!drag || !!sdrag || !!sel());
+}
+
+/* The ground's own gestures: drag a zone to move it, its corner grip to
+   resize it, tap it to edit. Plants and shades sit above and win; the ground
+   layer alone is redrawn while dragging. */
+function bindZones(svg, toCm, busy) {
+  let zd = null;
+  const px = () => 1 / svg.getScreenCTM().a;
+  svg.addEventListener("pointerdown", (e) => {
+    const hit = e.target.closest(".zn-grip, .zn"); if (!hit || busy()) return;
+    const z = zoneById(+hit.dataset.zid); if (!z) return;
+    const at = toCm(e);
+    zd = { z, from: { ...z }, mode: hit.classList.contains("zn-grip") ? "size" : "move", ax: at.x, ay: at.y, cx: e.clientX, cy: e.clientY, moved: false };
+    svg.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  });
+  svg.addEventListener("pointermove", (e) => {
+    if (!zd || (!zd.moved && Math.hypot(e.clientX - zd.cx, e.clientY - zd.cy) < 4)) return;
+    if (!zd.moved) { zd.moved = true; svg.classList.add("dragging"); }
+    const at = toCm(e);
+    const r = shadeRect(zd.from, at.x - zd.ax, at.y - zd.ay, zd.mode, space.w, space.l, space.cell);
+    if (["x", "y", "w", "l"].every((k) => r[k] === zd.z[k])) return;
+    Object.assign(zd.z, r);
+    svg.querySelector("#ground").innerHTML = groundSVG(px(), 1 / px());
+    svg.querySelector("#bed-clip-d").setAttribute("d", plotPath(plotLoops()));
+    svg.querySelector(".zn-grip")?.setAttribute("transform", `translate(${r.x + r.w} ${r.y + r.l})`);
+  });
+  const end = (e) => {
+    if (!zd) return;
+    const d = zd; zd = null;
+    svg.classList.remove("dragging");
+    const { x, y, w, l } = d.z;
+    Object.assign(d.z, d.from);
+    if (e.type === "pointercancel") { drawSpace({ keepSheet: true }); return; }
+    if (!d.moved) { openZone(d.z.id); return; }
+    saveZone(d.z, { x, y, w, l });
+  };
+  svg.addEventListener("pointerup", end);
+  svg.addEventListener("pointercancel", end);
+  svg.addEventListener("keydown", (e) => {
+    const g = e.target.closest(".zn"); if (!g) return;
+    const z = zoneById(+g.dataset.zid); if (!z) return;
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openZone(z.id); return; }
+    const mv = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (!mv) return;
+    e.preventDefault();
+    const r = shadeRect(z, mv[0] * space.cell, mv[1] * space.cell, "move", space.w, space.l, space.cell);
+    if (r.x !== z.x || r.y !== z.y) saveZone(z, { x: r.x, y: r.y });
+  });
+}
+
+/* One ground edit: optimistic redraw, undo entry, PATCH; a lost signal
+   puts the zone back. */
+function saveZone(z, patch) {
+  if (Object.keys(patch).every((k) => patch[k] === z[k])) { drawSpace({ keepSheet: true }); return; }
+  if (offline()) { blockEdit(); return; }
+  const before = { x: z.x, y: z.y, w: z.w, l: z.l, round: z.round };
+  history.push({ t: "zone-patch", id: z.id, before });
+  updateUndoBtn();
+  Object.assign(z, patch);
+  drawSpace({ keepSheet: true });
+  fail(async () => {
+    try {
+      applyResponse(await api(`/zonas/${z.id}/`, "PATCH", patch));
+      refreshZoneSheet(z.id);
+    } catch (e) {
+      Object.assign(z, before);
+      history.pop();
+      updateUndoBtn();
+      throw e;
+    }
   });
 }
 
@@ -2002,6 +2336,7 @@ function openCatalog() {
     <div class="sh-head"><div class="grow"><h2>Agregar una planta</h2><p class="muted">En ${esc(space.name)}. Los tamaños son de planta adulta.</p></div><button class="icon-btn" data-act="close" aria-label="Cerrar">${icon("x")}</button></div>
     <label class="search">${icon("search", "sm")}<input id="cat-search" type="search" placeholder="Buscá ${space.kind === "garden" ? "ornamentales" : "cultivos"}" aria-label="Buscar plantas" autocomplete="off"></label>
     <button class="row shd-kind shd-cta glass" data-act="shade-new"><span class="shd-swatch shd-wall" aria-hidden="true"></span><span class="grow"><b>Agregar una sombra</b><span>¿Una pared, un techo, el árbol del vecino o una media sombra le tapan el sol?</span></span>${icon("chev", "sm go")}</button>
+    <button class="row shd-kind shd-cta glass" data-act="ground"><span class="zn-swatch zn-pool" aria-hidden="true"></span><span class="grow"><b>Darle forma al terreno</b><span>¿Es en L? ¿Hay una pileta, un patio, un camino? Ubicalos en el plano.</span></span>${icon("chev", "sm go")}</button>
     <div class="panel" id="cat-list" style="padding:0">${list("")}</div>`);
   $("#cat-search").addEventListener("input", (e) => { $("#cat-list").innerHTML = list(e.target.value.trim()); });
 }
@@ -2146,6 +2481,81 @@ function openShadeKinds() {
     <p class="faint" style="font-size:12px">Saphi sigue al sol de tu zona hora por hora, suma las horas que le llegan a cada planta y te avisa si no le alcanzan.</p>`);
 }
 
+/* ---------- ground sheets: the plot's shape, pool, patio... ---------- */
+const zoneSwatch = (kind) => `<span class="zn-swatch zn-${kind}" aria-hidden="true"></span>`;
+function openGround() {
+  openSheet(`
+    <div class="sh-head"><div class="grow"><h2>La forma de tu terreno</h2><p class="muted">${esc(space.name)} mide ${fmtM(space.w)} × ${fmtM(space.l)} m. Sumá lo que tenga y ubicalo en el plano.</p></div><button class="icon-btn" data-act="close" aria-label="Cerrar">${icon("x")}</button></div>
+    ${zones.length ? `<div class="section"><h2>En tu plano</h2><div class="panel glass" style="padding:0 6px">${zones.map((z) => `<button class="row shd-kind" data-act="zone-open" data-zid="${z.id}">${zoneSwatch(z.kind)}<span class="grow"><b>${ZONE_KINDS[z.kind].name}</b><span>${zoneSize(z)}</span></span>${icon("chev", "sm go")}</button>`).join("")}</div></div>` : ""}
+    <div class="section"><h2>Agregar</h2><div class="panel glass" style="padding:0 6px">
+      ${Object.entries(ZONE_KINDS).map(([kind, k]) => `<button class="row shd-kind" data-act="zone-add" data-kind="${kind}">${zoneSwatch(kind)}<span class="grow"><b>${kind === "out" ? "Recortar una esquina (forma de L)" : k.name}</b><span>${k.hint}</span></span>${icon("plus", "sm")}</button>`).join("")}
+    </div></div>`);
+}
+/* Where a new zone starts: a corner for the cut, the back for the house,
+   the front for the patio, the middle for the rest. */
+function newZoneRect(kind) {
+  const c = Math.max(space.cell, 10), W = space.w, L = space.l;
+  const part = (v, k) => clamp(Math.round((v * k) / c) * c, c, v);
+  const box = (w, l, x, y) => ({ x: clamp(Math.round(x / c) * c, 0, W - w), y: clamp(Math.round(y / c) * c, 0, L - l), w, l });
+  if (kind === "out") {
+    // the first corner nothing is planted in, clockwise from the top right
+    const w = part(W, 0.5), l = part(L, 0.5);
+    const spots = [[W - w, 0], [W - w, L - l], [0, L - l], [0, 0]].map(([x, y]) => ({ x, y, w, l }));
+    const clear = (r) => !zones.some((z) => z.x < r.x + r.w && z.x + z.w > r.x && z.y < r.y + r.l && z.y + z.l > r.y) && !under(r).length;
+    return spots.find(clear) || spots[0];
+  }
+  if (kind === "build") return box(W, part(L, 0.25), 0, 0);
+  if (kind === "deck") return box(W, part(L, 0.2), 0, L);
+  if (kind === "path") { const w = Math.min(part(W, 0.2), 80 > c ? Math.round(80 / c) * c : c); return box(w, L, (W - w) / 2, 0); }
+  const w = part(W, 0.4), l = part(L, 0.3);
+  return box(w, l, (W - w) / 2, (L - l) / 2);
+}
+function zonePlantsHTML(z) {
+  const list = z.kind === "bed" ? [] : space.plants.filter((p) => zoneAt(zones, p.x, p.y)?.id === z.id && !hasGround(p, p.x, p.y));
+  if (!list.length) return "";
+  return `<h2>${list.length === 1 ? "Una planta quedó encima" : `${list.length} plantas quedaron encima`}</h2><div class="panel glass" style="padding:0 6px">${list.map((p) => `<button class="row shd-plant" data-act="jump" data-uid="${p.uid}"><span class="swatch" style="--c:${cat(p).color}"></span><span class="grow"><b>${esc(cat(p).name)}</b><span>Arrastrala hasta donde haya tierra</span></span>${icon("chev", "sm go")}</button>`).join("")}</div>`;
+}
+const ZONE_FIELDS = [["w", "Ancho (m)"], ["l", "Largo (m)"], ["x", "Desde la izquierda (m)"], ["y", "Desde arriba (m)"]];
+function openZone(id) {
+  const z = zoneById(id); if (!z) return;
+  selectedZone = id; selectedShade = null; selected = null;
+  viewMode = "top";
+  const k = ZONE_KINDS[z.kind];
+  const corners = z.kind !== "out" ? "" : `<div class="section"><h2>¿Qué esquina falta?</h2><div class="seg glass zn-corners" role="group" aria-label="Esquina que falta">${[["tl", "Arriba a la izquierda"], ["tr", "Arriba a la derecha"], ["bl", "Abajo a la izquierda"], ["br", "Abajo a la derecha"]].map(([c, l]) => `<button data-act="zone-corner" data-zid="${id}" data-v="${c}" aria-label="${l}"><i class="ell ell-${c}"></i></button>`).join("")}</div></div>`;
+  const shape = !k.round ? "" : `<div class="section"><h2>Forma</h2><div class="seg glass" role="group" aria-label="Forma" style="grid-template-columns:1fr 1fr">${[[0, "Rectangular"], [1, "Ovalada"]].map(([v, l]) => `<button data-act="zone-round" data-zid="${id}" data-v="${v}" aria-pressed="${!!z.round === !!v}">${l}</button>`).join("")}</div></div>`;
+  openSheet(`
+    <div class="sh-head">${zoneSwatch(z.kind)}<div class="grow"><h2>${k.name}</h2><p class="muted" id="zn-sum">${zoneSize(z)}</p></div><button class="icon-btn" data-act="close" aria-label="Cerrar">${icon("x")}</button></div>
+    ${corners}${shape}
+    <div class="section"><h2>Medidas</h2><div class="form zn-form">${ZONE_FIELDS.map(([f, l]) => `<div class="field"><label for="zn-${f}">${l}</label><input id="zn-${f}" data-zf="${f}" data-zid="${id}" inputmode="decimal" value="${dec(z[f] / 100)}"></div>`).join("")}</div></div>
+    <div class="section" id="zn-plants">${zonePlantsHTML(z)}</div>
+    ${z.kind === "build" ? `<button class="btn" data-act="zone-shade" data-zid="${id}">${icon("sun", "sm")}Contar también su sombra</button>` : ""}
+    <p class="how-to">${icon("info", "sm")}<span>${z.kind === "out" ? "Arrastralo hasta el pedazo que le falta a tu terreno y tirá del punto para darle su tamaño." : "Arrastrala en el plano hasta donde está. Tirá del punto de la esquina para darle su tamaño."}</span></p>
+    <div class="actions">
+      <button class="btn icon danger" data-act="zone-remove" data-zid="${id}" aria-label="Quitar ${k.the}">${icon("trash")}</button>
+      <button class="btn primary" data-act="close">Listo</button>
+    </div>`, () => { selectedZone = null; drawSpace({ keepSheet: true }); });
+  drawSpace({ keepSheet: true });
+}
+function refreshZoneSheet(id) {
+  const z = zoneById(id);
+  if (!z || selectedZone !== id || !$("#zn-sum")) return;
+  $("#zn-sum").textContent = zoneSize(z);
+  $("#zn-plants").innerHTML = zonePlantsHTML(z);
+  for (const [f] of ZONE_FIELDS) { const i = $(`#zn-${f}`); if (i && i !== document.activeElement) i.value = dec(z[f] / 100); }
+  sheetBody.querySelectorAll('[data-act="zone-round"]').forEach((b) => b.setAttribute("aria-pressed", !!+b.dataset.v === !!z.round));
+}
+/* Typed measures: held inside the space, so any number gives a valid zone. */
+document.addEventListener("change", (e) => {
+  const f = e.target.dataset?.zf; if (!f) return;
+  const z = zoneById(+e.target.dataset.zid); if (!z) return;
+  const v = Math.round(Number(e.target.value.trim().replace(",", ".")) * 100);
+  const side = f === "w" || f === "x" ? ["x", "w", space.w] : ["y", "l", space.l];
+  if (!Number.isFinite(v)) { e.target.value = dec(z[f] / 100); return; }
+  const next = f === side[1] ? { [f]: clamp(v, 10, side[2] - z[side[0]]) } : { [f]: clamp(v, 0, side[2] - z[side[1]]) };
+  e.target.value = dec(next[f] / 100);
+  if (next[f] !== z[f]) saveZone(z, next);
+});
+
 /* Which edge of the plan faces the midday sun (north in Mendoza, south
    north of the equator, turned by the space's orientation). */
 function sunnyEdge() {
@@ -2231,6 +2641,7 @@ function openDetails() {
       <div class="kv"><span>Profundidad</span><span class="mono">${space.depth ? `${space.depth} cm` : "Sin dato"}</span></div>
     </div>
     ${sizeFormHTML()}
+    <button class="row shd-kind shd-cta glass" data-act="ground">${zoneSwatch("pool")}<span class="grow"><b>Forma del terreno</b><span>${zones.length ? zones.map((z) => ZONE_KINDS[z.kind].name).filter((n, i, a) => a.indexOf(n) === i).join(", ") : "En L, con pileta, patio, camino o casa"}</span></span>${icon("chev", "sm go")}</button>
     <div class="disc" id="sun-disc">
       <button class="disc-btn" data-act="disc-toggle" aria-expanded="false" aria-controls="sun-body">Ver sombras${icon("chev", "sm")}</button>
       <div class="disc-body" id="sun-body"><div>
@@ -2302,7 +2713,7 @@ const plantIn = (uid) => {
 };
 
 /* data-act values that write to the server — all blocked while offline. */
-const MUTATING = new Set(["place", "irrigation", "pot-on", "pot-mode", "dup", "remove", "shade-add", "shade-hours", "shade-height", "shade-pct", "shade-remove"]);
+const MUTATING = new Set(["place", "irrigation", "pot-on", "pot-mode", "dup", "remove", "shade-add", "shade-hours", "shade-height", "shade-pct", "shade-remove", "zone-add", "zone-corner", "zone-round", "zone-remove", "zone-shade"]);
 
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-act]"); if (!b) return;
@@ -2317,6 +2728,57 @@ document.addEventListener("click", (e) => {
       break;
     }
     case "issues": openIssues(); break;
+    case "ground": openGround(); break;
+    case "sun-map": setSunMap(!sunMapOn); break;
+    case "zone-open": openZone(+b.dataset.zid); break;
+    case "zone-add": {
+      const kind = b.dataset.kind, k = ZONE_KINDS[kind];
+      if (!k) break;
+      fail(async () => {
+        const res = await api(`/zonas/`, "POST", { kind, ...newZoneRect(kind), round: false });
+        viewMode = "top";
+        applyResponse(res);
+        history.push({ t: "zone-created", id: res.zone.id }); updateUndoBtn();
+        closeSheet(true);
+        openZone(res.zone.id);
+        toast(kind === "out" ? "Tu terreno ya no es un rectángulo. Ajustá el recorte." : `${k.name} en el plano. Llevá su dibujo hasta donde está.`);
+      });
+      break;
+    }
+    case "zone-corner": {
+      const z = zoneById(+b.dataset.zid); if (!z) break;
+      saveZone(z, { x: b.dataset.v[1] === "r" ? space.w - z.w : 0, y: b.dataset.v[0] === "b" ? space.l - z.l : 0 });
+      break;
+    }
+    case "zone-round": {
+      const z = zoneById(+b.dataset.zid);
+      if (z) saveZone(z, { round: b.dataset.v === "1" });
+      break;
+    }
+    case "zone-remove": {
+      const z = zoneById(+b.dataset.zid); if (!z) break;
+      fail(async () => {
+        const res = await api(`/zonas/${z.id}/`, "DELETE");
+        history.push({ t: "zone-removed", data: { ...z } }); updateUndoBtn();
+        zones = zones.filter((x) => x.id !== z.id);
+        selectedZone = null;
+        closeSheet(true); applyResponse(res);
+        toast(`Quitaste ${ZONE_KINDS[z.kind].the}`, () => { undo(); });
+      });
+      break;
+    }
+    case "zone-shade": {
+      const z = zoneById(+b.dataset.zid); if (!z) break;
+      fail(async () => {
+        const res = await api(`/sombras/`, "POST", { kind: "wall", x: z.x, y: z.y, w: z.w, l: z.l, h: 300 });
+        applyResponse(res);
+        history.push({ t: "shade-created", id: res.shade.id }); updateUndoBtn();
+        closeSheet(true);
+        openShade(res.shade.id);
+        toast("Ahora Saphi tiene en cuenta su sombra. Ajustá la altura.");
+      });
+      break;
+    }
     case "shade-new": openShadeKinds(); break;
     case "shade-open": openShade(+b.dataset.sid); break;
     case "shade-add": {
@@ -2543,6 +3005,7 @@ document.addEventListener("change", (e) => {
 // /espacios/<id>/?vista=raices (the home card's "Ver raíces" door)
 // opens straight into the roots view.
 if (new URLSearchParams(location.search).get("vista") === "raices") viewMode = "roots";
+if (new URLSearchParams(location.search).get("vista") === "sol") { sunMapOn = true; $("#sunmap-btn")?.setAttribute("aria-pressed", "true"); }
 drawSpace();
 // ?planta=<uid> (the "ya cambió de etapa" task) opens that plant's sheet
 const askedFor = +new URLSearchParams(location.search).get("planta");

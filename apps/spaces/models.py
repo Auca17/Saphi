@@ -12,6 +12,7 @@ from django.db import models
 from django.utils.translation import gettext_lazy as _
 
 from apps.catalog.models import Plant
+from saphi_rules import terrain_area_m2
 
 # Likely soil pH in Mendoza (mostly alkaline), like the prototype's example
 # constant. It is an estimate — the Details sheet labels it as such.
@@ -70,7 +71,9 @@ class Space(models.Model):
 
     @property
     def area_m2(self):
-        return self.width_cm * self.length_cm / 10_000
+        """The plot's area: the rectangle minus the corners cut off it."""
+        cuts = [z for z in self.zones.all() if z.kind == GroundZone.Kind.OUT]
+        return terrain_area_m2(self.width_cm, self.length_cm, cuts)
 
     @property
     def dims_label(self):
@@ -168,6 +171,41 @@ class ShadeObject(models.Model):
     to_hour = models.PositiveSmallIntegerField(default=24)
     blocks_pct = models.PositiveSmallIntegerField(default=100)
     height_cm = models.PositiveSmallIntegerField(null=True, blank=True)  # solid kinds
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["id"]
+
+    def __str__(self):
+        return f"{self.get_kind_display()} en {self.space.name}"
+
+
+class GroundZone(models.Model):
+    """A patch of the plan that is not plain soil: what makes a rectangle
+    look like the real plot. "Fuera del terreno" cuts a corner off (an L);
+    a pool, a patio, a path or the house take ground away; a planter puts
+    soil back. Always inside the space's rectangle. Scoped through
+    ``space.user``; the kinds match saphi_rules.ZONE_KINDS.
+    """
+
+    class Kind(models.TextChoices):
+        OUT = "out", _("Fuera del terreno")
+        POOL = "pool", _("Pileta")
+        DECK = "deck", _("Patio o losa")
+        PATH = "path", _("Camino")
+        BUILD = "build", _("Casa o quincho")
+        BED = "bed", _("Cantero")
+
+    CAN_BE_ROUND = ("pool", "deck", "bed")
+
+    space = models.ForeignKey(Space, on_delete=models.CASCADE, related_name="zones")
+    kind = models.CharField(max_length=5, choices=Kind.choices)
+    x_cm = models.PositiveIntegerField()
+    y_cm = models.PositiveIntegerField()
+    width_cm = models.PositiveIntegerField()
+    length_cm = models.PositiveIntegerField()
+    round = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

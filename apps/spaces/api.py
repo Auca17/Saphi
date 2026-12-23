@@ -19,7 +19,7 @@ from apps.catalog.models import Plant
 
 from .engine import compute_issues, find_free_spot, stats_dict, sun_hours_dict, to_rules_space
 from .harvests import clean_harvest
-from .models import HarvestEntry, Placement, ShadeObject, Space
+from .models import GroundZone, HarvestEntry, Placement, ShadeObject, Space
 from .serializers import (
     harvest_dict,
     marker_set,
@@ -29,6 +29,7 @@ from .serializers import (
     sheet_payload,
     space_dict,
     space_state,
+    zone_dict,
 )
 from .validation import (
     DEPTH_MAX_CM,
@@ -118,6 +119,7 @@ def space_view(request, pk):
     data = _json(request)
     if data is None:
         return _bad(_("JSON inválido."))
+    old_size = (space.width_cm, space.length_cm)
     errors = {}
 
     if "name" in data:
@@ -181,7 +183,10 @@ def space_view(request, pk):
     if errors:
         return JsonResponse({"error": _("Revisá los campos."), "fields": errors}, status=400)
     space.save()
-    return JsonResponse(_refresh(space, {"space": space_dict(space)}))
+    if (space.width_cm, space.length_cm) != old_size:
+        _fit_zones(space, *old_size)
+    zones = [zone_dict(z) for z in space.zones.all()]
+    return JsonResponse(_refresh(space, {"space": space_dict(space), "zones": zones}))
 
 
 # --- placements --------------------------------------------------------
@@ -445,6 +450,101 @@ def shade_view(request, pk, sid):
         setattr(sh, k, v)
     sh.save()
     return JsonResponse(_refresh(space, {"shade": shade_dict(sh)}))
+
+
+# --- ground zones (the plot's shape, pool, patio...) --------------------
+
+
+def _fit_zones(space, old_w, old_l):
+    """Keep every zone inside a space whose size changed. A cut-out that
+    touched the right or bottom edge follows it, so an L stays an L."""
+    for z in space.zones.all():
+        was = (z.x_cm, z.y_cm, z.width_cm, z.length_cm)
+        for at, size, old, new in (
+            ("x_cm", "width_cm", old_w, space.width_cm),
+            ("y_cm", "length_cm", old_l, space.length_cm),
+        ):
+            edge = z.kind == GroundZone.Kind.OUT and getattr(z, at) + getattr(z, size) == old
+            fit = min(getattr(z, size), new)
+            setattr(z, size, fit)
+            if edge and getattr(z, at) > 0:
+                setattr(z, at, new - fit)
+            else:
+                setattr(z, at, min(getattr(z, at), new - fit))
+        if (z.x_cm, z.y_cm, z.width_cm, z.length_cm) != was:
+            z.save()
+
+
+ZONE_MIN_CM = 10
+ZONE_LIMIT = 40  # plenty for a garden; keeps the soil sampling cheap
+
+
+def _zone_fields(space, data, z=None):
+    """Shared create/patch validation: a rectangle inside the space."""
+    names = ("kind", "x_cm", "y_cm", "width_cm", "length_cm", "round")
+    cur = {f: getattr(z, f) if z else None for f in names}
+    errors = {}
+    if z is None:
+        if data.get("kind") not in GroundZone.Kind.values:
+            return cur, {"kind": _("Elegí qué hay en esa parte del terreno.")}
+        cur["kind"] = data["kind"]
+    for key, field, lo, hi in (
+        ("x", "x_cm", 0, space.width_cm - ZONE_MIN_CM),
+        ("y", "y_cm", 0, space.length_cm - ZONE_MIN_CM),
+        ("w", "width_cm", ZONE_MIN_CM, space.width_cm),
+        ("l", "length_cm", ZONE_MIN_CM, space.length_cm),
+    ):
+        if key not in data and z is not None:
+            continue
+        v, err = _num(data, key, lo, hi, required=True)
+        if err:
+            errors[key] = err
+        else:
+            cur[field] = int(v)
+    if "round" in data or z is None:
+        cur["round"] = data.get("round") is True and cur["kind"] in GroundZone.CAN_BE_ROUND
+    if not errors:
+        if cur["x_cm"] + cur["width_cm"] > space.width_cm:
+            errors["w"] = _("Se sale del espacio por el costado.")
+        if cur["y_cm"] + cur["length_cm"] > space.length_cm:
+            errors["l"] = _("Se sale del espacio por abajo.")
+    return cur, errors
+
+
+@login_required
+@require_POST
+def zone_create_view(request, pk):
+    space = _space(request, pk)
+    data = _json(request)
+    if data is None:
+        return _bad(_("JSON inválido."))
+    if space.zones.count() >= ZONE_LIMIT:
+        return _bad(_("Llegaste al máximo de partes para un espacio."))
+    vals, errors = _zone_fields(space, data)
+    if errors:
+        return JsonResponse({"error": _("Revisá los campos."), "fields": errors}, status=400)
+    z = GroundZone.objects.create(space=space, **vals)
+    return JsonResponse(_refresh(space, {"zone": zone_dict(z)}), status=201)
+
+
+@login_required
+@require_http_methods(["PATCH", "DELETE"])
+def zone_view(request, pk, zid):
+    space = _space(request, pk)
+    z = get_object_or_404(space.zones, pk=zid)
+    if request.method == "DELETE":
+        z.delete()
+        return JsonResponse(_refresh(space))
+    data = _json(request)
+    if data is None:
+        return _bad(_("JSON inválido."))
+    vals, errors = _zone_fields(space, data, z=z)
+    if errors:
+        return JsonResponse({"error": _("Revisá los campos."), "fields": errors}, status=400)
+    for k, v in vals.items():
+        setattr(z, k, v)
+    z.save()
+    return JsonResponse(_refresh(space, {"zone": zone_dict(z)}))
 
 
 # --- harvest log -------------------------------------------------------

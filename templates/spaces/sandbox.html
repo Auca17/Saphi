@@ -26,8 +26,14 @@
   <button class="dchip" data-act="details" aria-haspopup="dialog">
     <svg class="ic sm" aria-hidden="true"><use href="#i-sliders"/></svg>{% translate "Detalles" %}
   </button>
+  <button class="dchip" data-act="ground" aria-haspopup="dialog">
+    <svg class="ic sm" aria-hidden="true"><use href="#i-ruler"/></svg>{% translate "Forma" %}
+  </button>
+  <button class="dchip" data-act="sun-map" id="sunmap-btn" aria-pressed="false">
+    <svg class="ic sm" aria-hidden="true"><use href="#i-sun"/></svg><span class="wide">{% translate "Mapa de sol" %}</span><span class="tight">{% translate "Sol" %}</span>
+  </button>
   <button class="dchip" data-share="{{ space.pk }}" aria-haspopup="dialog">
-    <svg class="ic sm" aria-hidden="true"><use href="#i-share"/></svg>{% translate "Compartir" %}
+    <svg class="ic sm" aria-hidden="true"><use href="#i-share"/></svg><span>{% translate "Compartir" %}</span>
   </button>
 </div>
 

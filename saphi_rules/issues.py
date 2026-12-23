@@ -11,6 +11,8 @@ assert verbatim):
                   reach when known, else the prototype's 30 cm) · pH del
                   suelo (warn, disjoint pH ranges) · Buenos/Malos vecinos (catalog pair relations)
                   · Sombra (warn, tall plant shading a full-sun one)
+  ground zones (only when the space has them):
+                  Sin tierra (crit, a plant on the pool, the patio...)
   hand-drawn shade (S7, only when the space has obstacles):
                   Poco sol (warn; crit under half the hours it needs)
                   · Sombra que ayuda (good, shade cloth in summer)
@@ -27,7 +29,7 @@ import math
 from collections.abc import Iterable
 
 from saphi_rules._js import dec, js_round, js_str
-from saphi_rules.geometry import gap_between_ax, r_at
+from saphi_rules.geometry import gap_between_ax, r_at, zone_at
 from saphi_rules.sun import (
     hemisphere,
     hour_ranges,
@@ -42,6 +44,7 @@ from saphi_rules.types import (
     CONF_ESTIMATED,
     CONF_MEASURED,
     CONF_TRADITIONAL,
+    PAVED_KINDS,
     SEVERITY_CRIT,
     SEVERITY_GOOD,
     SEVERITY_WARN,
@@ -317,6 +320,8 @@ def compute_issues(space: Space, relations: Iterable[PairSpec] = ()) -> list[Iss
                 )
             _shade(space, i, j, south, d_sh_x, d_sh_y, side, ps, xs, ys, sxs, sys_, hs, out)
             _shade(space, j, i, south, d_sh_x, d_sh_y, side, ps, xs, ys, sxs, sys_, hs, out)
+    if space.zones:
+        out.extend(_ground_issues(space))
     if space.obstacles:
         out.extend(_obstacle_issues(space))
     return out
@@ -413,6 +418,42 @@ def _obstacle_issues(space: Space) -> list[Issue]:
                     message=msg,
                 )
             )
+    return out
+
+
+_ZONE_NAMES = {"build": "la casa", "pool": "la pileta", "deck": "el patio", "path": "el camino"}
+
+
+def _ground_issues(space: Space) -> list[Issue]:
+    """Plants whose centre is on something that is not soil. A pot may stand
+    on a patio or a path."""
+    out = []
+    for p in space.placements:
+        z = zone_at(space, p.x_cm, p.y_cm)
+        if z is None or z.plantable or (p.potted and z.kind in PAVED_KINDS):
+            continue
+        paved = z.kind in PAVED_KINDS
+        o = _gx(p)
+        if z.kind == "out":
+            where = "quedó fuera del terreno"
+        else:
+            where = f"quedó sobre {_ZONE_NAMES[z.kind]}, donde no hay tierra"
+        cure = (
+            f"Correl{o} a la tierra o ponel{o} en maceta." if paved else f"Correl{o} a la tierra."
+        )
+        out.append(
+            Issue(
+                kind="no_soil",
+                severity=SEVERITY_CRIT,
+                placement_ids=(p.id, p.id),
+                confidence=CONF_MEASURED,
+                type_label="Sin tierra",
+                message_key="issues.no_soil",
+                params={"plant": _The(p), "zone": z.kind},
+                message=f"{_The(p)} {where}. {cure}",
+                fix=p.id if paved else None,
+            )
+        )
     return out
 
 

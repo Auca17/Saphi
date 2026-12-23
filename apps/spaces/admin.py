@@ -2,7 +2,7 @@
 
 from django.contrib import admin
 
-from .models import Placement, ShadeObject, Space
+from .models import GroundZone, Placement, ShadeObject, Space
 
 
 class PlacementInline(admin.TabularInline):
@@ -18,12 +18,18 @@ class ShadeInline(admin.TabularInline):
     fields = ("kind", "x_cm", "y_cm", "width_cm", "length_cm", "from_hour", "to_hour", "blocks_pct")
 
 
+class ZoneInline(admin.TabularInline):
+    model = GroundZone
+    extra = 0
+    fields = ("kind", "x_cm", "y_cm", "width_cm", "length_cm", "round")
+
+
 @admin.register(Space)
 class SpaceAdmin(admin.ModelAdmin):
     list_display = ("name", "kind", "user", "width_cm", "length_cm", "created_at")
     list_filter = ("kind",)
     search_fields = ("name", "user__email")
-    inlines = (PlacementInline, ShadeInline)
+    inlines = (PlacementInline, ShadeInline, ZoneInline)
 
 
 @admin.register(Placement)

@@ -1,7 +1,7 @@
 """A small theme-aware top view of a space for the Inicio, Jardín and Cosecha
 cards.
 
-Same grammar as the plan itself (bed with a metre grid, pots, square
+Same grammar as the plan itself (the ground with its shape, pots, square
 footprints, each plant seen from above) without rulers, labels or the north
 marker. Colors come from the tokens' CSS vars so it follows day/night.
 """
@@ -13,19 +13,12 @@ from django.utils.safestring import mark_safe
 from saphi_art import TOP_D, top_marker_inner_svg
 from saphi_art.descriptors import SPECIES
 
+from .ground import ground_svg
 from .growth import current_stage
-
-GRID_CM = 100
 
 
 def _n(v: float) -> str:
     return f"{v:.2f}".rstrip("0").rstrip(".")
-
-
-def _grid(W: int, L: int, w: float) -> str:
-    d = "".join(f"M{x} 0V{_n(L)}" for x in range(GRID_CM, int(W), GRID_CM))
-    d += "".join(f"M0 {y}H{_n(W)}" for y in range(GRID_CM, int(L), GRID_CM))
-    return f'<path d="{d}" stroke="var(--bed-major)" stroke-width="{_n(w)}"/>' if d else ""
 
 
 def mini_plan_svg(space, placements) -> str:
@@ -36,13 +29,14 @@ def mini_plan_svg(space, placements) -> str:
     s = (
         f'<svg viewBox="{_n(-pad)} {_n(-pad)} {_n(W + 2 * pad)} {_n(L + 2 * pad)}"'
         ' aria-hidden="true" focusable="false">'
-        f'<rect width="{_n(W)}" height="{_n(L)}" rx="{_n(big * 0.025)}"'
-        f' fill="var(--bed)" stroke="var(--bed-edge)" stroke-width="{_n(big * 0.016)}"/>'
-    ) + _grid(W, L, big * 0.003)
+    ) + ground_svg(space, big * 0.006)
     # one drawing per species and stage; twins point at the first
     drawn: dict[tuple[str, str], str] = {}
     for pl in sorted(placements, key=lambda p: p.sx * p.sy, reverse=True):
         c = xml_attr(pl.plant.color)
+        # a low plant on the lawn stands in its own patch of worked soil
+        patch = space.kind == "garden" and pl.h < 250
+        fill, alpha = ("var(--dirt)", ".82") if patch else (c, "var(--plant-fill)")
         if pl.potted:
             s += (
                 f'<circle cx="{_n(pl.x_cm)}" cy="{_n(pl.y_cm)}"'
@@ -53,7 +47,7 @@ def mini_plan_svg(space, placements) -> str:
         s += (
             f'<rect x="{_n(pl.x_cm - pl.sx / 2)}" y="{_n(pl.y_cm - pl.sy / 2)}"'
             f' width="{_n(pl.sx)}" height="{_n(pl.sy)}" rx="{_n(min(pl.sx, pl.sy) * 0.14)}"'
-            f' fill="{c}" fill-opacity="var(--plant-fill)"'
+            f' fill="{fill}" fill-opacity="{alpha}"'
             f' stroke="{c}" stroke-width="{_n(big * 0.006)}"/>'
         )
         key = pl.plant.art_key

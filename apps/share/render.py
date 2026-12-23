@@ -13,6 +13,7 @@ import math
 
 from apps.share.xmlsafe import attr as xml_attr
 from apps.share.xmlsafe import text as xml_text
+from apps.spaces.ground import ground_svg
 from apps.spaces.models import Space
 from saphi_art import plant_inner_svg
 from saphi_art.render import H as ART_H
@@ -90,35 +91,33 @@ def plan_markup(space: Space, placements, palette: dict, scale: float, *, max_la
     px = 1 / scale
     P = palette
     s = ""
-    rr = 8 * px
-    s += f'<rect x="0" y="0" width="{_n(W)}" height="{_n(L)}" rx="{_n(rr)}" fill="{P["bed"]}"/>'
+    cut = any(z.kind == "out" for z in space.zones.all())
     # grid: explicit lines (not <pattern>) so the PNG rasterizer stays simple
-    if space.cell_size_cm * scale >= 5:
+    # over the ground only: the corners cut off the plot stay bare
+    grid = ""
+    if space.cell_size_cm * scale >= 5 and not cut:
         step = space.cell_size_cm
         for gx in range(step, W, step):
-            s += (
+            grid += (
                 f'<line x1="{_n(gx)}" y1="0" x2="{_n(gx)}" y2="{_n(L)}" '
                 f'stroke="{P["bed_line"]}" stroke-width="{_n(px)}"/>'
             )
         for gy in range(step, L, step):
-            s += (
+            grid += (
                 f'<line x1="0" y1="{_n(gy)}" x2="{_n(W)}" y2="{_n(gy)}" '
                 f'stroke="{P["bed_line"]}" stroke-width="{_n(px)}"/>'
             )
-    for gx in range(100, W, 100):
-        s += (
+    for gx in () if cut else range(100, W, 100):
+        grid += (
             f'<line x1="{_n(gx)}" y1="0" x2="{_n(gx)}" y2="{_n(L)}" '
             f'stroke="{P["bed_major"]}" stroke-width="{_n(px)}"/>'
         )
-    for gy in range(100, L, 100):
-        s += (
+    for gy in () if cut else range(100, L, 100):
+        grid += (
             f'<line x1="0" y1="{_n(gy)}" x2="{_n(W)}" y2="{_n(gy)}" '
             f'stroke="{P["bed_major"]}" stroke-width="{_n(px)}"/>'
         )
-    s += (
-        f'<rect x="0" y="0" width="{_n(W)}" height="{_n(L)}" rx="{_n(rr)}" '
-        f'fill="none" stroke="{P["bed_edge"]}" stroke-width="{_n(1.5 * px)}"/>'
-    )
+    s += ground_svg(space, 1.5 * px, grid=grid)
 
     # rulers (mono): x labels on top, y labels on the left gutter
     fs = 10 * px

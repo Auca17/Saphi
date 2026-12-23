@@ -118,7 +118,7 @@ def _derive(user, today, spaces=None) -> list[dict]:
     # pair table; load them once for every space instead of once per space.
     # Only kind/ids/type_label of the issues are used here, so one shared
     # glossary linker is safe (its link HTML is never shown).
-    prefetch_related_objects(spaces, "shades")
+    prefetch_related_objects(spaces, "shades", "zones")
     linker, pairs = GlossLinker(), all_pair_specs()
     for space in spaces:
         space.user = user

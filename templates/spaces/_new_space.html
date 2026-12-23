@@ -28,6 +28,20 @@
         <span class="hint">{{ hint_side }}</span>
         <p class="field-err" id="f-l-err"{% if not e.l_m %} hidden{% endif %}>{{ e.l_m }}</p>
       </div>
+      <fieldset class="field full shape-pick">
+        <legend>{% translate "¿Qué forma tiene?" %}</legend>
+        <div class="shape-opts">
+          <label><input type="radio" name="shape" value="rect"{% if v.shape != "l" %} checked{% endif %}><i class="ell-full" aria-hidden="true"></i>{% translate "Rectángulo" %}</label>
+          <label><input type="radio" name="shape" value="l"{% if v.shape == "l" %} checked{% endif %}><i class="ell ell-tr" aria-hidden="true"></i>{% translate "En L" %}</label>
+        </div>
+        <div class="shape-corner">
+          <span class="hint">{% translate "Poné el ancho y el largo más grandes. ¿Qué esquina le falta?" %}</span>
+          <div class="shape-opts four">
+            {% for c, name in corners %}<label><input type="radio" name="corner" value="{{ c }}"{% if v.corner == c or not v.corner and c == "tr" %} checked{% endif %}><i class="ell ell-{{ c }}" aria-hidden="true"></i><span class="visually-hidden">{{ name }}</span></label>{% endfor %}
+          </div>
+        </div>
+        <span class="hint">{% translate "La pileta, el patio, un camino o la casa los ubicás después, en el plano." %}</span>
+      </fieldset>
       <details class="field full disclose"{% if e.depth_cm %} open{% endif %}>
         <summary class="disclose-sum">{% translate "Más datos" %}</summary>
         <div class="field{% if e.depth_cm %} invalid{% endif %}">

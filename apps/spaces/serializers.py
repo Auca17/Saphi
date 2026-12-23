@@ -31,7 +31,7 @@ from saphi_art.render import W as ART_W
 
 from .engine import compute_issues, stats_dict, sun_dict, sun_hours_dict, to_rules_space
 from .growth import STAGE_SCALE, current_stage, growth_outlook, next_stage_due
-from .models import HarvestEntry, Placement, ShadeObject, Space
+from .models import GroundZone, HarvestEntry, Placement, ShadeObject, Space
 
 
 def space_dict(space: Space) -> dict:
@@ -109,6 +109,18 @@ def shade_dict(sh: ShadeObject) -> dict:
     }
 
 
+def zone_dict(z: GroundZone) -> dict:
+    return {
+        "id": z.pk,
+        "kind": z.kind,
+        "x": z.x_cm,
+        "y": z.y_cm,
+        "w": z.width_cm,
+        "l": z.length_cm,
+        "round": z.round,
+    }
+
+
 def placement_dict(pl: Placement, *, today=None) -> dict:
     return {
         "uid": pl.pk,
@@ -167,7 +179,7 @@ def space_state(space: Space) -> dict:
     # One placements query (plants joined) feeds the engine, the issues and
     # the stats — without it each pass re-fetches and N+1s on plant.
     placements = space.placements.select_related("plant")
-    prefetch_related_objects([space], "shades")  # engine + payload share one read
+    prefetch_related_objects([space], "shades", "zones")  # engine + payload share one read
     rs = to_rules_space(space, placements)
     issues = compute_issues(space, rs)
     today = timezone.localdate()
@@ -185,6 +197,7 @@ def space_state(space: Space) -> dict:
         "issues": issues,
         "stats": stats_dict(space, issues, rs),
         "shades": [shade_dict(sh) for sh in space.shades.all()],
+        "zones": [zone_dict(z) for z in space.zones.all()],
         "sun_hours": sun_hours_dict(rs),
     }
 

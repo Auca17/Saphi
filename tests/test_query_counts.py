@@ -32,7 +32,7 @@ MAX_QUERIES = {
     "glossary": 4,
     "inicio": 12,  # +1: care tasks (harvest PR) read the user's placements once
     "inicio-two-spaces": 22,  # S6: was 27; care pass shares rows, shades, glossary, pairs
-    "jardin": 7,  # +1: placements__plant prefetch for the card plan previews
+    "jardin": 8,  # +1: placements__plant prefetch for the card plan previews, +1: ground zones
     "sandbox": 12,
     "api-space": 12,
     "api-roots": 6,
@@ -40,7 +40,7 @@ MAX_QUERIES = {
     "logros": 30,
     "sandbox-big": 14,
     "api-space-big": 14,
-    "api-patch-big": 12,
+    "api-patch-big": 13,  # +1: ground zones
 }
 
 

@@ -37,6 +37,10 @@ Usuario objetivo: "gente que no tiene mucha idea, y les gustaria un patio lindo,
   - Sin datos con fuente todavía: origen, follaje, velocidad de crecimiento y consejos de poda. Por eso no aparecen en la ficha.
   - Perfil: la colección va aparte de los ajustes, y "Borrar mi cuenta" queda sola al final.
   - Panel de planta en el plano: primero cómo está y qué avisos tiene; "Sol en este lugar" (solo si hay sombras dibujadas) y "Tamaño y maceta" van cerrados.
+  - Forma del terreno (`GroundZone`, migración `spaces/0007`): recortes para terrenos en L, pileta, patio, camino, casa y cantero. Se carga con el botón "Forma" del plano, y al crear un espacio se pregunta si es rectángulo o L. El área, el suelo libre y los avisos lo respetan (`docs/rules-engine.md`). Si cambia el tamaño del espacio, el recorte sigue a su borde (`_fit_zones`).
+  - El plano, las miniaturas y la postal comparten el dibujo del terreno: `apps/spaces/ground.py` en el servidor y `groundSVG` en `sandbox.js`; un cambio va en los dos. El PNG de la postal lo dibuja un rasterizador propio que no entiende todos los comandos SVG (por ejemplo `t`).
+  - "Mapa de sol" en el plano (`?vista=sol`): horas de sol por lugar, con las sombras que dibujó el dueño.
+  - Cosecha: calendario con línea de crecimiento y color según cuándo se cosecha. Ficha: corte de la tierra con las raíces, "En tu huerta/jardín" y la etapa propia.
 - `odd/` y `db.sqlite3` no se suben al repo: lo importante de esos archivos está resumido acá.
 
 ## Decisiones tomadas y por qué

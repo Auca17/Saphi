@@ -16,6 +16,17 @@
 .chip-btn span { overflow: hidden; text-overflow: ellipsis; max-height: 2.9em; }
 .dims { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; color: var(--ink-2); }
 .dchip { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border-radius: 999px; background: var(--line); color: var(--ink); font-weight: 600; font-size: 13px; }
+/* phones: the four plan actions share one row; the rulers already say the size */
+.dchip .tight { display: none; }
+@media (max-width: 899px) {
+  .dims { gap: 8px; }
+  .dims > .mono, .dchip .wide { display: none; }
+  .dchip .tight { display: inline; }
+}
+@media (max-width: 899px), (900px <= width < 1400px) {
+  .dims > [data-share] { position: relative; width: 44px; padding: 0; justify-content: center; }
+  .dims > [data-share] span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
 /* Headings inside JS-rendered sheets/lists are h2 for heading order but keep the compact h3 look. */
 #sheet-body h2, .roots-list h2 { font-family: var(--f-body); font-size: 15px; font-weight: 600; letter-spacing: 0; }
 
@@ -24,7 +35,7 @@
 /* the tilt between plan and roots swings wider than the phone for a moment;
    unclipped, the browser grows the page to fit and the roots redraw giant */
 .sbx { overflow-x: clip; }
-.stage { min-width: 0; display: flex; justify-content: center; align-items: flex-start; }
+.stage { position: relative; min-width: 0; display: flex; justify-content: center; align-items: flex-start; }
 .stage svg { display: block; touch-action: none; user-select: none; -webkit-user-select: none; overflow: visible; }
 .tools { display: flex; flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; padding: 6px; border-radius: 999px; align-self: center; }
 .tool { flex: none; width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--ink-2); position: relative; transition: background-color .15s, color .15s, transform .1s var(--ease); }
@@ -333,8 +344,9 @@ select.input { height: 44px; border-radius: 12px; border: 1px solid var(--line);
   /* title and plan actions share one line: more height for the plan */
   .sbx .view > :is(.topbar, .dims) { grid-row: 1; }
   .sbx .view > .topbar { justify-self: start; }
-  .sbx .view > .dims { justify-self: end; }
+  .sbx .view > .dims { justify-self: end; gap: 8px; flex-wrap: nowrap; }
   .sbx .view > .dims > .mono { display: none; } /* the rulers already say it */
+  @media (width < 1200px) { .sbx .view > .dims { grid-row: 2; justify-self: start; } .sbx #space-info { grid-row: 1 / span 4; } }
   /* the tool rail leads the plan: a long plan scrolls, the tools don't hide under the nav */
   .sbx .tools { order: -1; align-self: flex-start; }
   /* Ver raíces: the species list sits in the side panel, scrolling inside */
@@ -383,3 +395,41 @@ select.input { height: 44px; border-radius: 12px; border: 1px solid var(--line);
 /* Detalles: "Cambiar medidas" (S1) — the shared .form grid, button full row */
 #size-form { padding: 6px 2px 4px; }
 #size-form .btn.full { grid-column: 1 / -1; }
+
+/* The ground: the plot's own shape, and the pool, patio, path, house or
+   planter on it. Real-world colors live in tokens.css (--grass...--roof-2). */
+.zn { cursor: grab; outline: none; }
+.zn-cut { fill: var(--ink); fill-opacity: .03; stroke: var(--ink-3); stroke-opacity: .45; }
+.zn-sel, .zn:focus-visible .zn-body { stroke: var(--ink); }
+.zn-tag { font-family: var(--f-body); font-weight: 600; fill: var(--ink); paint-order: stroke; stroke: var(--bed); stroke-linejoin: round; pointer-events: none; }
+.zn-waves { opacity: .75; pointer-events: none; }
+.plot-edge { pointer-events: none; }
+/* on the lawn a plant stands in its own patch of worked soil; under a tree
+   the lawn goes on */
+.sbx .on-lawn .pl:not(.big) rect.body { fill: var(--dirt); fill-opacity: .82; stroke-opacity: .8; }
+.on-sun .issue-layer { display: none; }
+.stage svg.dragging .zn { cursor: grabbing; }
+.stage .drag-ring.no-ground { stroke: var(--crit); fill: var(--crit); fill-opacity: .22; }
+.zn-swatch { width: 28px; height: 28px; flex: none; border-radius: 8px; border: 1px solid var(--line); background: var(--grass); }
+.zn-swatch.zn-out { background: conic-gradient(from 0deg, transparent 90deg, var(--grass) 90deg); border-style: dashed; border-color: var(--ink-3); }
+.zn-swatch.zn-pool { background: radial-gradient(ellipse at center, var(--water) 0 58%, var(--paving) 60% 68%, var(--grass) 70%); }
+.zn-swatch.zn-deck { background: linear-gradient(var(--paving-2) 1px, transparent 1px) 0 0 / 9px 9px, linear-gradient(90deg, var(--paving-2) 1px, transparent 1px) 0 0 / 9px 9px, var(--paving); }
+.zn-swatch.zn-path { background: radial-gradient(ellipse 60% 36%, var(--paving) 0 95%, transparent) 50% 0 / 60% 34% repeat-y, var(--grass); }
+.zn-swatch.zn-build { background: linear-gradient(45deg, transparent 49%, var(--roof-2) 49% 52%, transparent 52%), linear-gradient(-45deg, transparent 49%, var(--roof-2) 49% 52%, transparent 52%), var(--roof); }
+.zn-swatch.zn-bed { background: var(--dirt); border: 3px solid var(--brick); }
+.zn-corners { grid-template-columns: repeat(4, 1fr); }
+/* sun map: warm where the sun stays, cool where it does not */
+.dchip[aria-pressed="true"] { background: var(--warn-bg); color: var(--warn-ink); }
+.sun-map { pointer-events: none; --sm-a: .5; }
+.sm-full { --sm: #F0A22E; } .sm-partial { --sm: #F3D45C; } .sm-shade { --sm: #4B6EA8; }
+.sun-map path { fill: var(--sm); fill-opacity: .52; }
+.sun-legend { border-radius: var(--r-md); padding: 14px 16px; margin-bottom: 12px; }
+.sun-legend ul { list-style: none; margin: 8px 0 10px; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 14px; }
+.sun-legend li { display: flex; align-items: center; gap: 7px; }
+.sun-legend li span { color: var(--ink-2); }
+.sun-legend i { width: 16px; height: 16px; border-radius: 5px; background: var(--sm); }
+
+/* what a plant is and how it is doing, on hover (mouse only) */
+.pl-tip { position: absolute; z-index: 4; pointer-events: none; padding: 9px 13px; border-radius: 12px; background: var(--glass-strong); border: 1px solid var(--glass-edge); box-shadow: var(--shadow); font-size: 13px; color: var(--ink-2); translate: -50% calc(-100% - 10px); animation: zone-in .15s var(--ease); }
+.pl-tip b { display: block; font-size: 14px; color: var(--ink); }
+.pl-tip .warn { color: var(--warn); }

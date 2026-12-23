@@ -193,6 +193,42 @@ class Obstacle:
         )
 
 
+# What covers the ground of a space besides soil. "out" is not part of the
+# plot at all: cutting a corner off the rectangle is how an L is drawn.
+ZONE_KINDS = ("out", "build", "pool", "deck", "path", "bed")
+PAVED_KINDS = ("deck", "path")  # no soil, but a pot can stand there
+
+
+@dataclass(frozen=True)
+class Zone:
+    """A patch of the plan that is not plain soil (top-left corner + size,
+    in cm). `round` makes it the ellipse inscribed in that rectangle. A
+    "bed" is soil again, so a planter on a patio can be planted."""
+
+    id: str
+    kind: str  # ZONE_KINDS
+    x_cm: float
+    y_cm: float
+    width_cm: float
+    length_cm: float
+    round: bool = False
+
+    @property
+    def plantable(self) -> bool:
+        return self.kind == "bed"
+
+    def covers(self, x: float, y: float) -> bool:
+        if not (
+            self.x_cm < x < self.x_cm + self.width_cm and self.y_cm < y < self.y_cm + self.length_cm
+        ):
+            return False
+        if not self.round:
+            return True
+        dx = (x - self.x_cm) / self.width_cm * 2 - 1
+        dy = (y - self.y_cm) / self.length_cm * 2 - 1
+        return dx * dx + dy * dy <= 1
+
+
 @dataclass(frozen=True)
 class SunHours:
     """Sun reaching one point over the season's day.
@@ -240,6 +276,7 @@ class Space:
     kind: str = "garden"
     obstacles: tuple[Obstacle, ...] = ()  # hand-drawn shade (walls, cloth...)
     solar_noon_h: float = MENDOZA_SOLAR_NOON_H  # clock hour of solar noon
+    zones: tuple[Zone, ...] = ()  # pool, patio, cut-out corners... (drawing order)
 
 
 @dataclass(frozen=True)

@@ -36,6 +36,19 @@ _VAR_MAP = {
     "var(--pot)": "#B4643E",
     "var(--pot-soil)": "rgba(92,62,44,.30)",
     "var(--paper)": "#F8FAF6",
+    "var(--grass)": "#A8C78A",
+    "var(--grass-2)": "#8FB26F",
+    "var(--dirt)": "#D3B492",
+    "var(--dirt-2)": "#B9946C",
+    "var(--brick)": "#B5613F",
+    "var(--mortar)": "#E6D3BF",
+    "var(--post)": "#EFE7DA",
+    "var(--water)": "#6FBAD3",
+    "var(--water-2)": "#D6F0F7",
+    "var(--paving)": "#D8D3C6",
+    "var(--paving-2)": "#A9A392",
+    "var(--roof)": "#C27A5C",
+    "var(--roof-2)": "#8F4E35",
     "var(--ink)": "#1B2620",
 }
 
@@ -154,7 +167,7 @@ def postal_svg(
     )
 
     # stat chips
-    cy = card_y + card_h - 84
+    cy = card_y + card_h - 108
     m2 = f"{stats['free_soil_m2']:.1f}".replace(".", ",")
     chip1, w1 = _pill(
         ix,
@@ -166,9 +179,8 @@ def postal_svg(
     s += chip1
     n_issues = stats["problem_count"]
     if n_issues:
-        chip2, _ = _pill(
-            ix + w1 + 12, cy, f"{n_issues} cosas para revisar", fill=P["warn"], bg="#F7EBD9"
-        )
+        label = "1 cosa para revisar" if n_issues == 1 else f"{n_issues} cosas para revisar"
+        chip2, _ = _pill(ix + w1 + 12, cy, label, fill=P["warn"], bg="#F7EBD9")
     else:
         chip2, _ = _pill(ix + w1 + 12, cy, "Todo en orden", fill=P["good"], bg="#E3F0E6")
     s += chip2

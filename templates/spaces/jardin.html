@@ -42,6 +42,7 @@
     <a class="plot-plan" href="{% url "sandbox" s.pk %}" tabindex="-1" aria-hidden="true">{{ s.preview }}</a>
     <footer>
       <a class="btn" href="{% url "sandbox" s.pk %}"><svg class="ic sm" aria-hidden="true"><use href="#i-ruler"/></svg>{% translate "Abrir plano" %}</a>
+      <a class="btn" href="{% url "sandbox" s.pk %}?vista=sol"><svg class="ic sm" aria-hidden="true"><use href="#i-sun"/></svg>{% translate "Mapa de sol" %}</a>
       <a class="btn" href="{% url "sandbox" s.pk %}?vista=raices"><svg class="ic sm" aria-hidden="true"><use href="#i-sprout"/></svg>{% translate "Ver raíces" %}</a>
     </footer>
   </article>

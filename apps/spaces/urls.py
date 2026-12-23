@@ -44,5 +44,7 @@ urlpatterns = [
     ),
     path("api/espacios/<int:pk>/sombras/", api.shade_create_view, name="api-shade-create"),
     path("api/espacios/<int:pk>/sombras/<int:sid>/", api.shade_view, name="api-shade"),
+    path("api/espacios/<int:pk>/zonas/", api.zone_create_view, name="api-zone-create"),
+    path("api/espacios/<int:pk>/zonas/<int:zid>/", api.zone_view, name="api-zone"),
     path("api/espacios/<int:pk>/editar/", api.space_view, name="api-space-edit"),
 ]

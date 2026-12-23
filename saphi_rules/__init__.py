@@ -23,8 +23,12 @@ from saphi_rules.geometry import (
     free_soil,
     gap_between,
     gap_between_ax,
+    is_soil,
     r_at,
     snap,
+    terrain_area_m2,
+    terrain_outline,
+    zone_at,
 )
 from saphi_rules.issues import compute_issues
 from saphi_rules.sun import (
@@ -59,6 +63,7 @@ from saphi_rules.types import (
     SEVERITY_GOOD,
     SEVERITY_WARN,
     SOLID_KINDS,
+    ZONE_KINDS,
     Footprint,
     FreeSoil,
     FreeSpot,
@@ -69,6 +74,7 @@ from saphi_rules.types import (
     PlantSpec,
     Space,
     SunHours,
+    Zone,
 )
 
 __all__ = [
@@ -86,6 +92,7 @@ __all__ = [
     "SEVERITY_GOOD",
     "SEVERITY_WARN",
     "SOLID_KINDS",
+    "ZONE_KINDS",
     "Footprint",
     "FreeSoil",
     "FreeSpot",
@@ -96,6 +103,7 @@ __all__ = [
     "PlantSpec",
     "Space",
     "SunHours",
+    "Zone",
     "clamp",
     "compute_issues",
     "daylight_window",
@@ -106,6 +114,7 @@ __all__ = [
     "gap_between_ax",
     "hemisphere",
     "in_shadow",
+    "is_soil",
     "is_summer",
     "noon_elevation",
     "r_at",
@@ -119,4 +128,7 @@ __all__ = [
     "sun_needs",
     "sun_position",
     "sun_times",
+    "terrain_area_m2",
+    "terrain_outline",
+    "zone_at",
 ]

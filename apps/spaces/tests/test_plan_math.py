@@ -338,3 +338,67 @@ class TestSizeCap:
             for n, x in ((2, 125), (3, 175))
         ]
         assert self._cap("x", *on_top) == 30
+
+
+class TestPlotShape:
+    """The plan and the rules must agree on where the soil is."""
+
+    CUTS = (
+        [],
+        [(200, 0, 200, 200)],
+        [(0, 0, 100, 100), (300, 500, 200, 200)],
+        [(100, 0, 200, 200), (200, 100, 200, 200)],
+        [(100, 100, 100, 100)],
+        [(100, 100, 100, 100), (200, 200, 100, 100)],
+        [(0, 0, 400, 600)],
+        [(0, 200, 400, 100)],
+    )
+
+    def zones(self, cuts, kind="out", rnd=False):
+        from saphi_rules import Zone
+
+        return [
+            Zone(id=str(i), kind=kind, x_cm=x, y_cm=y, width_cm=w, length_cm=ln, round=rnd)
+            for i, (x, y, w, ln) in enumerate(cuts)
+        ]
+
+    def test_outline_matches_python(self):
+        from saphi_rules import terrain_outline
+
+        cuts = [[dict(zip("xywl", c, strict=True)) for c in cs] for cs in self.CUTS]
+        got = run(f"{json.dumps(cuts)}.map((c) => terrainOutline(400, 600, c))")
+        want = [terrain_outline(400, 600, self.zones(cs)) for cs in self.CUTS]
+        assert got == json.loads(json.dumps(want))
+
+    def test_cover_matches_python(self):
+        from dataclasses import replace
+
+        from saphi_rules import zone_at
+        from saphi_rules.tests.factories import space
+
+        zones = (
+            self.zones([(0, 0, 300, 300)], "deck")
+            + self.zones([(50, 50, 200, 200)], "pool", True)
+            + self.zones([(100, 100, 60, 60)], "bed")
+            + self.zones([(200, 0, 200, 100)])
+        )
+        s = replace(space(400, 400), zones=tuple(zones))
+        js = [
+            {
+                "kind": z.kind,
+                "x": z.x_cm,
+                "y": z.y_cm,
+                "w": z.width_cm,
+                "l": z.length_cm,
+                "round": z.round,
+            }
+            for z in zones
+        ]
+        pts = [(x, y) for x in range(0, 401, 20) for y in range(0, 401, 20)]
+        got = run(
+            f"((zs) => {json.dumps(pts)}.map(([x, y]) => zoneAt(zs, x, y)?.kind ?? null))"
+            f"({json.dumps(js)})"
+        )
+        want = [z.kind if (z := zone_at(s, *p)) else None for p in pts]
+        assert got == want
+        assert set(want) == {None, "deck", "pool", "bed", "out"}
