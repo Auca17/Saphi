@@ -131,6 +131,16 @@ def _two(shape, *rings, edge=None, inner=None, under=14):
     )
 
 
+def _clubs_top(sp: Species) -> str:
+    """Candle plant: the round ends of the joints, each with its tuft."""
+    out = _disc(_C, _C, 23, _shade(sp.leaf_color, 0.5))
+    for i, (x, y) in enumerate(((19, 21), (44, 19), (50, 40), (15, 43), (33, 52), (32, 32))):
+        out += _disc(x, y, 9, _shade(sp.leaf_color, 0.86)) + _disc(x - 1, y - 1, 6.6, sp.leaf_color)
+        for k in range(5):
+            out += _tleaf(sp, "lanceolate", x, y, i * 31 + k * 72, 0.62, "#6F9A5C")
+    return out
+
+
 TOP = {
     "searsia-crenata": _d("trifoliate", 24, 1.05, 21, 22),
     "coprosma-repens": _d("round", 34, 0.58, 23, 23),
@@ -178,6 +188,12 @@ TOP = {
     "pelargonium-peltatum": _d("lobed", 16, 0.9, 19, 17),
     "ipomoea-batatas": _d("heart", 16, 1.05, 19, 18),
     "epipremnum-aureum": _two("heart", (6, 11, 31, 0.88), (5, 5, 22, 1.0), (3, 0, 14, 1.1), inner="#D9DE7C", under=15),
+    "curio-articulatus": _clubs_top,
+    "drosanthemum-floribundum": _d("linear", 60, 0.42, 25, 21),
+    "phedimus-spurius": _two("round", (11, 14, 31, 1.0), (7, 7, 22, 1.0), (4, 0, 13, 1.1), edge="#C2505A", under=20),
+    "oxalis-spiralis": _d("trifoliate", 30, 0.86, 22, 20),
+    "selaginella-kraussiana": _d("feathery", 24, 0.74, 21, 23),
+    "phoenix-roebelenii": _t("feathery", (11, 1, 31, 0.84), (8, 0, 24, 1.12), under=4),
     "aloe-vera": _t("lanceolate", (8, 2, 31, 0.84), (6, 1, 22, 1.08), (4, 0, 13, 1.3), under=8),
     "dracaena-trifasciata": _swords,
     "kalanchoe-blossfeldiana": _t("scallop", (8, 11, 31, 0.84), (6, 5, 22, 1.08), (4, 0, 12, 1.3), under=17),

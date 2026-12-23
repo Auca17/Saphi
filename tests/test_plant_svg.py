@@ -98,6 +98,11 @@ class TestContract:
             "verbena-bonariensis",
             "xerochrysum-bracteatum",
             "zephyranthes-candida",
+            "curio-articulatus",
+            "drosanthemum-floribundum",
+            "oxalis-spiralis",
+            "phedimus-spurius",
+            "selaginella-kraussiana",
         }
         limit = 6144 if key in oversize else 4096
         for stage in STAGES:

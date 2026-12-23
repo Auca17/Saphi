@@ -142,7 +142,8 @@ def _heads(f, p, stage, out, cls, spots):
     r = f.get("r", 7)
     for i, (x, y, ang) in enumerate(spots):
         if stage == "flor":
-            HEADS[f["head"]](heads, p, x, y, r, ang)
+            more = {"eye": f["eye"]} if "eye" in f else {}
+            HEADS[f["head"]](heads, p, x, y, r, ang, **more)
         elif i % 3 != 2 or len(spots) < 4:
             _seeds(heads, p, f.get("seed", "dry"), x, y, r, ang)
     out.group(cls, heads, z=3)
@@ -151,6 +152,11 @@ def _heads(f, p, stage, out, cls, spots):
 def _leafset(f, p, out, specs, serrate=None, color=None):
     """Leaves with the plant's second colour: a wide ``edge`` around the
     leaf, or a ``heart`` of another colour in its middle."""
+    if f.get("clover"):
+        # three round leaflets around the tip of each stalk
+        specs = [(x, y, a + k, ln * 0.66, w) for x, y, a, ln, w in specs for k in (-72, 0, 72)]
+        K.leaves(out, color or p.leaf, None, specs, "round")
+        return
     prof = f.get("prof", "ovate")
     teeth = f.get("teeth", 0) if serrate is None else serrate
     if f.get("lobes"):
@@ -516,18 +522,29 @@ def _indoor(sp, f, p, stage, out, cls, rng):
 
 
 def _palm(sp, f, p, stage, out, cls, rng):
-    """King palm: a ringed grey trunk, a smooth green sleeve, arching fronds."""
+    """King palm: a ringed grey trunk, a smooth green sleeve, arching fronds.
+    ``shag`` is a short palm instead, its trunk rough with old leaf bases."""
+    shag, reach = f.get("shag"), f.get("reach", 1)
     young = stage == "crecimiento"
-    h = 34 if young else 74
+    h = (22 if shag else 34) if young else f.get("h", 74)
     top = SY - h
-    if not young:
+    if shag:
+        out.fill(shag, K.taper([(CX, SY), (CX, SY - h * 0.5), (CX, top)], 11, 9))
+        rows = range(int(h / 6))
+        out.line(
+            shade(shag, 0.28),
+            "".join(f"M{CX - 5.5} {SY - 3 - i * 6}l5.5 -3.4l5.5 3.4" for i in rows),
+            1.3,
+        )
+    elif not young:
         out.fill("#A79C8B", K.taper([(CX, SY), (CX, SY - h * 0.5), (CX, top + 10)], 8, 5))
         out.line("#857A6B", "".join(f"M{CX - 3} {SY - 6 - i * 7}h6" for i in range(8)), 0.8)
-    out.fill(p.leaf_l, K.taper([(CX, top + (16 if not young else 30)), (CX, top)], 7, 3))
+    if not shag:
+        out.fill(p.leaf_l, K.taper([(CX, top + (16 if not young else 30)), (CX, top)], 7, 3))
     fronds = (-96, -62, -30, 0, 32, 64, 98) if not young else (-58, -24, 20, 56)
     ribs, leaflets = "", []
     for k, a in enumerate(fronds):
-        ln = (46 if not young else 38) * rng(0.92, 1.05)
+        ln = (46 if not young else 38) * rng(0.92, 1.05) * reach
         p0, p1 = (CX, top + 2), polar(CX, top, a * 0.55, ln * 0.62)
         p3 = (CX + ln * math.sin(math.radians(a)), top - ln * 0.62 * math.cos(math.radians(a)) + 8)
         ribs += f"M{K.P(*p0)}Q{K.P(*p1)} {K.P(*p3)}"
@@ -886,6 +903,10 @@ FORMS = {
     "pelargonium-peltatum": dict(build="creep", leaf=(10.5, 6), rise=20, nodes=4, lobes=5, head="cluster", r=8.5, lift=16, seed="pod", blooms=6),
     "ipomoea-batatas": dict(build="creep", leaf=(18, 11), rise=18, nodes=5, petiole=6, prof="heart", new="#E4EE8C"),
     "epipremnum-aureum": dict(build="creep", leaf=(20, 11), rise=26, nodes=4, petiole=5, prof="heart", heart="#D9DE7C", new="#C6DE7A"),
+    "drosanthemum-floribundum": dict(build="creep", leaf=(9.5, 3), rise=17, nodes=6, prof="lanceolate", stem="#A8806A", head="daisy", eye="#F6E7A8", r=7, lift=5, seed="dry"),
+    "phedimus-spurius": dict(build="creep", leaf=(10.5, 7.6), rise=14, nodes=4, prof="round", stem="#A84A50", edge="#C2505A", head="cluster", r=6, lift=8, seed="dry"),
+    "oxalis-spiralis": dict(build="creep", leaf=(12, 7.6), rise=17, nodes=3, petiole=6, clover=True, stem="#C76482", head="five", r=6, lift=9, seed="pod", blooms=6),
+    "selaginella-kraussiana": dict(build="creep", leaf=(12, 4), rise=15, nodes=6, teeth=2, prof="lanceolate", new="#C4E07A"),
     # blades
     "chlorophytum-comosum": dict(build="blades", n=15, h=52, w=3.4, spread=150, arch=0.12, stripe="#F1F3DC", runners=True),
     "zephyranthes-candida": dict(build="blades", n=17, h=50, w=1.7, spread=110, arch=0.14, head="crocus", r=14, stalks=((-34, 44), (-12, 56), (12, 50), (32, 42)), seed="pod"),
@@ -901,6 +922,8 @@ FORMS = {
     "pachira-aquatica": dict(build="indoor", h=104, nodes=7, leaf=(21, 4.6), limb=17, open=70, fan=(-76, -38, 0, 38, 76), braid=True, bare=0.5, tip=(-60, -20, 20, 60)),
     # their own skeleton
     "archontophoenix-cunninghamiana": dict(build="palm"),
+    "phoenix-roebelenii": dict(build="palm", h=44, shag="#8A6038", reach=1.16),
+    "curio-articulatus": dict(build="clubs"),
     "beaucarnea-recurvata": dict(build="ponytail"),
     "strelitzia-nicolai": dict(build="paddle"),
     "monstera-deliciosa": dict(build="monstera"),
@@ -948,6 +971,44 @@ def _ferny(sp, f, p, stage, out, cls, rng):
 
 
 BUILDS["ferny"] = _ferny
+
+
+def _clubs(sp, f, p, stage, out, cls, rng):
+    """Candle plant: upright chains of swollen joints, pinched where they
+    meet, with a tuft of small leaves on top."""
+    young = stage == "crecimiento"
+    arms = ((0, 2, 0),) if young else ((-1, 3, -5), (1, 3, 6), (0, 4, 0), (-2, 2, -9), (2, 2, 10))
+    tops = []
+    for k, (side, n, lean) in enumerate(arms):
+        x, y = CX + side * 13, SY - 1
+        necks, joints, lights = f"M{K.P(x, y)}", "", ""
+        for j in range(n):
+            ln, a = 25 - j * 1.6, lean + rng(-5, 5)
+            (ax, ay), (bx, by) = polar(x, y, a, ln * 0.3), polar(x, y, a, ln * 0.7)
+            joints += f"M{K.P(ax, ay)}L{K.P(bx, by)}"
+            lights += f"M{K.P(ax - 1.4, ay)}L{K.P(bx - 1.4, by)}"
+            x, y = polar(x, y, a, ln)
+            necks += f"L{K.P(x, y)}"
+        out.line(p.leaf_d, necks, 5.4, z=k * 0.1)
+        out.line(p.leaf_d, joints, 11, z=k * 0.1 + 0.02)
+        out.line(p.leaf, lights, 7.6, z=k * 0.1 + 0.04)
+        tops.append((x, y))
+    tuft = [(x, y + 2, a, 10, 2.8) for x, y in tops for a in (-58, -20, 20, 58)]
+    K.leaves(out, "#6F9A5C", None, tuft, "lanceolate")
+    if young:
+        return
+    sub = Ink()
+    ends = [(x + 1, y - 13) for x, y in tops[:3]]
+    sub.line(p.stem, "".join(f"M{K.P(x - 1, y + 13)}L{K.P(x, y)}" for x, y in ends), 1.3)
+    for x, y in ends:
+        if stage == "flor":
+            _cluster(sub, p, x, y, 5.4, 0)
+        else:
+            _seeds(sub, p, "fluff", x, y, 7, 0)
+    out.group(cls, sub, z=3)
+
+
+BUILDS["clubs"] = _clubs
 
 
 def _draw(sp, p, stage, out, cls, rng):

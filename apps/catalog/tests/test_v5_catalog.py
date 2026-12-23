@@ -163,7 +163,7 @@ class TestToxicity:
 class TestTreeGrowth:
     def test_every_tree_knows_its_years_to_adult(self):
         trees = Plant.objects.filter(lifecycle=Plant.Lifecycle.TREE)
-        assert trees.count() == 20 + 8
+        assert trees.count() == 20 + 9
         for t in trees:
             assert t.years_to_adult and 3 <= t.years_to_adult <= 20, t.slug
             assert t.sources["growth"].startswith("Aproximado")

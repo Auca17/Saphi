@@ -292,6 +292,8 @@ PLANT_PESTS |= {
     "Picea pungens": ("ncsu:picea-pungens", ("aranuela", "pulgones", "cochinillas")),
     "Beaucarnea recurvata": ("ncsu:beaucarnea-recurvata", ("cochinillas", "aranuela")),
     "Strelitzia nicolai": ("ncsu:strelitzia-nicolai", ("cochinillas", "aranuela", "pulgones")),
+    "Oxalis spiralis": ("ncsu:oxalis", ("pulgones", "minador", "aranuela")),
+    "Phoenix roebelenii": ("ncsu:phoenix-roebelenii", ("cochinillas", "trips")),
 }
 
 
