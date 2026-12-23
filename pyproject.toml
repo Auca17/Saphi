@@ -46,6 +46,11 @@ ignore = [
 "scripts/**" = ["T20"]
 "scripts/build_produce.py" = ["E501"] # path data
 "apps/catalog/seed_glossary.py" = ["E501"] # prose definitions, not code
+# one row per plant: a table reads better than one value per line
+"apps/catalog/seed_data_vivero.py" = ["E501"]
+"saphi_art/descriptors_vivero.py" = ["E501"]
+"saphi_art/species_vivero.py" = ["C408", "E501"]
+"saphi_art/topview_vivero.py" = ["E501"]
 
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "config.settings"

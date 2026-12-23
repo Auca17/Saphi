@@ -244,6 +244,56 @@ PLANT_PESTS = {
     "Robinia pseudoacacia": ("locust", ("cochinillas", "aranuela")),
 }
 
+# Second nursery round: the same table, with hosts named by the NC State
+# Extension Plant Toolbox (https://plants.ces.ncsu.edu/plants/<page>/).
+PLANT_PESTS |= {
+    "Nerium oleander": ("ncsu:nerium-oleander", ("pulgones", "cochinillas")),
+    "Pittosporum tobira": ("ncsu:pittosporum-tobira", ("pulgones", "cochinillas", "mosca-blanca")),
+    "Gardenia jasminoides": ("ncsu:gardenia-jasminoides", ("mosca-blanca",)),
+    "Euphorbia pulcherrima": (
+        "ncsu:euphorbia-pulcherrima",
+        ("mosca-blanca", "cochinillas", "aranuela"),
+    ),
+    "Salvia guaranitica": ("ncsu:salvia-guaranitica", ("mosca-blanca", "pulgones", "aranuela")),
+    "Salvia splendens": ("ncsu:salvia-splendens", ("pulgones", "aranuela", "mosca-blanca")),
+    "Tagetes patula": ("ncsu:tagetes-patula", ("aranuela", "trips")),
+    "Coleus scutellarioides": (
+        "ncsu:coleus-scutellarioides",
+        ("pulgones", "mosca-blanca", "aranuela"),
+    ),
+    "Iresine herbstii": ("ncsu:iresine-herbstii", ("pulgones", "aranuela")),
+    "Begonia × benariensis": ("ncsu:begonia", ("babosas", "mosca-blanca", "trips")),
+    "Begonia × semperflorens-cultorum": ("ncsu:begonia-wax-types", ("cochinillas", "trips")),
+    "Pelargonium × hortorum": ("ncsu:pelargonium-x-hybridum", ("aranuela", "cochinillas")),
+    "Gazania rigens": ("ncsu:gazania-rigens", ("cochinillas", "pulgones")),
+    "Arctotis × hybrida": ("ncsu:arctotis", ("pulgones", "aranuela", "minador")),
+    "Farfugium japonicum": ("ncsu:farfugium-japonicum", ("babosas",)),
+    "Asparagus aethiopicus": (
+        "ncsu:asparagus-densiflorus-sprengeri-group",
+        ("aranuela", "babosas", "pulgones"),
+    ),
+    "Zephyranthes candida": ("ncsu:zephyranthes-candida", ("babosas", "aranuela")),
+    "Cymbidium sp.": ("ncsu:cymbidium", ("pulgones", "aranuela", "cochinillas")),
+    "Petunia × hybrida": ("ncsu:petunia-x-hybrida", ("pulgones", "babosas")),
+    "Lantana montevidensis": ("ncsu:lantana-montevidensis", ("mosca-blanca", "aranuela")),
+    "Hedera helix": ("ncsu:hedera-helix", ("aranuela", "pulgones", "cochinillas")),
+    "Pelargonium peltatum": ("ncsu:pelargonium-peltatum", ("aranuela", "cochinillas")),
+    "Epipremnum aureum": ("ncsu:epipremnum-aureum", ("cochinillas",)),
+    "Aloe vera": ("ncsu:aloe-vera", ("cochinillas", "pulgones")),
+    "Dracaena trifasciata": ("ncsu:dracaena-trifasciata", ("cochinillas", "aranuela")),
+    "Kalanchoe blossfeldiana": (
+        "ncsu:kalanchoe-blossfeldiana",
+        ("pulgones", "cochinillas", "aranuela"),
+    ),
+    "Euphorbia grandicornis": ("ncsu:euphorbia", ("cochinillas", "aranuela", "pulgones")),
+    "Ficus benjamina": ("ncsu:ficus-benjamina", ("cochinillas", "aranuela", "trips")),
+    "Ficus lyrata": ("ncsu:ficus-lyrata", ("cochinillas", "aranuela", "trips")),
+    "Pachira aquatica": ("ncsu:pachira-aquatica", ("cochinillas", "pulgones")),
+    "Picea pungens": ("ncsu:picea-pungens", ("aranuela", "pulgones", "cochinillas")),
+    "Beaucarnea recurvata": ("ncsu:beaucarnea-recurvata", ("cochinillas", "aranuela")),
+    "Strelitzia nicolai": ("ncsu:strelitzia-nicolai", ("cochinillas", "aranuela", "pulgones")),
+}
+
 
 def pests_for(plant) -> list[Pest]:
     """Pests to show on a plant's sheet; empty when nothing is sourced."""

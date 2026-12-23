@@ -74,6 +74,8 @@ ARCHETYPE_MOTION = {
     "tall-crop": "flexible-herb",
     # a cactus column or pad stack barely yields; flowers still nod a little
     "cactus": "tree-crown",
+    "succulent": "heavy-rosette",
+    "palm": "tree-crown",
 }
 
 

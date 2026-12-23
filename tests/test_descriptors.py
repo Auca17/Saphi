@@ -108,11 +108,73 @@ EXPECTED_KEYS |= {
     "ligustrum-ovalifolium",
     "cyclamen-persicum",
 }
+# Second nursery round: the plants photographed on the shelves
+EXPECTED_KEYS |= {
+    "searsia-crenata",
+    "coprosma-repens",
+    "hypericum-calycinum",
+    "nerium-oleander",
+    "pittosporum-tobira",
+    "gardenia-jasminoides",
+    "hebe-speciosa",
+    "euryops-chrysanthemoides",
+    "buddleja-madagascariensis",
+    "euphorbia-pulcherrima",
+    "salvia-greggii",
+    "salvia-guaranitica",
+    "salvia-splendens",
+    "verbena-bonariensis",
+    "achillea-millefolium",
+    "symphyotrichum-novi-belgii",
+    "xerochrysum-bracteatum",
+    "tagetes-patula",
+    "coleus-scutellarioides",
+    "iresine-herbstii",
+    "impatiens-hawkeri",
+    "begonia-x-benariensis",
+    "begonia-x-semperflorens-cultorum",
+    "pelargonium-x-hortorum",
+    "stachys-byzantina",
+    "dianthus-caryophyllus",
+    "lobularia-maritima",
+    "gazania-rigens",
+    "arctotis-x-hybrida",
+    "dimorphotheca-ecklonis",
+    "ajuga-reptans",
+    "farfugium-japonicum",
+    "mimosa-pudica",
+    "asparagus-aethiopicus",
+    "chlorophytum-comosum",
+    "zephyranthes-candida",
+    "cymbidium-sp",
+    "beschorneria-yuccoides",
+    "petunia-x-hybrida",
+    "lantana-montevidensis",
+    "phyla-nodiflora",
+    "dichondra-repens",
+    "hedera-helix",
+    "pelargonium-peltatum",
+    "ipomoea-batatas",
+    "epipremnum-aureum",
+    "aloe-vera",
+    "dracaena-trifasciata",
+    "kalanchoe-blossfeldiana",
+    "euphorbia-grandicornis",
+    "ficus-altissima",
+    "ficus-lyrata",
+    "ficus-benjamina",
+    "pachira-aquatica",
+    "picea-pungens",
+    "archontophoenix-cunninghamiana",
+    "beaucarnea-recurvata",
+    "strelitzia-nicolai",
+    "monstera-deliciosa",
+}
 
 
-def test_catalog_has_73_species_keyed_by_scientific_slug():
+def test_catalog_has_132_species_keyed_by_scientific_slug():
     assert set(species_keys()) == EXPECTED_KEYS
-    assert len(species_keys()) == 73
+    assert len(species_keys()) == 132
 
 
 @pytest.mark.parametrize("key", sorted(EXPECTED_KEYS))

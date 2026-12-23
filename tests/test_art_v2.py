@@ -11,6 +11,7 @@ import math
 import re
 import xml.etree.ElementTree as ET
 from collections import Counter
+from functools import cache
 
 import pytest
 from art_raster import TOKEN_COLORS, color_grid
@@ -27,6 +28,7 @@ def _body(svg: str) -> str:
     return re.sub(r'aria-label="[^"]*"', "", svg)
 
 
+@cache
 def _dominant(key: str, stage: str = "flor") -> str:
     """Most-painted color of the drawing, ignoring the ground tokens."""
     counts = Counter(c.upper() for row in color_grid(plant_svg(key, stage)) for c in row if c)
@@ -66,8 +68,9 @@ class TestPersonality:
         from apps.catalog.seed_data_ar import PLANTS_AR
         from apps.catalog.seed_data_nursery import PLANTS_NURSERY
         from apps.catalog.seed_data_v4 import PLANTS_V4
+        from apps.catalog.seed_data_vivero import PLANTS_VIVERO
 
-        seeds = PLANTS + PLANTS_AR + PLANTS_V4 + PLANTS_NURSERY
+        seeds = PLANTS + PLANTS_AR + PLANTS_V4 + PLANTS_NURSERY + PLANTS_VIVERO
         by_sci = {p["scientific_name"]: p["color"] for p in seeds}
         for key in ALL:
             sp = get_species(key)

@@ -98,6 +98,13 @@ acacia blanca with a tall oval crown and hanging white racemes;
 mburucuyá on a trellis; chaucha on a cane; hortensia domes nested in big
 serrated leaves; lettuce as a ruffled head at harvest.
 
+**Builds.** The second nursery round (`species_vivero.py`) does not give each
+plant its own skeleton. `FORMS` holds one row per plant: a build (bush, mound,
+blades, creeping, indoor tree...) plus the parts that tell it apart: leaf
+outline, second leaf colour, flower head and height. A new shelf plant is
+usually one row there, one in `descriptors_vivero.py` and one in
+`topview_vivero.py`.
+
 **Byte budget.** Fills are merged per paint and re-emitted on a half-unit
 integer grid inside a `scale(.5)` group (`ink.compact`); strokes stay in
 viewBox units so every rasterizer agrees on their width. Most species

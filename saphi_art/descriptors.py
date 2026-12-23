@@ -8,6 +8,8 @@ See docs/plant-art.md for the full format reference.
 
 from dataclasses import dataclass
 
+from saphi_art.descriptors_vivero import ROWS
+
 STAGES = ("brote", "crecimiento", "flor", "fruto")
 STAGE_LABELS = {
     "brote": "Brote",
@@ -30,6 +32,8 @@ ARCHETYPES = (
     "aromatic",
     "tall-crop",
     "cactus",
+    "succulent",
+    "palm",
 )
 LEAF_SHAPES = (
     "needle",
@@ -1677,6 +1681,9 @@ SPECIES = {
         ),
     )
 }
+
+# The second nursery round is one long table in its own module.
+SPECIES.update({row["key"]: Species(**row) for row in ROWS})
 
 
 def get_species(key: str) -> Species:

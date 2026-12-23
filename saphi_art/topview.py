@@ -1218,6 +1218,14 @@ _ACCENTS_BY_KEY = {
 }
 
 
+# One row per plant of the second nursery round. At the bottom because that
+# module builds on the drawers above.
+from saphi_art.topview_vivero import TOP as _TOP_VIVERO  # noqa: E402
+
+_DRAWERS.update(_TOP_VIVERO)
+_TOP_KIND.update({key: key for key in _TOP_VIVERO})
+
+
 @cache
 def top_marker_inner_svg(species_key: str, stage: str = "fruto") -> str:
     """Canopy-from-above inner markup for a ``<svg viewBox="0 0 64 64">``.

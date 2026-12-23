@@ -3,6 +3,7 @@
 import pytest
 
 from apps.catalog.models import PairRelation, Plant
+from apps.catalog.seed_data_vivero import PLANTS_VIVERO
 
 pytestmark = pytest.mark.django_db
 
@@ -101,13 +102,14 @@ def plant(sci):
 
 
 class TestPlantSeed:
-    def test_seeds_the_23_prototype_species_plus_the_argentine_19_plus_v4_23_plus_nursery_8(self):
-        assert Plant.objects.count() == 73
+    def test_seeds_every_round_and_nothing_else(self):
+        assert Plant.objects.count() == 23 + 19 + 23 + 8 + 59
         assert set(Plant.objects.values_list("scientific_name", flat=True)) == (
             EXPECTED_SCIENTIFIC_NAMES
             | EXPECTED_AR_NAMES
             | EXPECTED_V4_NAMES
             | EXPECTED_NURSERY_NAMES
+            | {p["scientific_name"] for p in PLANTS_VIVERO}
         )
 
     def test_single_prototype_values_become_min_max(self):

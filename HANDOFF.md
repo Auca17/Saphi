@@ -28,6 +28,7 @@ Usuario objetivo: "gente que no tiene mucha idea, y les gustaria un patio lindo,
   - El tamaño de una planta llega hasta el borde del espacio o hasta la vecina (`sizeRoom` en `sandbox.js`). Una planta baja bajo un árbol no cuenta como amontonada (`under_canopy`, 30 cm libres al tronco); la regla está en Python y en JS.
   - Ficha de planta con subtítulos y "Preguntas frecuentes" al final. `pests.py` suma `product`: tipo o principio activo con fuente, nunca marca ni dosis. Quedan plantas sin plagas cargadas por falta de fuente; la ficha lo dice.
   - 8 plantas de vivero (73 en total): las 7 de las fotos del Easy y la violeta de los Alpes, cuya parte más tóxica es la raíz (`seed_data_nursery.py`, migración `catalog/0012`).
+  - 59 plantas más de las fotos de un vivero de Mendoza (132 en total): `seed_data_vivero.py`, migración `catalog/0014`. Los dibujos salen de una tabla (`species_vivero.FORMS`): sumar una planta es una fila por archivo. Quedaron 10 fotos sin cargar por no poder identificarlas; la lista está en `docs/plants-sources.md`.
   - La colección muestra el nombre de las plantas por descubrir.
   - Cosecha: arriba va "Lo próximo a cosechar" (`next_harvests` en `timeline.py`) y un solo aviso junta las fechas de siembra que faltan (`/cosecha/fechas/`). Cada espacio dice "N cosas para revisar" o "Todo en orden".
   - Catálogo: grilla de dibujos grandes y filtros por sol, poco riego y sin tóxicas. "Sin tóxicas" también saca las que tienen una parte tóxica, como el tomate. Sombra y poco riego a la vez dan cero plantas: es un dato real, no un error.

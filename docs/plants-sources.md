@@ -139,3 +139,22 @@ cyclamen. Each entry links its own sources.
   ASPCA ties the serious cases to eating tubers.
 - Approximate, not sourced per species: root depth and reach, sun hours, soil
   pH, and the clipped size of the box.
+
+# Second nursery round
+
+`apps/catalog/seed_data_vivero.py` holds 59 plants from 91 photos taken in a
+Mendoza garden centre (December 2026). Sizes, watering, pH and toxicity come
+mostly from the NC State Extension Plant Toolbox and the ASPCA lists; each
+entry links its own pages. Their pests come from the same Toolbox pages.
+
+- Plants sold for indoors carry the size they reach at home, not in the wild.
+- "Zone 9a or warmer" at the source became `frostTender` here.
+- Identified by leaf, to be confirmed: Hypericum (*H. calycinum*), Tiki tiki
+  (*Phyla nodiflora*), Buddleia amarilla (*Buddleja madagascariensis*),
+  Euforbia (*Euphorbia grandicornis*) and Zephyranthes (*Z. candida*).
+- Left out because the photo or the label was not enough: As de basto,
+  Fénix 20 l, Suculenta, Manto de la Virgen, Licopodio, Aromáticas, Oxalis,
+  Cactus, Senecio and Sedum.
+- Approximate, not sourced per species: root depth and reach, sun hours, the
+  exact pH limits when the source only says "neutral" or "acid", and the years
+  a tree takes to reach its drawn size.
