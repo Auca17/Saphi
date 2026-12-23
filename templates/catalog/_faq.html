@@ -6,7 +6,7 @@ guessing. Products are named by type, never by brand or dose.{% endcomment %}
   <h2 id="ps-faq">{% translate "Preguntas frecuentes" %}</h2>
   <div class="faq">
     <details class="more">
-      <summary><h3>{% translate "¿Qué la suele atacar?" %}</h3><span class="faq-short">{% if pests %}{% for pest in pests %}{{ pest.name }}{% if not forloop.last %} · {% endif %}{% endfor %}{% else %}{% translate "Todavía sin datos confiables." %}{% endif %}</span><svg class="ic sm" aria-hidden="true"><use href="#i-plus"/></svg></summary>
+      <summary><span class="faq-ic" style="--n:#E5AE52" aria-hidden="true"><svg class="ic"><use href="#i-alert"/></svg></span><h3>{% translate "¿Qué la suele atacar?" %}</h3><span class="faq-short">{% if pests %}{% for pest in pests %}{{ pest.name }}{% if not forloop.last %} · {% endif %}{% endfor %}{% else %}{% translate "Todavía sin datos confiables." %}{% endif %}</span><svg class="ic sm" aria-hidden="true"><use href="#i-plus"/></svg></summary>
       <div class="more-body">
         {% if pests %}
         <dl class="faq-list">
@@ -19,7 +19,7 @@ guessing. Products are named by type, never by brand or dose.{% endcomment %}
     </details>
     {% if pests %}
     <details class="more">
-      <summary><h3>{% translate "¿Qué hago si la veo atacada?" %}</h3><span class="faq-short">{% translate "Empezá por lo más simple, sin veneno." %}</span><svg class="ic sm" aria-hidden="true"><use href="#i-plus"/></svg></summary>
+      <summary><span class="faq-ic" style="--n:#86C79A" aria-hidden="true"><svg class="ic"><use href="#i-check"/></svg></span><h3>{% translate "¿Qué hago si la veo atacada?" %}</h3><span class="faq-short">{% translate "Empezá por lo más simple, sin veneno." %}</span><svg class="ic sm" aria-hidden="true"><use href="#i-plus"/></svg></summary>
       <div class="more-body">
         <p>{% translate "Empezá por lo más simple. Muchas veces alcanza." %}</p>
         <dl class="faq-list">
@@ -29,7 +29,7 @@ guessing. Products are named by type, never by brand or dose.{% endcomment %}
     </details>
     {% endif %}
     <details class="more">
-      <summary><h3>{% translate "¿Qué veneno le pongo?" %}</h3><span class="faq-short">{% if pests %}{% translate "Solo si lo simple no alcanzó." %}{% else %}{% translate "Ninguno por ahora." %}{% endif %}</span><svg class="ic sm" aria-hidden="true"><use href="#i-plus"/></svg></summary>
+      <summary><span class="faq-ic" style="--n:#6FB4D6" aria-hidden="true"><svg class="ic"><use href="#i-shield"/></svg></span><h3>{% translate "¿Qué veneno le pongo?" %}</h3><span class="faq-short">{% if pests %}{% translate "Solo si lo simple no alcanzó." %}{% else %}{% translate "Ninguno por ahora." %}{% endif %}</span><svg class="ic sm" aria-hidden="true"><use href="#i-plus"/></svg></summary>
       <div class="more-body">
         {% if pests %}
         <p>{% translate "Solo si lo anterior no alcanzó. Pedilo por este nombre en el vivero:" %}</p>
@@ -49,7 +49,7 @@ guessing. Products are named by type, never by brand or dose.{% endcomment %}
       </div>
     </details>
     <details class="more">
-      <summary><h3>{% translate "¿Le sirve la tierra de mi casa?" %}</h3><span class="faq-short">{% if plant.soil_fit == "no" %}{% translate "Casi seguro que no." %}{% elif plant.soil_fit == "yes" %}{% translate "En general sí." %}{% else %}{% translate "Depende: conviene medirla." %}{% endif %}</span><svg class="ic sm" aria-hidden="true"><use href="#i-plus"/></svg></summary>
+      <summary><span class="faq-ic" style="--n:#C99A78" aria-hidden="true"><svg class="ic"><use href="#i-sprout"/></svg></span><h3>{% translate "¿Le sirve la tierra de mi casa?" %}</h3><span class="faq-short">{% if plant.soil_fit == "no" %}{% translate "Casi seguro que no." %}{% elif plant.soil_fit == "yes" %}{% translate "En general sí." %}{% else %}{% translate "Depende: conviene medirla." %}{% endif %}</span><svg class="ic sm" aria-hidden="true"><use href="#i-plus"/></svg></summary>
       <div class="more-body">
         <p>{% if plant.needs_acid_soil %}{% translate "Casi seguro que no: la tierra de Mendoza suele ser alcalina y esta planta la quiere ácida. Va mejor en maceta con sustrato ácido." %}{% elif plant.soil_fit == "yes" %}{% translate "En general sí: aguanta la tierra algo alcalina, como suele ser la de Mendoza. Para estar seguro, comparala con el número de «Suelo»." %}{% else %}{% translate "Compará tu tierra con el número que figura en «Suelo». Si está cerca, le sirve." %}{% endif %}</p>
         {% include "catalog/_ph_help.html" %}

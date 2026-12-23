@@ -170,17 +170,44 @@
 .need dd span:not(.year) { font-size: 14.5px; color: var(--ink-2); }
 .need-sow dd b::first-letter { text-transform: uppercase; }
 .year { display: grid; grid-template-columns: repeat(12, 1fr); gap: 3px; margin-top: 6px; }
-.year i { display: grid; place-items: center; height: 26px; border-radius: 7px; font-style: normal; font-size: 12px; text-transform: uppercase; color: var(--ink-2); background: var(--line); }
-.year i.on { background: var(--n); color: #0A1611; font-weight: 600; }
+.year > span { display: grid; gap: 4px; justify-items: center; }
+.year small { font-size: 12px; text-transform: uppercase; color: var(--ink-2); }
+.year i { display: grid; place-items: center; width: 100%; height: 30px; border-radius: 9px; border: 1px solid transparent; background: var(--line); }
+.year i.on { border-color: var(--n); background: color-mix(in srgb, var(--n) 30%, transparent); color: color-mix(in srgb, var(--n) 60%, var(--ink)); }
+.year i .ic { width: 16px; height: 16px; }
 
-.growth-strip { padding: 6px 0 0; }
-@media (width < 900px) { .growth-strip text { font-size: 17px !important; } }
+/* how it grows: four drawings on one line, drawn from sprout to harvest */
+.steps { container-type: inline-size; list-style: none; margin: 0; padding: 6px 0 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.steps li { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; font-size: 13.5px; line-height: 1.25; color: var(--ink-2); }
+.steps b { font-size: 14.5px; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+.step-art svg { display: block; width: 100%; max-width: 96px; height: auto; }
+.steps li > i { position: relative; z-index: 1; width: 14px; height: 14px; margin: 6px 0; border-radius: 50%; background: var(--leaf); border: 3px solid var(--paper-2); box-shadow: 0 0 0 2px var(--leaf); }
+.steps li + li > i::before { content: ""; position: absolute; right: 13px; top: 3px; width: calc(25cqw - 20px); height: 3px; background: var(--leaf); border-radius: 2px; }
+.steps .here > i { background: var(--good); box-shadow: 0 0 0 2px var(--good), 0 0 16px 3px var(--good); }
+.step-here { color: var(--good); font-weight: 600; }
+/* the plant's place in the ground, and in the reader's own garden */
+.ps-soil { align-self: stretch; margin-top: 16px; border-radius: 18px; overflow: hidden; border: 1px solid var(--line); background: color-mix(in srgb, var(--c) 10%, transparent); }
+.soil-cut { display: block; width: 100%; height: auto; }
+.soil-depth text { font: 600 14px var(--f-body); }
+.ps-mine { align-self: stretch; display: flex; align-items: center; gap: 12px; margin-top: 16px; padding: 12px 14px; border-radius: 16px; background: var(--good-bg); color: inherit; text-align: left; text-decoration: none; }
+.ps-mine .ic { color: var(--good); }
+.ps-mine > span { display: flex; flex-direction: column; font-size: 14.5px; color: var(--ink-2); }
+.ps-mine b { color: var(--ink); }
+.ps-mine:hover b { text-decoration: underline; text-underline-offset: 3px; }
+@media (prefers-reduced-motion: no-preference) {
+  .steps li + li > i::before { transform-origin: 0 50%; animation: step-line .35s linear both; }
+  .steps li:nth-child(2) > i::before { animation-delay: .2s; } .steps li:nth-child(3) > i::before { animation-delay: .55s; } .steps li:nth-child(4) > i::before { animation-delay: .9s; }
+  .steps .here > i { animation: step-pulse 2.4s ease-in-out infinite; }
+  @keyframes step-line { from { transform: scaleX(0); } }
+  @keyframes step-pulse { 50% { box-shadow: 0 0 0 2px var(--good), 0 0 6px 1px var(--good); } }
+}
 .rel-head { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
 .rel-kind { font-size: 13px; color: var(--ink-2); }
 
-.faq .more > summary { min-height: 56px; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; padding-block: 10px; }
-.faq .more > summary > .ic { grid-area: 1 / 2 / span 2; }
-.faq-short { grid-column: 1; font-size: 14.5px; font-weight: 400; color: var(--ink-2); }
+.faq .more > summary { min-height: 56px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; padding-block: 10px; }
+.faq .more > summary > .ic { grid-area: 1 / 3 / span 2; }
+.faq-ic { grid-area: 1 / 1 / span 2; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: color-mix(in srgb, var(--n) 18%, transparent); color: color-mix(in srgb, var(--n) 62%, var(--ink)); }
+.faq-short { grid-column: 2; font-size: 14.5px; font-weight: 400; color: var(--ink-2); }
 .faq h3 { font-size: 17px; }
 .faq h4 { margin: 20px 0 0; font-size: 15px; }
 .faq .more-body { padding-bottom: 22px; }
@@ -212,5 +239,4 @@
   .crumbs { grid-area: 1 / 1 / 1 / 2; }
   .ps-hero { grid-row: 2; }
   .ps-side { grid-area: 2 / 3; }
-  .growth-strip text { font-size: 16px !important; }
 }

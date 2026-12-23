@@ -8,6 +8,11 @@ from django.utils.text import slugify
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.http import require_GET, require_POST
 
+from apps.spaces.growth import current_stage
+from apps.spaces.models import Placement
+from saphi_art import stage_label
+from saphi_art.descriptors import SPECIES, STAGES
+
 from .models import GlossaryTerm, PairRelation, Plant, SavedPlant
 from .pests import pests_for
 
@@ -137,6 +142,29 @@ def _meters(cm):
     return f"{cm / 100:g}".replace(".", ",")
 
 
+def _mine(user, plant) -> dict:
+    """The plant in the reader's own spaces: where, how many, and the stage
+    of the only one they gave a date or a stage to (several may differ)."""
+    mine, stage = {}, None
+    if user.is_authenticated:
+        rows = list(
+            Placement.objects.filter(space__user=user, plant=plant)
+            .select_related("space", "plant")
+            .order_by("space_id", "id")
+        )
+        for pl in rows:
+            here = mine.setdefault(pl.space_id, {"pk": pl.space_id, "name": pl.space.name, "n": 0})
+            here["n"] += pl.count or plant.default_count or 1
+        stages = {current_stage(pl) for pl in rows if pl.stage or pl.planted_at}
+        stage = stages.pop() if len(stages) == 1 else None
+    species = SPECIES.get(plant.art_key)
+    steps = [
+        {"key": k, "label": stage_label(species, k), "here": k == stage}
+        for k in (STAGES if species else ())
+    ]
+    return {"mine": list(mine.values()), "steps": steps}
+
+
 def _v4_notes(plant):
     """demo-v4 plain-language lines for the sheet: sun hours, roots that
     hold back neighbours, roots near walls (None where there is no data)."""
@@ -220,6 +248,7 @@ def plant_detail(request, slug):
             "sowing_labels": [str(MONTHS[m - 1]) for m in plant.sowing_months],
             "year": [(str(m)[:1], n in plant.sowing_months) for n, m in enumerate(MONTHS, 1)],
             "hero_stage": plant.art_stage,
+            **_mine(request.user, plant),
             "pests": pests_for(plant),
             "is_saved": request.user.is_authenticated
             and request.user.saved_plants.filter(plant=plant).exists(),

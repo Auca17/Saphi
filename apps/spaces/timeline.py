@@ -132,6 +132,13 @@ def add_months(first: date, n: int) -> date:
     return date(i // 12, i % 12 + 1, 1)
 
 
+def _tone(row: dict) -> str:
+    """The bar's color says when: pick it now, within a month, or later."""
+    if row.get("in_window"):
+        return "ready"
+    return "soon" if 0 < row["days_left"] <= 30 else "past" if row.get("past_window") else "later"
+
+
 def harvest_calendar(timelines: list[dict], start: date, today: date, months: int = 3) -> dict:
     """When each crop can be picked, on a real calendar of ``months`` from
     ``start`` (a first of month). A bar is the harvest window: planting day
@@ -160,11 +167,11 @@ def harvest_calendar(timelines: list[dict], start: date, today: date, months: in
                     "closes": closes - timedelta(days=1),
                     "left": left,
                     "width": right - left,
-                    # a short window has no room for its name: it goes beside
-                    # the bar, on the side with more space
-                    "fit": "tight" if right - left < 24 else "mid" if right - left < 52 else "",
-                    "flip": 100 - right < 32,
-                    "offset": 100 - right,
+                    # the thin line that leads to the bar: growing time, from
+                    # planting (or the edge of the screen) to the first harvest
+                    "grow_left": pct(max(r["planted"], start)),
+                    "grow_width": max(left - pct(max(r["planted"], start)), 0),
+                    "tone": _tone(r),
                     "cut_start": opens < start,
                     "cut_end": closes > end,
                 }
@@ -176,6 +183,11 @@ def harvest_calendar(timelines: list[dict], start: date, today: date, months: in
             for i in range(months)
         ],
         "bars": bars,
+        "ticks": [
+            {"day": d, "left": pct(first.replace(day=d))}
+            for first in (add_months(start, i) for i in range(months))
+            for d in (10, 20)
+        ],
         "today": pct(today) if start <= today < end else None,
         "prev": add_months(start, -1),
         "next": add_months(start, 1),

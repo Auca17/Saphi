@@ -195,10 +195,10 @@ class TestPlantDetail:
         )
         faq = rest[rest.index("Preguntas frecuentes") :]
         for title in titles:
-            assert f"<summary><h3>{title}</h3>" in faq, title
+            assert f"<h3>{title}</h3>" in faq, title
         for title in ("Dónde va", "Con quién se lleva"):
             assert f"<h2>{title}</h2>" in rest, title
-        assert "Cuándo cosechar" in rest
+        assert "a los 70–85 días" in rest
         assert not re.search(r"<details[^>]*\sopen", html)
 
     def test_evidence_sits_behind_the_confidence_pill(self, client):

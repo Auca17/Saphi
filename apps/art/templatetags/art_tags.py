@@ -5,6 +5,7 @@
 {% plant_art "zea-mays" "flor" 80 crop=True %}   (square, cropped to the plant)
 {% growth_strip "lavandula-angustifolia" %}
 {% plant_roots "daucus-carota" %}          (stage optional)
+{% soil_cut "daucus-carota" "30–60 cm" %}
 """
 
 from functools import cache
@@ -20,14 +21,19 @@ from django.utils.translation import gettext
 from saphi_art import (
     growth_strip_svg,
     patio_scene_svg,
+    plant_inner_svg,
     plant_svg,
     plant_thumb_svg,
+    root_frag,
     root_svg,
     scale_grid_svg,
     sow_strip_svg,
 )
 from saphi_art import stage_label as _stage_label
 from saphi_art.descriptors import SPECIES
+from saphi_art.render import SY as SOIL_Y
+from saphi_art.render import H as ART_H
+from saphi_art.render import W as ART_W
 
 register = template.Library()
 
@@ -76,6 +82,46 @@ def growth_strip(species_key: str, size: int = 520, current: str | None = None) 
 @register.simple_tag
 def plant_roots(species_key: str, stage: str = "fruto", size: int = 96) -> str:
     return _safe(root_svg(species_key, stage, size=size))
+
+
+@register.simple_tag
+def soil_cut(species_key: str, depth: str = "") -> str:
+    """The plant standing on a slice of soil, with its roots and how deep
+    they go. The roots are scaled to fill the slice: the number is the
+    measure, the drawing says what kind of root it is."""
+    if species_key not in SPECIES:
+        return ""
+    root = root_frag(species_key, "fruto", color="#E6C79C")
+    ky = 78 / root["depth_px"]
+    kx = min(ky, 95 / root["spread_px"])
+    return format_html(
+        '<svg class="soil-cut" viewBox="0 -30 300 220" role="img" aria-label="{}">'
+        '<g fill="none"><path d="M0 76q38-7 75 0t75 0 75 0 75 0V190H0Z" fill="#7C573A"/>'
+        '<path d="M0 116q50 8 100 0t100 0 100 0V190H0Z" fill="#614229"/>'
+        '<path d="M0 156q40-7 80 0t80 0 80 0 80 0V190H0Z" fill="#47301F"/></g>'
+        '<g fill="#9B7552"><circle cx="38" cy="100" r="3"/><circle cx="256" cy="98" r="4"/>'
+        '<circle cx="226" cy="140" r="3"/><circle cx="66" cy="146" r="4"/>'
+        '<circle cx="272" cy="168" r="3"/><circle cx="112" cy="176" r="2.5"/></g>'
+        '<g transform="translate(150 76) scale({} {}) translate({} {})">{}</g>'
+        '<svg x="106" y="{}" width="88" height="110" viewBox="0 0 {} {}">{}</svg>{}</svg>',
+        gettext("Corte de la tierra con las raíces"),
+        round(kx, 3),
+        round(ky, 3),
+        -root["cx"],
+        -root["soil_y"],
+        _safe(root["svg"]),
+        round(77 - 110 * SOIL_Y / ART_H, 1),
+        ART_W,
+        ART_H,
+        _safe(plant_inner_svg(species_key, "fruto")),
+        format_html(
+            '<g class="soil-depth"><path d="M40 80v74M34 80h12M34 154h12" stroke="#F4E6D2"'
+            ' stroke-width="1.6" fill="none"/><text x="50" y="121" fill="#FFF6E8">{}</text></g>',
+            depth,
+        )
+        if depth
+        else "",
+    )
 
 
 @register.simple_tag

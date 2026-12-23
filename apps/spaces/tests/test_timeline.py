@@ -533,3 +533,38 @@ class TestHarvestNote:
             pl = mk_placed(space, "tomate", days_ago=77)
             assert logged.post(self.URL, {"crop": pl.pk, "unit": "kg"}).status_code == 400
         assert not HarvestEntry.objects.exists()
+
+
+class TestCalendarBars:
+    """The growing line, the bar's color and the day marks."""
+
+    def bar(self, space, today, days_ago):
+        Placement.objects.create(
+            space=space,
+            plant=Plant.objects.get(slug="tomate"),
+            x_cm=40,
+            y_cm=40,
+            planted_at=today - timedelta(days=days_ago),
+        )
+        rows = timeline.timeline_rows(space, today)
+        cal = timeline.harvest_calendar(
+            [{"space": space, "rows": rows}], today.replace(day=1), today
+        )
+        return cal["bars"][0]
+
+    @pytest.mark.parametrize(
+        "days_ago,tone", [(77, "ready"), (50, "soon"), (10, "later"), (90, "past")]
+    )
+    def test_tone(self, space, days_ago, tone):
+        assert self.bar(space, date(2026, 12, 20), days_ago)["tone"] == tone
+
+    def test_the_line_runs_from_planting_to_the_first_harvest(self, space):
+        bar = self.bar(space, date(2026, 12, 20), 10)
+        assert bar["grow_left"] == pytest.approx(9 / 90 * 100, abs=0.2)
+        assert bar["grow_left"] + bar["grow_width"] == pytest.approx(bar["left"], abs=0.2)
+
+    def test_ticks_on_the_10th_and_20th(self):
+        cal = timeline.harvest_calendar([], date(2026, 12, 1), date(2026, 12, 20))
+        assert [t["day"] for t in cal["ticks"]] == [10, 20] * 3
+        lefts = [t["left"] for t in cal["ticks"]]
+        assert lefts == sorted(lefts) and 0 < lefts[0] and lefts[-1] < 100

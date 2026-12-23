@@ -54,6 +54,10 @@
       {% if plant.root_depth_cm_max %}<div><dt>{% translate "Raíz" %}</dt><dd>{{ plant.root_depth_cm_min|msize:plant.root_depth_cm_max }} de hondo</dd></div>{% endif %}
       {% if plant.years_to_adult %}<div><dt>{% translate "Llega a adulta" %}</dt><dd>{% blocktranslate count n=plant.years_to_adult %}en {{ n }} año{% plural %}en unos {{ n }} años{% endblocktranslate %}</dd></div>{% endif %}
     </dl>
+    {% if mine %}
+    <a class="ps-mine" href="{% url "sandbox" mine.0.pk %}"><svg class="ic" aria-hidden="true"><use href="#i-leaf"/></svg><span><b>{% if plant.kind == "harvest" %}{% translate "En tu huerta" %}{% else %}{% translate "En tu jardín" %}{% endif %}</b><span>{% for s in mine %}{{ s.name }} ({{ s.n }}){% if not forloop.last %}, {% endif %}{% endfor %}</span></span></a>
+    {% endif %}
+    {% if plant.root_depth_cm_max %}{% with depth=plant.root_depth_cm_min|msize:plant.root_depth_cm_max %}<div class="ps-soil">{% soil_cut plant.art_key depth %}</div>{% endwith %}{% endif %}
   </header>
 
   <div class="ps-acts">
@@ -73,7 +77,7 @@
       <div class="need need-room"><dt><svg class="ic" aria-hidden="true"><use href="#i-ruler"/></svg>{% translate "Cuánto lugar" %}</dt><dd><b>{% if plant.spread_x_cm_min != plant.spread_y_cm_min or plant.spread_x_cm_max != plant.spread_y_cm_max %}{{ plant.spread_x_cm_min|msize:plant.spread_x_cm_max }} × {{ plant.spread_y_cm_min|msize:plant.spread_y_cm_max }} {% gloss "de huella" %}{% else %}{{ plant.spread_x_cm_min|msize:plant.spread_x_cm_max }} de ancho{% endif %}</b><span>{{ plant.height_cm_min|msize:plant.height_cm_max }} de alto</span></dd></div>
       <div class="need need-gap"><dt><svg class="ic" aria-hidden="true"><use href="#i-gap"/></svg>{% translate "Distancia" %}</dt><dd><b>a {{ plant.spacing_cm|msize:plant.spacing_cm }} de otras plantas</b></dd></div>
       <div class="need need-soil{% if plant.needs_acid_soil %} need-wide{% endif %}"><dt><svg class="ic" aria-hidden="true"><use href="#i-sprout"/></svg>{% translate "Suelo" %}</dt><dd><b>{% gloss ph_text %}</b>{% if plant.needs_acid_soil %}<span>{% translate "Mejor en maceta con sustrato ácido: la tierra de Mendoza es alcalina." %}</span>{% endif %}</dd></div>
-      {% if sowing_labels %}<div class="need need-sow"><dt><svg class="ic" aria-hidden="true"><use href="#i-sprout"/></svg>{% translate "Cuándo sembrar" %}</dt><dd><b>{{ sowing_labels|join:", " }}</b><span class="year" aria-hidden="true">{% for m, on in year %}<i{% if on %} class="on"{% endif %}>{{ m }}</i>{% endfor %}</span></dd></div>{% endif %}
+      {% if sowing_labels %}<div class="need need-sow"><dt><svg class="ic" aria-hidden="true"><use href="#i-sprout"/></svg>{% translate "Cuándo sembrar" %}</dt><dd><b>{{ sowing_labels|join:", " }}</b><span class="year" aria-hidden="true">{% for m, on in year %}<span><small>{{ m }}</small><i{% if on %} class="on"{% endif %}>{% if on %}<svg class="ic"><use href="#i-sprout"/></svg>{% endif %}</i></span>{% endfor %}</span></dd></div>{% endif %}
     </dl>
   </section>
 
@@ -88,8 +92,9 @@
 
   <section class="ps-block">
     <h2>{% translate "Cómo crece" %}</h2>
-    <div class="growth-strip">{% growth_strip plant.art_key 520 %}</div>
-    {% if plant.days_to_harvest_min %}<p class="ps-line">{% translate "Cuándo cosechar" %}: <b>{% blocktranslate with min=plant.days_to_harvest_min|rng:plant.days_to_harvest_max %}a los {{ min }} días{% endblocktranslate %}</b></p>{% endif %}
+    <ol class="growth-strip steps">
+      {% for st in steps %}<li{% if st.here %} class="here"{% endif %}><span class="step-art" aria-hidden="true">{% plant_art plant.art_key st.key 96 %}</span><i aria-hidden="true"></i><b>{{ st.label }}</b>{% if st.here %}<span class="step-here">{% translate "La tuya va por acá" %}</span>{% endif %}{% if forloop.last and plant.days_to_harvest_min %}<span>{% blocktranslate with min=plant.days_to_harvest_min|rng:plant.days_to_harvest_max %}a los {{ min }} días{% endblocktranslate %}</span>{% elif forloop.last and plant.years_to_adult %}<span>{% blocktranslate count n=plant.years_to_adult %}en {{ n }} año{% plural %}en unos {{ n }} años{% endblocktranslate %}</span>{% endif %}</li>{% endfor %}
+    </ol>
   </section>
 
   {% if root_notes %}
