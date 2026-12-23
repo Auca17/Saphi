@@ -24,6 +24,7 @@ Usuario objetivo: "gente que no tiene mucha idea, y les gustaria un patio lindo,
   - Íconos de cultivos: `{% produce_icon %}` usa `static/produce/<art_key>.svg`. Se dibujan con `scripts/build_produce.py`; no editar los SVG a mano. Lo que no es cultivo usa el dibujo de la planta recortado.
   - Jardín y Cosecha tienen plantillas separadas (`spaces/jardin.html`, `spaces/cosecha.html`). Cosecha suma calendario de 3 meses con las ventanas reales (`harvest_calendar`, `?desde=AAAA-MM`), historial y "Anotar cosecha" (`/cosecha/anotar/`), que valida igual que la API (`harvests.clean_harvest`).
   - Perfil muestra los logros ganados (`/perfil/logros/?resumen=1`, se carga aparte) y un buscador en la colección.
+  - Plano: cada planta se reconoce por un ícono de costado (`saphi_art/icon.py`); en la huerta es el fruto o la verdura. El cuadrado marca el lugar que ocupa y el punto verde, que está lista para cosechar (`growth.is_ready`). Si cambia un dibujo, correr `scripts/build_boxes.py`.
   - Inicio (escritorio): "Tus plantas" cuenta etapas y riego (`apps/spaces/overview.py`), solo con datos del plano y del catálogo. Las vistas previas (`miniplan.py`) llevan puntos en vez de líneas por metro.
   - Inicio: el cielo va detrás del saludo (rayos suaves de día, luna difusa de noche), en celular y escritorio.
   - El tamaño de una planta llega hasta el borde del espacio o hasta la vecina (`sizeRoom` en `sandbox.js`). Una planta baja bajo un árbol no cuenta como amontonada (`under_canopy`, 30 cm libres al tronco); la regla está en Python y en JS.

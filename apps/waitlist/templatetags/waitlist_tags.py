@@ -5,7 +5,7 @@ from django import template
 from django.utils.safestring import mark_safe
 
 from apps.waitlist.landing_art import band_plants, underground_panels
-from saphi_art import TOP_D, top_marker_inner_svg
+from saphi_art.icon import plant_icon
 
 register = template.Library()
 
@@ -44,13 +44,14 @@ def landing_under():
 
 
 @register.simple_tag
-def top_marker(species_key: str, x: float, y: float, d: float, cls: str = ""):
-    """A sandbox top-down marker, as a nested <svg> placed at (x, y) with
-    diameter `d` inside a parent viewBox (the landing's sandbox mockup)."""
-    inner = top_marker_inner_svg(species_key)
+def plan_icon(species_key: str, x: float, y: float, d: float, produce: bool = True):
+    """The icon a plant has on the plan, as a nested <svg> centred on (x, y),
+    `d` wide, inside a parent viewBox (the landing's sandbox mockup).
+    `produce=False` keeps the tree: here it is its shadow that matters."""
+    view, inner = plant_icon(species_key, produce=produce)
     return mark_safe(  # noqa: S308
-        f'<svg class="{cls}" x="{x - d / 2:g}" y="{y - d / 2:g}" width="{d:g}" height="{d:g}" '
-        f'viewBox="0 0 {TOP_D} {TOP_D}" overflow="visible">{inner}</svg>'
+        f'<svg x="{x - d / 2:g}" y="{y - d / 2:g}" width="{d:g}" height="{d:g}" '
+        f'viewBox="{view}" overflow="visible">{inner}</svg>'
     )
 
 

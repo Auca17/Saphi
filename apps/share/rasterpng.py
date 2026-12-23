@@ -129,6 +129,11 @@ class _Painter:
         ov, od, origin = self._overlay(_bbox(points, pad=width))
         if od is None:
             return
+        if len(set(points)) == 1:  # "l0 0" with round caps: how canopies are dotted
+            x, y, r = points[0][0] - origin[0], points[0][1] - origin[1], width / 2
+            od.ellipse((x - r, y - r, x + r, y + r), fill=color)
+            self._commit(ov, origin)
+            return
         od.line(
             [(x - origin[0], y - origin[1]) for x, y in points],
             fill=color,

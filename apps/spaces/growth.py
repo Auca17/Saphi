@@ -136,6 +136,19 @@ def growth_outlook(plant: Plant, planted_at: date | None, today: date | None = N
     return {"now": age / target_days, "label": f"Hoy chic{g} → adult{g} en {left}"}
 
 
+def is_ready(pl, today: date | None = None) -> bool:
+    """A crop to pick today: its owner says so, or its date is in the window.
+    A crop without a date is drawn grown but nobody knows, so it is not."""
+    if pl.plant.kind != Plant.Kind.HARVEST:
+        return False
+    if pl.stage:
+        return pl.stage == "fruto"
+    first, last = pl.plant.days_to_harvest_min, pl.plant.days_to_harvest_max
+    if not (pl.planted_at and first and last):
+        return False
+    return first <= ((today or timezone.localdate()) - pl.planted_at).days <= last
+
+
 def size_now(pl, today: date | None = None) -> float | None:
     """Share of the adult footprint a placement has today, None = all of it
     (grown, or nothing to tell its age by). Its owner's stage wins."""

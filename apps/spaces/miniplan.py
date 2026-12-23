@@ -2,7 +2,7 @@
 cards.
 
 Same grammar as the plan itself (the ground with its shape, pots, square
-footprints, each plant seen from above) without rulers, labels or the north
+footprints, each plant with its icon) without rulers, labels or the north
 marker. Colors come from the tokens' CSS vars so it follows day/night.
 """
 
@@ -10,11 +10,11 @@ from xml.sax.saxutils import escape as xml_attr
 
 from django.utils.safestring import mark_safe
 
-from saphi_art import TOP_D, top_marker_inner_svg
 from saphi_art.descriptors import SPECIES
+from saphi_art.icon import PRODUCE_MAX, plant_icon, produce_keys
 
 from .ground import ground_svg, pot_svg
-from .growth import current_stage, size_now
+from .growth import current_stage, is_ready, size_now
 
 
 def _n(v: float) -> str:
@@ -22,7 +22,7 @@ def _n(v: float) -> str:
 
 
 DOTS = 9  # along the longest side
-MIN_ART = 0.06  # smallest drawing, as a share of the longest side
+MIN_ART = 0.07  # smallest drawing, as a share of the longest side
 
 
 def _texture(space, r: float) -> str:
@@ -75,6 +75,8 @@ def mini_plan_svg(space, placements) -> str:
             continue
         # a seedling or a narrow pot still shows which plant it is
         side = max(min(sx, sy) * 0.9, big * MIN_ART)
+        if key in produce_keys():
+            side = min(side, big * PRODUCE_MAX)
         box = (
             f'x="{_n(pl.x_cm - side / 2)}" y="{_n(pl.y_cm - side / 2)}"'
             f' width="{_n(side)}" height="{_n(side)}"'
@@ -82,9 +84,13 @@ def mini_plan_svg(space, placements) -> str:
         look = (key, current_stage(pl))
         if look not in drawn:
             drawn[look] = f"mp{space.pk}-{len(drawn)}"
-            s += (
-                f'<symbol id="{drawn[look]}" viewBox="0 0 {TOP_D} {TOP_D}">'
-                f"{top_marker_inner_svg(*look)}</symbol>"
-            )
+            view, art = plant_icon(*look)
+            s += f'<symbol id="{drawn[look]}" viewBox="{view}">{art}</symbol>'
         s += f'<use href="#{drawn[look]}" {box}/>'
+        if is_ready(pl):
+            s += (
+                f'<circle cx="{_n(pl.x_cm - sx / 2)}" cy="{_n(pl.y_cm - sy / 2)}"'
+                f' r="{_n(big * 0.02)}" fill="var(--good)" stroke="var(--bed)"'
+                f' stroke-width="{_n(big * 0.008)}"/>'
+            )
     return mark_safe(s + "</svg>")  # noqa: S308 — numbers + escaped colors + own art

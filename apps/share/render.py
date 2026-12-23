@@ -14,11 +14,10 @@ import math
 from apps.share.xmlsafe import attr as xml_attr
 from apps.share.xmlsafe import text as xml_text
 from apps.spaces.ground import ground_svg, pot_svg
-from apps.spaces.growth import size_now
+from apps.spaces.growth import current_stage, size_now
 from apps.spaces.models import Space
-from saphi_art import plant_inner_svg
-from saphi_art.render import H as ART_H
-from saphi_art.render import W as ART_W
+from saphi_art.descriptors import SPECIES
+from saphi_art.icon import PRODUCE_MAX, plant_icon, produce_keys
 
 # Public page: the same variables the sandbox uses, resolved by the theme.
 PAGE_PALETTE = {
@@ -181,13 +180,14 @@ def plan_markup(space: Space, placements, palette: dict, scale: float, *, max_la
                 f'stroke-width="{_n(1.5 * px)}"/>'
             )
         # species illustration as the marker; initial letter when too small
-        mw = min(sx, sy * 0.8) * 0.9
-        marker = plant_inner_svg(c.art_key, "fruto") if c.art_key else ""
-        if mw * scale >= 15 and marker:
-            w, h = mw, mw * ART_H / ART_W
+        mw = min(sx, sy) * 0.84
+        if c.art_key in produce_keys():
+            mw = min(mw, max(W, L) * PRODUCE_MAX)
+        if mw * scale >= 15 and c.art_key in SPECIES:
+            view, art = plant_icon(c.art_key, current_stage(pl), flat=P is POSTAL_PALETTE)
             s += (
-                f'<svg x="{_n(-w / 2)}" y="{_n(-h / 2)}" width="{_n(w)}" height="{_n(h)}" '
-                f'viewBox="0 0 {ART_W} {ART_H}">{marker}</svg>'
+                f'<svg x="{_n(-mw / 2)}" y="{_n(-mw / 2)}" width="{_n(mw)}" height="{_n(mw)}" '
+                f'viewBox="{view}">{art}</svg>'
             )
         else:
             r = max(4.5 * px, min(sx, sy) * 0.12)

@@ -38,9 +38,9 @@ def test_every_footprint_on_the_plan_is_a_square():
         assert f'<ellipse class="{cls}"' not in loop, cls
 
 
-def test_a_young_plant_shows_no_flowers_on_the_plan():
-    # its accent is an empty string; `||` used to fall through to the fruit
-    assert 'acc?.[p.stage] ?? c.marker_top.acc?.fruto ?? ""' in _draw_loop()
+def test_a_young_plant_shows_its_own_drawing_on_the_plan():
+    # the catalog brings the grown one; a sprout must not be drawn with fruit
+    assert "const ic = p.icon || c.icon;" in _draw_loop()
 
 
 def test_the_owner_marks_the_stage_from_the_sheet():
@@ -54,7 +54,7 @@ def test_young_plants_show_their_size_today():
     assert "const k = pin ? 1 : sizeNow(real);" in loop
     # box and drawing shrink together; the adult size shows once selected
     assert "sx: 2 * markerRadius(real.sx, scale) * k" in loop
-    assert "const mw = Math.min(p.sx, p.sy) * 0.84;" in loop
+    assert "const mw = Math.min(Math.min(p.sx, p.sy) * 0.84," in loop
     assert 'if (k < 1 && selected === p.uid) s += `<rect class="grow-adult"' in loop
 
 

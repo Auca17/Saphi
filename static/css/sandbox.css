@@ -63,6 +63,8 @@
 .pl:hover rect.body { fill-opacity: calc(var(--plant-fill) + .1); }
 .pl text { font-family: var(--f-body); font-weight: 600; fill: var(--ink); paint-order: stroke; stroke: var(--bed); stroke-linejoin: round; pointer-events: none; }
 .pl .art { pointer-events: none; }
+/* on the plan the drawing is an icon: it does not sway */
+.pl .art * { animation: none !important; }
 .lbl-layer { pointer-events: none; }
 .pl-lbl { font-family: var(--f-body); font-weight: 600; fill: var(--ink); paint-order: stroke; stroke: var(--bed); stroke-width: 3px; stroke-linejoin: round; }
 .lbl-leader { stroke: var(--ink-3); stroke-dasharray: 2 2; opacity: .7; }
@@ -117,6 +119,7 @@
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .legend i { width: 14px; height: 14px; border-radius: 50%; flex: none; display: grid; place-items: center; font-style: normal; font-size: 10px; font-weight: 700; color: var(--paper); }
 .legend .lg-issue { background: var(--warn); }
+.legend .lg-ready { width: 10px; height: 10px; margin: 2px; background: var(--good); }
 .legend .lg-sel { border: 2px solid var(--ink); }
 .legend .lg-good { width: 16px; height: 0; border-radius: 0; border-top: 2px dotted var(--good); }
 

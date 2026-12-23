@@ -7,6 +7,7 @@ import pytest
 from apps.catalog.models import Plant
 from apps.share.render import PAGE_PALETTE, POSTAL_PALETTE, plan_svg
 from apps.spaces.models import Placement
+from saphi_art.icon import plant_icon
 
 pytestmark = pytest.mark.django_db
 
@@ -34,8 +35,9 @@ class TestPlanSvg:
         svg = _svg(planted)
         assert "Lavanda" in svg and "Romero" in svg
         assert "viewBox" in svg
-        # mature-stage species illustrations are nested <svg> markers
-        assert 'viewBox="0 0 120 150"' in svg
+        # each plant is its icon on the plan, a nested <svg>
+        for pl in planted.placements.select_related("plant"):
+            assert f'viewBox="{plant_icon(pl.plant.art_key)[0]}"' in svg
 
     def test_count_suffix(self, space):
         Placement.objects.create(

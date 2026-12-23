@@ -33,10 +33,11 @@ def test_root_frag_metrics():
     assert "<g" in frag["svg"] and "path" in frag["svg"]
 
 
-def test_plant_dict_carries_top_marker():
+def test_plant_dict_carries_its_icon():
     from apps.spaces.serializers import plant_dict
-    from saphi_art.topview import TOP_D
 
-    d = plant_dict(Plant.objects.first())
-    assert d["marker_top"], "sandbox markers need a top-down drawing"
-    assert d["top_viewbox"] == [TOP_D, TOP_D]
+    crop = plant_dict(Plant.objects.filter(kind="harvest").first())
+    assert crop["icon"]["box"] == "0 0 64 64" and "<path" in crop["icon"]["svg"]
+    # an ornamental is its side drawing, cropped: sent once
+    other = plant_dict(Plant.objects.filter(kind="garden").first())
+    assert len(other["icon"]["box"].split()) == 4 and "svg" not in other["icon"]

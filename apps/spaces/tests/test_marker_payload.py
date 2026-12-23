@@ -44,9 +44,9 @@ def test_page_inlines_drawings_only_for_placed_species(auth, user):
     assert placed
     for entry in state["catalog"]:
         if entry["slug"] in placed:
-            assert entry["marker"] and entry["marker_top"], entry["slug"]
+            assert entry["marker"] and entry["icon"], entry["slug"]
         else:
-            assert "marker" not in entry and "marker_top" not in entry, entry["slug"]
+            assert "marker" not in entry and "icon" not in entry, entry["slug"]
     # every species still lists in the add-plant sheet
     assert {e["slug"] for e in state["catalog"]} == set(
         Plant.objects.filter(kind="harvest").values_list("slug", flat=True)
@@ -72,12 +72,12 @@ def test_markers_url_serves_every_species_with_long_cache(auth, user):
     assert set(data) == {e["slug"] for e in state["catalog"]}
     for slug, mk in data.items():
         assert "<g" in mk["marker"] and "<svg" not in mk["marker"], slug
-        assert mk["marker_top"]["base"], slug
+        assert mk["icon"]["svg"], slug
     # the inline drawings are the same bytes the URL serves
     for entry in state["catalog"]:
         if "marker" in entry:
             assert data[entry["slug"]]["marker"] == entry["marker"]
-            assert data[entry["slug"]]["marker_top"] == entry["marker_top"]
+            assert data[entry["slug"]]["icon"] == entry["icon"]
 
 
 def test_stale_markers_version_is_not_cached_for_long():

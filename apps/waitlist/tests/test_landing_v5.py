@@ -129,9 +129,9 @@ class TestSandboxInMotion:
         for m in modes:
             assert f'data-layer="{m}"' in demo
 
-    def test_plan_uses_the_sandbox_top_markers(self, html):
+    def test_plan_uses_the_icons_of_the_plan(self, html):
         demo = block(html, "lx-demo")
-        assert demo.count('viewBox="0 0 64 64"') >= 4  # tree + three crops
+        assert demo.count('viewBox="0 0 64 64"') == 4  # the crops; the tree is the whole plant
 
     def test_sun_sweeps_and_the_shadow_follows(self):
         css = LANDING_CSS.read_text(encoding="utf-8")

@@ -20,8 +20,8 @@ if (state.markers_url) {
     .then((r) => (r.ok ? r.json() : null))
     .then((all) => {
       if (!all) return;
-      const stale = space.plants.some((p) => CATALOG[p.pid] && !CATALOG[p.pid].marker_top);
-      for (const slug in all) if (CATALOG[slug] && !CATALOG[slug].marker_top) Object.assign(CATALOG[slug], all[slug]);
+      const stale = space.plants.some((p) => CATALOG[p.pid] && !CATALOG[p.pid].icon);
+      for (const slug in all) if (CATALOG[slug] && !CATALOG[slug].icon) Object.assign(CATALOG[slug], all[slug]);
       if (stale) drawSpace({ keepSheet: true });
     })
     .catch(() => {}); // offline: dots until the next visit
@@ -1271,7 +1271,7 @@ function sandboxSVG(scale) {
     const p = { ...real, sx: 2 * markerRadius(real.sx, scale) * k, sy: 2 * markerRadius(real.sy, scale) * k };
     const c = cat(p);
     const flag = flags[p.uid];
-    s += `<g class="pl${settling && settleUid === p.uid ? " settle" : ""}${shelters(real) ? " canopy" : ""}${real.h >= 250 ? " big" : ""}" data-uid="${p.uid}" transform="translate(${p.x} ${p.y})" tabindex="0" role="button" aria-label="${esc(c.name)}, ${real.sx} por ${real.sy} cm${p.pot ? `, en maceta de ${p.pot} cm` : ""}${flag ? ", necesita atención" : ""}"><g class="pl-b"${settling && settleUid === p.uid ? ` style="animation-delay:${(-settleAge).toFixed(0)}ms"` : ""}>`;
+    s += `<g class="pl${settling && settleUid === p.uid ? " settle" : ""}${shelters(real) ? " canopy" : ""}${real.h >= 250 ? " big" : ""}" data-uid="${p.uid}" transform="translate(${p.x} ${p.y})" tabindex="0" role="button" aria-label="${esc(c.name)}, ${real.sx} por ${real.sy} cm${p.pot ? `, en maceta de ${p.pot} cm` : ""}${p.ready ? ", lista para cosechar" : ""}${flag ? ", necesita atención" : ""}"><g class="pl-b"${settling && settleUid === p.uid ? ` style="animation-delay:${(-settleAge).toFixed(0)}ms"` : ""}>`;
     // small plants keep a finger-sized target, never past their adult size
     if (pin || k < 1) s += `<rect class="hit" ${plotAttrs(Math.max(p.sx, Math.min(real.sx, 36 * px)), Math.max(p.sy, Math.min(real.sy, 36 * px)))} fill="transparent"/>`;
     if (p.pot && !pin) s += potSVG(p, p.sx, p.sy, px);
@@ -1285,20 +1285,22 @@ function sandboxSVG(scale) {
       s += `<rect class="breathe" fill="none" stroke="var(--${flag})" ${plotAttrs(p.sx + 6 * px, p.sy + 6 * px)} stroke-width="${2 * px}" style="animation-delay:${breatheN * 400}ms"/>`;
       breatheN++;
     }
-    // top-down species drawing inscribed at ~84% of the footprint —
+    // the plant from the side (a crop: what you pick) at ~84% of its square —
     // never a letter: a beginner must read the plant, not an initial
-    const mw = Math.min(p.sx, p.sy) * 0.84;
+    // (a fruit stops growing at a readable size: a peach as wide as its tree
+    // looks like a giant peach)
+    const mw = Math.min(Math.min(p.sx, p.sy) * 0.84, c.icon?.svg ? 110 * px : Infinity);
     if (pin) {
       // a map pin, not a footprint: the dot marks the spot, the outline on
       // top is the plant's real size
       s += `<circle class="pin" r="${4.5 * px}" fill="${c.color}" stroke="var(--paper)" stroke-width="${1.5 * px}"/>`;
       s += `<rect class="true-size" ${plotAttrs(real.sx, real.sy)} fill="none" stroke="${c.color}" stroke-width="${1.2 * px}"/>`;
-    } else if (c.marker_top) {
-      s += `<ellipse class="pl-cast" cx="${(mw * 0.05).toFixed(2)}" cy="${(mw * 0.09).toFixed(2)}" rx="${(mw * 0.52).toFixed(2)}" ry="${(mw * 0.48).toFixed(2)}" fill="url(#pl-cast)"/>`;
-      const [tw, th] = c.top_viewbox;
-      // a young plant has an empty accent on purpose: no flowers yet
-      const acc = c.marker_top.acc?.[p.stage] ?? c.marker_top.acc?.fruto ?? "";
-      s += `<svg class="art" x="${-mw / 2}" y="${-mw / 2}" width="${mw}" height="${mw}" viewBox="0 0 ${tw} ${th}">${c.marker_top.base}${acc}</svg>`;
+    } else if (c.icon) {
+      // a crop floats over its square; a plant brings the ground it stands on
+      if (c.icon.svg) s += `<ellipse class="pl-cast" cx="${(mw * 0.05).toFixed(2)}" cy="${(mw * 0.09).toFixed(2)}" rx="${(mw * 0.52).toFixed(2)}" ry="${(mw * 0.48).toFixed(2)}" fill="url(#pl-cast)"/>`;
+      // a plant still growing brings the drawing of its stage
+      const ic = p.icon || c.icon;
+      s += `<svg class="art" x="${-mw / 2}" y="${-mw / 2}" width="${mw}" height="${mw}" viewBox="${ic.box}">${ic.svg || c.marker}</svg>`;
     } else {
       s += `<ellipse class="pl-cast" cx="${(mw * 0.05).toFixed(2)}" cy="${(mw * 0.09).toFixed(2)}" rx="${(mw * 0.52).toFixed(2)}" ry="${(mw * 0.48).toFixed(2)}" fill="url(#pl-cast)"/>`;
       const r = Math.max(4.5 * px, Math.min(p.sx, p.sy) * 0.12);
@@ -1316,6 +1318,7 @@ function sandboxSVG(scale) {
       badges.push({ x: p.x + bx, y: p.y + by, r: BADGE_R * px });
       s += `<g class="flag-badge${popCls}" transform="translate(${bx} ${by})"><circle r="${7 * px}" fill="var(--${flag})" stroke="var(--bed)" stroke-width="${1.5 * px}"/><path d="M0 ${-3.6 * px}V${0.8 * px}M0 ${3.2 * px}v${0.1 * px}" stroke="var(--paper)" stroke-width="${1.8 * px}" stroke-linecap="round"/></g>`;
     }
+    if (p.ready) s += `<circle class="ready-dot" cx="${-p.sx / 2}" cy="${-p.sy / 2}" r="${5 * px}" fill="var(--good)" stroke="var(--bed)" stroke-width="${1.8 * px}"/>`;
     if (resolvedUids.has(p.uid)) {
       // a mutation cleared this plant's flag: the old badge shrinks away
       // and a green check sparkle confirms the fix
@@ -1897,7 +1900,7 @@ function bindSandbox(svg) {
     tip = document.createElement("div");
     tip.className = "pl-tip";
     tip.setAttribute("aria-hidden", "true");
-    tip.innerHTML = `<b>${esc(cat(p).name)}</b>${p.count > 1 ? `<span>${p.count} plantas · </span>` : ""}<span>${STAGE_WORDS[p.stage] || ""}</span>${n ? `<div class="warn">${n === 1 ? "1 cosa para revisar" : `${n} cosas para revisar`}</div>` : ""}`;
+    tip.innerHTML = `<b>${esc(cat(p).name)}</b>${p.count > 1 ? `<span>${p.count} plantas · </span>` : ""}<span>${p.ready ? "Lista para cosechar" : STAGE_WORDS[p.stage] || ""}</span>${n ? `<div class="warn">${n === 1 ? "1 cosa para revisar" : `${n} cosas para revisar`}</div>` : ""}`;
     const box = g.querySelector(".body, .pin").getBoundingClientRect(), host = $("#stage").getBoundingClientRect();
     tip.style.left = `${box.left + box.width / 2 - host.left}px`;
     tip.style.top = `${Math.max(box.top - host.top, 64)}px`;
@@ -2721,6 +2724,7 @@ function openDetails() {
       <div class="legend ref-pop glass" id="ref-pop" role="note" aria-label="Referencias del plano">
         <span>${potGlyph()}En maceta: raíces y tierra aparte</span>
         <span><i class="lg-issue">!</i>Necesita atención, tocala</span>
+        ${space.kind === "harvest" ? `<span><i class="lg-ready"></i>Lista para cosechar</span>` : ""}
         <span><i class="lg-good"></i>Buena pareja</span>
         <span><i class="lg-sel"></i>Seleccionada</span>
       </div>

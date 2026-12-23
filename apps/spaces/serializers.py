@@ -18,19 +18,18 @@ from django.utils import timezone
 from apps.catalog.glosslink import GlossLinker
 from apps.catalog.models import Plant
 from saphi_art import (
-    TOP_D,
     get_species,
     plant_inner_svg,
     plant_svg,
     root_frag,
-    top_marker_parts,
 )
 from saphi_art.descriptors import STAGE_LABELS, STAGES
+from saphi_art.icon import plant_icon, produce_keys, side_box
 from saphi_art.render import H as ART_H
 from saphi_art.render import W as ART_W
 
 from .engine import compute_issues, stats_dict, sun_dict, sun_hours_dict, to_rules_space
-from .growth import current_stage, growth_outlook, next_stage_due, size_now
+from .growth import current_stage, growth_outlook, is_ready, next_stage_due, size_now
 from .models import GroundZone, HarvestEntry, Placement, ShadeObject, Space
 
 
@@ -48,6 +47,15 @@ def space_dict(space: Space) -> dict:
         "season": space.season,
         "soil_ph": float(space.soil_ph) if space.soil_ph is not None else None,
     }
+
+
+def _drawings(key: str) -> dict:
+    """What the client draws a species with: `marker` stands in the roots view
+    and, cropped to `icon.box`, on the plan. A crop's icon is its produce."""
+    icon = {"box": side_box(key)}
+    if key in produce_keys():
+        icon = dict(zip(("box", "svg"), plant_icon(key), strict=True))
+    return {"marker": plant_inner_svg(key, "fruto"), "icon": icon}
 
 
 def plant_dict(plant, *, marker: bool = True) -> dict:
@@ -83,14 +91,9 @@ def plant_dict(plant, *, marker: bool = True) -> dict:
         "root_spread_cm": plant.root_spread_cm_max,
         "art_key": plant.art_key,
         "art_viewbox": [ART_W, ART_H],
-        "top_viewbox": [TOP_D, TOP_D],
     }
     if marker:
-        d["marker"] = plant_inner_svg(plant.art_key, "fruto")
-        # top-down marker split so the client can swap the seasonal accent
-        # (flower dots when flowering, fruit dots when fruiting) without
-        # shipping four full drawings per species
-        d["marker_top"] = top_marker_parts(plant.art_key)
+        d |= _drawings(plant.art_key)
     return d
 
 
@@ -122,7 +125,8 @@ def zone_dict(z: GroundZone) -> dict:
 
 
 def placement_dict(pl: Placement, *, today=None) -> dict:
-    return {
+    stage = current_stage(pl, today)
+    d = {
         "uid": pl.pk,
         "pid": pl.plant.slug,
         "x": pl.x_cm,
@@ -134,21 +138,24 @@ def placement_dict(pl: Placement, *, today=None) -> dict:
         "pot_shape": pl.pot_shape,  # "" = by its proportions
         "count": pl.count if pl.count is not None else pl.plant.default_count,
         "planted": pl.planted_at.isoformat() if pl.planted_at else None,
-        "stage": current_stage(pl, today),
+        "stage": stage,
         "stage_own": pl.stage or None,  # set by the owner, None = estimated
         # demo-v5: share of the way to the adult footprint (0-1) for a dated,
         # still-growing plant, so the plan draws the size it has today
         "grow": size_now(pl, today),
+        "ready": is_ready(pl, today),
     }
+    # the catalog brings the grown plant; a younger one brings its own drawing
+    key = pl.plant.art_key
+    if stage != "fruto" and key not in produce_keys():
+        d["icon"] = dict(zip(("box", "svg"), plant_icon(key, stage), strict=True))
+    return d
 
 
 @lru_cache(maxsize=8)
 def _marker_set(entries: tuple[tuple[str, str], ...]) -> tuple[str, str]:
     body = json.dumps(
-        {
-            slug: {"marker": plant_inner_svg(key, "fruto"), "marker_top": top_marker_parts(key)}
-            for slug, key in entries
-        },
+        {slug: _drawings(key) for slug, key in entries},
         ensure_ascii=False,
         separators=(",", ":"),
     )

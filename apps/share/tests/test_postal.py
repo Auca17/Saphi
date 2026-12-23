@@ -6,9 +6,11 @@ import xml.etree.ElementTree as ET
 import pytest
 from django.urls import reverse
 from django.utils import timezone
+from PIL import Image as PILImage
 
 from apps.catalog.models import Plant
 from apps.share.models import ShareLink
+from apps.share.rasterpng import svg_to_png
 from apps.spaces.models import Placement
 from apps.waitlist.models import Nursery, Signup
 
@@ -126,3 +128,10 @@ class TestPostalCache:
         planted.save()  # bump updated_at
         third = client.get(postal_url(share_link, "svg")).content
         assert third != first
+
+
+def test_png_draws_the_dots_a_canopy_is_made_of():
+    dot = '<path d="M5 5l0 0" stroke="#224327" stroke-width="8" fill="none"/>'
+    head = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" width="10" height="10">'
+    with PILImage.open(io.BytesIO(svg_to_png(f"{head}{dot}</svg>"))) as img:
+        assert img.convert("RGB").getpixel((5, 3)) == (0x22, 0x43, 0x27)

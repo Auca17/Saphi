@@ -116,10 +116,6 @@ class TestTopMarkerWiring:
 
         assert exported_d == TOP_D
 
-    def test_sandbox_uses_top_marker(self):
-        assert "marker_top" in JS, "drawSpace never reads the top-down marker"
-        assert "top_viewbox" in JS, "drawSpace should size it from top_viewbox"
-
     def test_marker_fills_most_of_its_square(self):
         assert "Math.min(p.sx, p.sy) * 0.84" in JS
 

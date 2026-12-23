@@ -8,8 +8,10 @@ so plants do not sway in sync, and fully disabled under
 prefers-reduced-motion.
 """
 
+import json
 import zlib
 from functools import cache
+from pathlib import Path
 
 from saphi_art import archetypes
 from saphi_art.descriptors import STAGES, get_species, stage_label
@@ -125,7 +127,18 @@ def plant_svg(species_key: str, stage: str, size: int = 96) -> str:
 
 
 @cache
+def _boxes() -> dict:
+    return json.loads(Path(__file__).with_name("boxes.json").read_text(encoding="utf-8"))
+
+
 def _thumb_box(species_key: str, stage: str) -> tuple[float, float, float]:
+    """measure_box, read from the measures scripts/build_boxes.py keeps."""
+    kept = _boxes().get(species_key, {}).get(stage)
+    return tuple(kept) if kept else measure_box(species_key, stage)
+
+
+@cache
+def measure_box(species_key: str, stage: str) -> tuple[float, float, float]:
     """(x, y, side) of a square viewBox hugging the drawing plus its ground.
 
     The bounds come from rasterizing the body alone at half resolution, so
