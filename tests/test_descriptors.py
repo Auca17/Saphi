@@ -170,17 +170,18 @@ EXPECTED_KEYS |= {
     "strelitzia-nicolai",
     "monstera-deliciosa",
     "curio-articulatus",
+    "jacobaea-maritima",
     "drosanthemum-floribundum",
     "phedimus-spurius",
-    "oxalis-spiralis",
+    "oxalis-triangularis",
     "selaginella-kraussiana",
     "phoenix-roebelenii",
 }
 
 
-def test_catalog_has_138_species_keyed_by_scientific_slug():
+def test_catalog_has_139_species_keyed_by_scientific_slug():
     assert set(species_keys()) == EXPECTED_KEYS
-    assert len(species_keys()) == 138
+    assert len(species_keys()) == 139
 
 
 @pytest.mark.parametrize("key", sorted(EXPECTED_KEYS))

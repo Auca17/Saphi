@@ -19,7 +19,7 @@ class TestCatalogList:
     def test_thumbs_are_cropped_squares_of_at_least_72px(self, client):
         html = client.get("/catalogo/").content.decode()
         tags = _svgs(html, "cat-art")
-        assert len(tags) == 138
+        assert len(tags) == 139
         for tag in tags:
             w = int(re.search(r'width="(\d+)"', tag).group(1))
             h = int(re.search(r'height="(\d+)"', tag).group(1))

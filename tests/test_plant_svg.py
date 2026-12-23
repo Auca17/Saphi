@@ -100,7 +100,7 @@ class TestContract:
             "zephyranthes-candida",
             "curio-articulatus",
             "drosanthemum-floribundum",
-            "oxalis-spiralis",
+            "oxalis-triangularis",
             "phedimus-spurius",
             "selaginella-kraussiana",
         }

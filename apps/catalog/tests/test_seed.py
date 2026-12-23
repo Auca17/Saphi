@@ -103,7 +103,7 @@ def plant(sci):
 
 class TestPlantSeed:
     def test_seeds_every_round_and_nothing_else(self):
-        assert Plant.objects.count() == 23 + 19 + 23 + 8 + 65
+        assert Plant.objects.count() == 23 + 19 + 23 + 8 + 66
         assert set(Plant.objects.values_list("scientific_name", flat=True)) == (
             EXPECTED_SCIENTIFIC_NAMES
             | EXPECTED_AR_NAMES

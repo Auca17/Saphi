@@ -142,7 +142,7 @@ cyclamen. Each entry links its own sources.
 
 # Second nursery round
 
-`apps/catalog/seed_data_vivero.py` holds 65 plants from 91 photos taken in a
+`apps/catalog/seed_data_vivero.py` holds 66 plants from 91 photos taken in a
 Mendoza garden centre (December 2026). Sizes, watering, pH and toxicity come
 mostly from the NC State Extension Plant Toolbox and the ASPCA lists; each
 entry links its own pages. Their pests come from the same Toolbox pages.
@@ -152,18 +152,18 @@ entry links its own pages. Their pests come from the same Toolbox pages.
 - Identified by leaf, to be confirmed: Hypericum (*H. calycinum*), Tiki tiki
   (*Phyla nodiflora*), Buddleia amarilla (*Buddleja madagascariensis*),
   Euforbia (*Euphorbia grandicornis*) and Zephyranthes (*Z. candida*).
-- Six labels were identified later, also to be confirmed with the nursery:
+- Seven labels were identified later, also to be confirmed with the nursery:
   - As de basto: *Curio articulatus*. The photo shows only the label; the match
     comes from a gardening forum and from its club-shaped stems.
   - Palmera fénix ("Fénix 20 l"): *Phoenix roebelenii*, from the thin fronds.
   - Manto de la Virgen: *Drosanthemum floribundum*, the name Argentine
     nurseries give it.
   - Licopodio: *Selaginella kraussiana*, from its mossy bright green mat.
-  - Oxalis: *O. spiralis* (sold as *O. vulcanicola*), from the dark leaves on
-    pink trailing stems. Its sources cover the genus, not the species.
+  - Oxalis: *O. triangularis*, the one Argentine sellers list under that name.
   - Sedum: *Phedimus spurius*, from the round leaves rimmed in red.
-- Left out: Senecio, because the photo does not show which plant it names, and
-  the generic labels Suculenta, Aromáticas and Cactus.
+  - Senecio: *Jacobaea maritima* (formerly *Senecio cineraria*), by name: the
+    most grown garden senecio. No Argentine listing could be read to confirm it.
+- Left out: the generic labels Suculenta, Aromáticas and Cactus.
 - Approximate, not sourced per species: root depth and reach, sun hours, the
   exact pH limits when the source only says "neutral" or "acid", and the years
   a tree takes to reach its drawn size.

@@ -886,6 +886,7 @@ FORMS = {
     "begonia-x-semperflorens-cultorum": dict(build="mound", w=34, h=34, n=24, leaf=(14, 7.4), prof="round", head="five", r=6.4, blooms=11, lift=4, seed="pod"),
     "pelargonium-x-hortorum": dict(build="mound", w=40, h=44, n=17, leaf=(17, 11), prof="heart", heart="#7C5A34", head="cluster", r=11, blooms=5, lift=24, seed="pod"),
     "stachys-byzantina": dict(build="mound", w=44, h=26, n=20, leaf=(22, 6.8), prof="ovate", head="spike", r=26, blooms=4, lift=14, seed="spike"),
+    "jacobaea-maritima": dict(build="mound", w=42, h=40, n=18, leaf=(25, 8), prof="ovate", teeth=3, head="daisy", r=6.5, blooms=6, lift=16, seed="fluff"),
     "dianthus-caryophyllus": dict(build="mound", w=30, h=41, n=30, leaf=(21, 2.2), prof="lanceolate", head="double", r=7.6, blooms=7, lift=16, seed="pod"),
     "lobularia-maritima": dict(build="mound", w=46, h=26, n=30, leaf=(10, 2.8), prof="lanceolate", head="cluster", r=7, blooms=13, lift=4, seed="dry"),
     "gazania-rigens": dict(build="blades", n=16, h=38, w=2.6, spread=160, arch=0.1, prof="lanceolate", head="daisy", r=13, stalks=((-38, 44), (-13, 58), (14, 50), (40, 46)), seed="fluff"),
@@ -905,7 +906,7 @@ FORMS = {
     "epipremnum-aureum": dict(build="creep", leaf=(20, 11), rise=26, nodes=4, petiole=5, prof="heart", heart="#D9DE7C", new="#C6DE7A"),
     "drosanthemum-floribundum": dict(build="creep", leaf=(9.5, 3), rise=17, nodes=6, prof="lanceolate", stem="#A8806A", head="daisy", eye="#F6E7A8", r=7, lift=5, seed="dry"),
     "phedimus-spurius": dict(build="creep", leaf=(10.5, 7.6), rise=14, nodes=4, prof="round", stem="#A84A50", edge="#C2505A", head="cluster", r=6, lift=8, seed="dry"),
-    "oxalis-spiralis": dict(build="creep", leaf=(12, 7.6), rise=17, nodes=3, petiole=6, clover=True, stem="#C76482", head="five", r=6, lift=9, seed="pod", blooms=6),
+    "oxalis-triangularis": dict(build="creep", leaf=(14, 9), rise=26, nodes=3, petiole=9, clover=True, stem="#A8587C", head="five", r=6, lift=11, seed="pod", blooms=6),
     "selaginella-kraussiana": dict(build="creep", leaf=(12, 4), rise=15, nodes=6, teeth=2, prof="lanceolate", new="#C4E07A"),
     # blades
     "chlorophytum-comosum": dict(build="blades", n=15, h=52, w=3.4, spread=150, arch=0.12, stripe="#F1F3DC", runners=True),
