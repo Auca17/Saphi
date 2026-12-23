@@ -1,12 +1,12 @@
-"""The ground of a plan seen from above: lawn or tilled soil inside a brick
-edge, minus the corners that are not part of the plot, plus what covers it
-(pool, patio, path, house, planter).
+"""The ground of a plan seen from above: the bed with its thin edge, minus the
+corners that are not part of the plot, plus what covers it (pool, patio,
+path, house, planter), and the pots standing on it.
 
 Shared by the thumbnails (miniplan.py) and the shared plan and postal
 (apps/share/render.py). static/js/sandbox.js draws the same thing while it is
 being edited. Only flat fills and lines: the postal's PNG rasterizer stays
 simple and a page with many thumbnails stays light. Colors are CSS variables
-(--grass, --dirt, --brick, --water... in tokens.css).
+(--bed, --dirt, --water... in tokens.css).
 """
 
 import math
@@ -18,16 +18,41 @@ def _n(v: float) -> str:
     return f"{v:.2f}".rstrip("0").rstrip(".")
 
 
-def _loop_path(loops) -> str:
-    return "".join(
-        "M" + "L".join(f"{_n(x)} {_n(y)}" for x, y in loop) + "Z" for loop in loops if loop
+def outline_loops(space, zones) -> list:
+    """The plot's edge: one list of corner points per piece."""
+    return terrain_outline(space.width_cm, space.length_cm, [z for z in zones if z.kind == "out"])
+
+
+def _soft_path(loops, r: float) -> str:
+    """The outline with its corners rounded, like the cards around it."""
+
+    def near(x, y, ax, ay):
+        d = math.hypot(ax - x, ay - y) or 1
+        k = min(r, d / 2) / d
+        return f"{_n(x + (ax - x) * k)} {_n(y + (ay - y) * k)}"
+
+    out = ""
+    for loop in loops:
+        for i, (x, y) in enumerate(loop):
+            out += "L" if i else "M"
+            out += near(x, y, *loop[i - 1]) + f"Q{_n(x)} {_n(y)} "
+            out += near(x, y, *loop[(i + 1) % len(loop)])
+        out += "Z" if loop else ""
+    return out
+
+
+def pot_svg(pl, w: float, h: float, rim: float) -> str:
+    """The pot as a marked rim in the plant's proportions, centred on 0,0;
+    `potSVG` in static/js/sandbox.js draws the same one."""
+    f = max(1, pl.pot_diameter_cm / max(w, h))
+    w, h = w * f - rim, h * f - rim
+    paint = f'fill="var(--pot-soil)" stroke="var(--pot)" stroke-width="{_n(rim)}"/>'
+    if pl.pot_round:
+        return f'<ellipse cx="0" cy="0" rx="{_n(w / 2)}" ry="{_n(h / 2)}" {paint}'
+    return (
+        f'<rect x="{_n(-w / 2)}" y="{_n(-h / 2)}" width="{_n(w)}" height="{_n(h)}"'
+        f' rx="{_n(min(w, h) * 0.14)}" {paint}'
     )
-
-
-def outline_path(space, zones) -> tuple[str, list]:
-    """The plot's edge as one path, and its corner points."""
-    loops = terrain_outline(space.width_cm, space.length_cm, [z for z in zones if z.kind == "out"])
-    return _loop_path(loops), [p for loop in loops for p in loop]
 
 
 def _box(z, inset: float = 0.0, radius: float = 0.0) -> str:
@@ -132,8 +157,8 @@ def _zone(z, u: float) -> str:
         )
     if z.kind == "bed":
         return (
-            f'{_box(z, u, 3 * u)} fill="var(--dirt)" stroke="var(--brick)"'
-            f' stroke-width="{_n(u * 2)}"/>'
+            f'{_box(z, u, 3 * u)} fill="var(--dirt)" fill-opacity=".45"'
+            f' stroke="var(--bed-edge)" stroke-width="{_n(u)}"/>'
         )
     return ""
 
@@ -149,26 +174,12 @@ def ground_svg(space, u: float, *, grid: str = "") -> str:
     """Everything under the plants. `u` is one drawing unit in cm (about a
     screen pixel and a half); `grid` is markup laid over the bare ground."""
     zones = list(space.zones.all())
-    d, corners = outline_path(space, zones)
+    d = _soft_path(outline_loops(space, zones), 5 * u)
     if not d:  # everything cut out: keep something to look at
         return ""
-    lawn = space.kind == "garden"
-    s = f'<path d="{d}" fill-rule="evenodd" fill="var(--{"grass" if lawn else "dirt"})"/>'
+    s = f'<path d="{d}" fill-rule="evenodd" fill="var(--bed)"/>'
     s += grid
     # what a cut-out covers is no longer in the plot, so it is not drawn
     cuts = [z for z in zones if z.kind == "out"]
     s += "".join(_zone(z, u) for z in zones if z.kind != "out" and not _cut_off(z, cuts))
-    # brick courses: mortar under a dashed line of bricks, a post per corner
-    s += (
-        f'<path d="{d}" fill="none" stroke="var(--mortar)" stroke-width="{_n(4 * u)}"'
-        ' stroke-linejoin="round"/>'
-        f'<path d="{d}" fill="none" stroke="var(--brick)" stroke-width="{_n(3 * u)}"'
-        f' stroke-dasharray="{_n(5 * u)} {_n(u)}"/>'
-    )
-    p = 5.5 * u
-    s += "".join(
-        f'<rect x="{_n(x - p / 2)}" y="{_n(y - p / 2)}" width="{_n(p)}" height="{_n(p)}"'
-        f' rx="{_n(u)}" fill="var(--post)" stroke="var(--mortar)" stroke-width="{_n(u * 0.5)}"/>'
-        for x, y in corners
-    )
-    return s
+    return s + f'<path d="{d}" fill="none" stroke="var(--bed-edge)" stroke-width="{_n(u)}"/>'

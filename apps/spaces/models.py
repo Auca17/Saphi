@@ -95,6 +95,10 @@ class Placement(models.Model):
         FLOWER = "flor", _("Flor")
         MATURE = "fruto", _("Madurez o cosecha")
 
+    class PotShape(models.TextChoices):
+        ROUND = "round", _("Redonda")
+        RECT = "rect", _("Rectangular")
+
     space = models.ForeignKey(Space, on_delete=models.CASCADE, related_name="placements")
     # PROTECT: deleting a catalog species must not silently erase a layout.
     plant = models.ForeignKey(Plant, on_delete=models.PROTECT, related_name="placements")
@@ -104,6 +108,8 @@ class Placement(models.Model):
     spread_y_cm = models.PositiveSmallIntegerField(null=True, blank=True)
     height_cm = models.PositiveSmallIntegerField(null=True, blank=True)
     pot_diameter_cm = models.PositiveSmallIntegerField(null=True, blank=True)
+    # "" = by the plant's proportions: long plants sit in a long pot
+    pot_shape = models.CharField(max_length=5, choices=PotShape.choices, blank=True, default="")
     count = models.PositiveSmallIntegerField(null=True, blank=True)
     planted_at = models.DateField(null=True, blank=True)
     # The stage its owner set by eye ("" = estimated from planted_at) and the
@@ -135,6 +141,12 @@ class Placement(models.Model):
     @property
     def potted(self):
         return bool(self.pot_diameter_cm)
+
+    @property
+    def pot_round(self):
+        if self.pot_shape:
+            return self.pot_shape == self.PotShape.ROUND
+        return abs(self.sx - self.sy) <= max(self.sx, self.sy) * 0.15
 
 
 class ShadeObject(models.Model):

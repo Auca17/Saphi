@@ -28,7 +28,7 @@ Usuario objetivo: "gente que no tiene mucha idea, y les gustaria un patio lindo,
   - El tamaño de una planta llega hasta el borde del espacio o hasta la vecina (`sizeRoom` en `sandbox.js`). Una planta baja bajo un árbol no cuenta como amontonada (`under_canopy`, 30 cm libres al tronco); la regla está en Python y en JS.
   - Ficha de planta con subtítulos y "Preguntas frecuentes" al final. `pests.py` suma `product`: tipo o principio activo con fuente, nunca marca ni dosis. Quedan plantas sin plagas cargadas por falta de fuente; la ficha lo dice.
   - 8 plantas de vivero (73 en total): las 7 de las fotos del Easy y la violeta de los Alpes, cuya parte más tóxica es la raíz (`seed_data_nursery.py`, migración `catalog/0012`).
-  - 65 plantas más de las fotos de un vivero de Mendoza (138 en total): `seed_data_vivero.py`, migraciones `catalog/0014` y `0015`. Los dibujos salen de una tabla (`species_vivero.FORMS`): sumar una planta es una fila por archivo. Quedó afuera "Senecio", y hay identificaciones por confirmar; la lista está en `docs/plants-sources.md`.
+  - 66 plantas más de las fotos de un vivero de Mendoza (139 en total): `seed_data_vivero.py`, migraciones `catalog/0014` a `0016`. Los dibujos salen de una tabla (`species_vivero.FORMS`): sumar una planta es una fila por archivo. Hay identificaciones por confirmar; la lista está en `docs/plants-sources.md`.
   - La colección muestra el nombre de las plantas por descubrir.
   - Cosecha: arriba va "Lo próximo a cosechar" (`next_harvests` en `timeline.py`) y un solo aviso junta las fechas de siembra que faltan (`/cosecha/fechas/`). Cada espacio dice "N cosas para revisar" o "Todo en orden".
   - Catálogo: grilla de dibujos grandes y filtros por sol, poco riego y sin tóxicas. "Sin tóxicas" también saca las que tienen una parte tóxica, como el tomate. Sombra y poco riego a la vez dan cero plantas: es un dato real, no un error.
@@ -39,7 +39,9 @@ Usuario objetivo: "gente que no tiene mucha idea, y les gustaria un patio lindo,
   - Panel de planta en el plano: primero cómo está y qué avisos tiene; "Sol en este lugar" (solo si hay sombras dibujadas) y "Tamaño y maceta" van cerrados.
   - Forma del terreno (`GroundZone`, migración `spaces/0007`): recortes para terrenos en L, pileta, patio, camino, casa y cantero. Se carga con el botón "Forma" del plano, y al crear un espacio se pregunta si es rectángulo o L. El área, el suelo libre y los avisos lo respetan (`docs/rules-engine.md`). Si cambia el tamaño del espacio, el recorte sigue a su borde (`_fit_zones`).
   - El plano, las miniaturas y la postal comparten el dibujo del terreno: `apps/spaces/ground.py` en el servidor y `groundSVG` en `sandbox.js`; un cambio va en los dos. El PNG de la postal lo dibuja un rasterizador propio que no entiende todos los comandos SVG (por ejemplo `t`).
-  - "Mapa de sol" en el plano (`?vista=sol`): horas de sol por lugar, con las sombras que dibujó el dueño.
+  - "Mapa de sol" en el plano (`?vista=sol`): horas de sol por lugar, con las sombras que dibujó el dueño. También cuentan las plantas que hoy miden 1,5 m o más. Ahí mismo se pregunta la zona y hacia dónde mira el plano.
+  - Aspecto del plano: fondo liso con borde fino. Se probó césped y borde de ladrillo y se descartó; el ladrillo queda solo en las paredes que dan sombra.
+  - El cuadro de cada planta mide lo que mide hoy (`growth.size_now`); el tamaño adulto se ve punteado al seleccionarla. La maceta es un borde con las proporciones de la planta, redonda o rectangular (`Placement.pot_shape`, migración `spaces/0008`).
   - Cosecha: calendario con línea de crecimiento y color según cuándo se cosecha. Ficha: corte de la tierra con las raíces, "En tu huerta/jardín" y la etapa propia.
 - `odd/` y `db.sqlite3` no se suben al repo: lo importante de esos archivos está resumido acá.
 

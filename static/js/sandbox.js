@@ -88,6 +88,22 @@ function rulerStep(pxPerCm, minGapPx) {
 function plotAttrs(sx, sy, x = 0, y = 0) {
   return `x="${+(x - sx / 2).toFixed(2)}" y="${+(y - sy / 2).toFixed(2)}" width="${+sx.toFixed(2)}" height="${+sy.toFixed(2)}" rx="${+(Math.min(sx, sy) * 0.14).toFixed(2)}"`;
 }
+/* Share of its adult size a plant has today (1 = grown, or no way to know). */
+const sizeNow = (p) => (p.grow != null ? Math.max(p.grow, 0.2) : 1);
+/* Tall enough today to shade the ground like a small tree. */
+const isTall = (p) => p.h * sizeNow(p) >= 150;
+/* The pot, seen from above: a marked rim in the plant's own proportions, so
+   a long plant sits in a long pot and never crosses a circle. It is as big
+   as the pot, or as the plant when that already hides it. */
+const potRound = (p) => (p.pot_shape ? p.pot_shape === "round" : Math.abs(p.sx - p.sy) <= Math.max(p.sx, p.sy) * 0.15);
+function potSVG(p, sx, sy, px) {
+  const f = Math.max(1, p.pot / Math.max(sx, sy)), w = sx * f, l = sy * f;
+  const rim = clamp(Math.min(w, l) * 0.08, 2.5 * px, 5 * px);
+  const paint = `class="pot" fill="var(--pot-soil)" stroke="var(--pot)" stroke-width="${rim}"`;
+  return potRound(p)
+    ? `<ellipse rx="${(w - rim) / 2}" ry="${(l - rim) / 2}" ${paint}/>`
+    : `<rect ${plotAttrs(w - rim, l - rim)} ${paint}/>`;
+}
 /* A plant is drawn at its real footprint, but never under minPx screen
    radius: a 30 cm lettuce in a 20 x 50 m patio must still be seen and
    tapped. Returns the radius in cm. When it grows a footprint the plant is
@@ -286,12 +302,12 @@ function shadowVector(heightCm, elev, az, ori) {
   return [-Math.sin(a) * len, Math.cos(a) * len];
 }
 // how high up each solid thing blocks the sun (share of its height)
-const SHADOW_FROM = { wall: 0, tree: 0.5, roof: 1 };
+const SHADOW_FROM = { wall: 0, tree: 0.2, roof: 1 };
 /* Is (x, y) in the shadow a solid object o {kind, x, y, w, l} casts along
    (dx, dy)? The footprint swept from SHADOW_FROM x d to d; a tree is the
    ellipse inscribed in its footprint. */
 function inShadow(o, x, y, dx, dy) {
-  let lo = SHADOW_FROM[o.kind] ?? 0, hi = 1;
+  let lo = o.base ?? SHADOW_FROM[o.kind] ?? 0, hi = 1;
   if (o.kind === "tree") {
     const a = o.w / 2, b = o.l / 2;
     if (a <= 0 || b <= 0) return false;
@@ -406,13 +422,14 @@ const sunAtClock = (clock) => sunPos(clock - (SOLAR_NOON - 12));
    World azimuth az maps to plan angle az + 90 - orientation (screen angle,
    clockwise from east, y down). */
 function shadeFor(p, hour) {
+  if (isTall(p)) return ""; // drawn with the walls and trees (sunCasters)
   const { elev, az } = sunPos(hour);
   if (elev <= 2) return "";
-  const len = Math.min(p.h / Math.tan(elev * D2R), 400);
+  const len = Math.min((p.h * sizeNow(p)) / Math.tan(elev * D2R), 400), k = sizeNow(p);
   const a = (az + 90 - (space.orientation_deg || 0)) * D2R;
   const cx = Math.cos(a), sy = Math.sin(a);
-  const rx = Math.hypot((p.sx / 2) * cx, (p.sy / 2) * sy) + len / 2;
-  const ry = Math.hypot((p.sx / 2) * sy, (p.sy / 2) * cx);
+  const rx = Math.hypot((p.sx / 2) * cx, (p.sy / 2) * sy) * k + len / 2;
+  const ry = Math.hypot((p.sx / 2) * sy, (p.sy / 2) * cx) * k;
   const mx = p.x + (cx * len) / 2, my = p.y + (sy * len) / 2;
   const op = (clamp(elev / 18, 0.15, 1) * 0.09).toFixed(2);
   return `<ellipse class="shade" data-uid="${p.uid}" cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" rx="${rx.toFixed(1)}" ry="${ry.toFixed(1)}" transform="rotate(${(a / D2R).toFixed(1)} ${mx.toFixed(1)} ${my.toFixed(1)})" fill="var(--ink)" fill-opacity="${op}"/>`;
@@ -477,13 +494,13 @@ function solidShadows(clock) {
   const { elev, az } = sunAtClock(clock);
   if (elev <= 0.5) return { elev, az, list: [] };
   const ori = space.orientation_deg || 0;
-  return { elev, az, list: shades.filter((sh) => isSolid(sh) && sh.h > 0).map((sh) => ({ sh, d: shadowVector(sh.h, elev, az, ori) })) };
+  return { elev, az, list: sunCasters().filter((sh) => isSolid(sh) && sh.h > 0).map((sh) => ({ sh, d: shadowVector(sh.h, elev, az, ori) })) };
 }
 /* One solid thing's shadow on the ground, drawn the way inShadow decides
    it: the footprint swept along d (walls and roofs: the hull of the two
    ends; trees: the canopy ellipse repeated along the sweep). */
 function shadowShapeSVG(sh, d) {
-  const t0 = SHADOW_FROM[sh.kind] ?? 0;
+  const t0 = sh.base ?? SHADOW_FROM[sh.kind] ?? 0;
   // a sunset shadow runs for kilometres: draw it long enough to leave the plan
   const k = Math.min(1, 40000 / Math.max(1, Math.hypot(d[0], d[1])));
   const dx = d[0] * k, dy = d[1] * k;
@@ -575,14 +592,18 @@ function hasGround(p, x, y) {
 const plotLoops = () => terrainOutline(space.w, space.l, zones.filter((z) => z.kind === "out"));
 const plotPath = (loops) => loops.map((l) => `M${l.map((p) => p.join(" ")).join("L")}Z`).join("");
 
+/* The same outline with its corners rounded, like the glass cards around it. */
+function softPath(loops, r) {
+  return loops.map((l) => l.map(([x, y], i) => {
+    const near = ([ax, ay]) => {
+      const d = Math.hypot(ax - x, ay - y) || 1, k = Math.min(r, d / 2) / d;
+      return `${+(x + (ax - x) * k).toFixed(2)} ${+(y + (ay - y) * k).toFixed(2)}`;
+    };
+    return `${i ? "L" : "M"}${near(l.at(i - 1))}Q${x} ${y} ${near(l[(i + 1) % l.length])}`;
+  }).join("") + "Z").join("");
+}
 function groundDefs(px) {
-  const t = 26 * px, g = (v) => (v * px).toFixed(2);
-  // a few blades of grass, a few clods: enough to say lawn or tilled soil
-  const blades = [[3, 7], [9, 20], [14, 5], [19, 14], [23, 23], [6, 14]].map(([x, y]) => `M${g(x)} ${g(y)}l${g(1.2)} ${g(-3.2)}M${g(x + 1.8)} ${g(y)}l${g(0.2)} ${g(-2.4)}`).join("");
-  const clods = [[4, 5, 1], [12, 11, 1.3], [21, 6, 0.8], [7, 19, 0.9], [18, 20, 1.2], [24, 14, 0.7]].map(([x, y, r]) => `<circle cx="${g(x)}" cy="${g(y)}" r="${g(r)}"/>`).join("");
-  return `<pattern id="gr-lawn" width="${t}" height="${t}" patternUnits="userSpaceOnUse"><rect width="${t}" height="${t}" fill="var(--grass)"/><path d="${blades}" stroke="var(--grass-2)" stroke-width="${g(0.9)}" stroke-linecap="round" fill="none"/></pattern>`
-    + `<pattern id="gr-soil" width="${t}" height="${t}" patternUnits="userSpaceOnUse"><rect width="${t}" height="${t}" fill="var(--dirt)"/><g fill="var(--dirt-2)">${clods}</g></pattern>`
-    + `<clipPath id="bed-clip"><path id="bed-clip-d" d="${plotPath(plotLoops())}" clip-rule="evenodd"/></clipPath>`;
+  return `<clipPath id="bed-clip"><path id="bed-clip-d" d="${softPath(plotLoops(), 8 * px)}" clip-rule="evenodd"/></clipPath>`;
 }
 function zoneBox(z, cls, inset, rx, attrs) {
   const w = Math.max(z.w - 2 * inset, 0.1), l = Math.max(z.l - 2 * inset, 0.1);
@@ -626,12 +647,12 @@ function zoneBody(z, u) {
     return zoneBox(z, "zn-body", 0, u, `fill="var(--roof)" stroke="var(--roof-2)" stroke-width="${u}"`)
       + `<path d="M${z.x} ${z.y}L${ax} ${ay}M${x2} ${y2}L${bx} ${by}M${ax} ${ay}L${bx} ${by}M${z.x} ${y2}L${ax} ${by}M${x2} ${z.y}L${bx} ${ay}" fill="none" stroke="var(--roof-2)" stroke-width="${u * 0.8}"/>`;
   }
-  if (z.kind === "bed") return zoneBox(z, "zn-body", u, 3 * u, `fill="url(#gr-soil)" stroke="var(--brick)" stroke-width="${2 * u}"`);
+  if (z.kind === "bed") return zoneBox(z, "zn-body", u, 3 * u, `fill="var(--dirt)" fill-opacity=".45" stroke="var(--bed-edge)" stroke-width="${u}"`);
   // cut off the plot: nothing there but a place to grab it
   return `<rect class="zn-body zn-cut" x="${z.x}" y="${z.y}" width="${z.w}" height="${z.l}" stroke-width="${u * 0.7}" stroke-dasharray="${3 * u} ${3 * u}"/>`;
 }
 function groundSVG(px, scale) {
-  const u = 1.5 * px, loops = plotLoops(), d = plotPath(loops);
+  const u = 1.5 * px, d = softPath(plotLoops(), 8 * px);
   const whole = `x="0" y="0" width="${space.w}" height="${space.l}"`;
   let s = "";
   const zone = (z) => {
@@ -645,15 +666,12 @@ function groundSVG(px, scale) {
     return g + `</g>`;
   };
   s += zones.filter((z) => z.kind === "out").map(zone).join("");
-  s += `<path d="${d}" fill-rule="evenodd" fill="url(#${space.kind === "garden" ? "gr-lawn" : "gr-soil"})"/>`;
+  s += `<path d="${d}" fill-rule="evenodd" fill="var(--bed)"/>`;
   s += `<g clip-path="url(#bed-clip)">`;
   if (space.cell * scale >= 5) s += `<rect ${whole} fill="url(#gn)"/>`;
   s += `<rect ${whole} fill="url(#gM)"/>`;
   s += zones.filter((z) => z.kind !== "out").map(zone).join("") + `</g>`;
-  // the brick edge: mortar under a dashed line of bricks, a post per corner
-  s += `<g class="plot-edge"><path d="${d}" fill="none" stroke="var(--mortar)" stroke-width="${4 * u}" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="var(--brick)" stroke-width="${3 * u}" stroke-dasharray="${5 * u} ${u}"/>`;
-  for (const [x, y] of loops.flat()) s += `<rect x="${x - 2.75 * u}" y="${y - 2.75 * u}" width="${5.5 * u}" height="${5.5 * u}" rx="${u}" fill="var(--post)" stroke="var(--mortar)" stroke-width="${u * 0.5}"/>`;
-  return s + `</g>`;
+  return s + `<path class="plot-edge" d="${d}" fill="none" stroke="var(--bed-edge)" stroke-width="${1.5 * px}"/>`;
 }
 function zoneGripSVG(px) {
   const z = selectedZone != null ? zoneById(selectedZone) : null;
@@ -663,11 +681,17 @@ function zoneGripSVG(px) {
 
 /* ---------- sun map: hours of direct sun over the whole bed ---------- */
 /* Walls, roofs, trees and shade cloths drawn on the plan, plus the plants
-   taller than a person, hour by hour with the plan's own sun. Three bands,
-   the same words as the plant cards. */
-const SUN_BANDS = [["full", 6, "Sol pleno", "6 h o más"], ["partial", 3, "Media sombra", "3 a 6 h"], ["shade", 0, "Sombra", "menos de 3 h"]];
+   taller than a person, hour by hour with the plan's own sun. The words of
+   the plant cards, with full sun split in two: a tall tree takes a few hours
+   from the ground around it and still leaves more than 6. */
+const SUN_OPEN_SLACK = 2.5; // hours lost that still count as sun all day
+const SUN_BANDS = [["full", Infinity, "Sol casi todo el día", "sin sombra que se note"], ["some", 6, "Un rato de sombra", "6 h de sol o más"], ["partial", 3, "Media sombra", "3 a 6 h"], ["shade", 0, "Sombra", "menos de 3 h"]];
 function sunCasters() {
-  return [...shades, ...space.plants.filter((p) => p.h >= 150).map((p) => ({ kind: "tree", x: p.x - p.sx / 2, y: p.y - p.sy / 2, w: p.sx, l: p.sy, h: p.h }))];
+  return [...shades, ...space.plants.filter(isTall).map((p) => {
+    const k = sizeNow(p), w = p.sx * k, l = p.sy * k;
+    // leafy down to its own ground: what is under it is in the shade
+    return { uid: p.uid, kind: "tree", base: 0, x: p.x - w / 2, y: p.y - l / 2, w, l, h: p.h * k };
+  })];
 }
 function sunMapSVG(px) {
   const cell = Math.max(space.w, space.l) / 30, ori = space.orientation_deg || 0;
@@ -677,7 +701,8 @@ function sunMapSVG(px) {
     if (elev > 0.5) hours.push({ h, sh: things.filter((o) => o.kind !== "cloth" && o.h > 0).map((o) => [o, shadowVector(o.h, elev, az, ori)]) });
   }
   const cloths = things.filter((o) => o.kind === "cloth");
-  const d = { full: "", partial: "", shade: "" };
+  const d = { full: "", some: "", partial: "", shade: "" };
+  const band = (sun) => (sun >= hours.length - SUN_OPEN_SLACK && sun > 0 ? "full" : SUN_BANDS.find((b) => sun >= b[1])[0]);
   for (let y = 0; y < space.l; y += cell) for (let x = 0; x < space.w; x += cell) {
     const cx = x + cell / 2, cy = y + cell / 2;
     let sun = 0;
@@ -686,7 +711,7 @@ function sunMapSVG(px) {
       for (const o of cloths) if (f && h >= o.from && h < o.to && cx >= o.x && cx <= o.x + o.w && cy >= o.y && cy <= o.y + o.l) f *= 1 - o.pct / 100;
       sun += f;
     }
-    d[SUN_BANDS.find((b) => sun >= b[1])[0]] += `M${x.toFixed(1)} ${y.toFixed(1)}h${cell.toFixed(1)}v${cell.toFixed(1)}h${(-cell).toFixed(1)}z`;
+    d[band(sun)] += `M${x.toFixed(1)} ${y.toFixed(1)}h${cell.toFixed(1)}v${cell.toFixed(1)}h${(-cell).toFixed(1)}z`;
   }
   return `<g class="sun-map" clip-path="url(#bed-clip)"><filter id="sm-blur"><feGaussianBlur stdDeviation="${(cell * 0.7).toFixed(2)}"/></filter><g filter="url(#sm-blur)">${SUN_BANDS.map(([k]) => `<path class="sm-${k}" d="${d[k]}"/>`).join("")}</g></g>`;
 }
@@ -695,8 +720,41 @@ function sunMapHTML() {
   return `<section class="sun-legend glass" aria-label="Mapa de sol"><div class="sp-head"><h2>Mapa de sol</h2><button class="icon-btn" data-act="sun-map" aria-label="Cerrar el mapa de sol">${icon("x")}</button></div>
     <ul>${SUN_BANDS.map(([k, , name, hrs]) => `<li><i class="sm-${k}"></i><b>${name}</b><span>${hrs}</span></li>`).join("")}</ul>
     ${sunCasters().length ? `<p class="hint">Horas de sol directo por día ${state.sun.season_label}, según las paredes, techos, árboles y plantas altas de tu plano.</p>`
-      : `<p class="hint">Todavía no hay nada que dé sombra en el plano. Si tenés una medianera o un árbol cerca, dibujalos.</p><button class="chip shd-add" data-act="shade-new">${icon("plus", "sm")}Agregar una sombra</button>`}</section>`;
+      : `<p class="hint">Todavía no hay nada que dé sombra en el plano. Si tenés una medianera o un árbol cerca, dibujalos.</p><button class="chip shd-add" data-act="shade-new">${icon("plus", "sm")}Agregar una sombra</button>`}
+    ${sunPlaceHTML()}
+    <button class="chip" data-act="sun-open">${icon("play", "sm")}Ver la sombra hora por hora</button></section>`;
 }
+/* The shade depends on where the plot is and which way it faces: ask it here,
+   next to the drawing it changes. The zone belongs to the account, so saving
+   it reloads the page with the map still open. */
+const SIDES = [[0, "Al norte"], [45, "Al noreste"], [90, "Al este"], [135, "Al sureste"], [180, "Al sur"], [225, "Al suroeste"], [270, "Al oeste"], [315, "Al noroeste"]];
+function sunPlaceHTML() {
+  const { zone, zones: list, action } = state.place;
+  const ori = space.orientation_deg, near = (Math.round((ori || 0) / 45) % 8) * 45;
+  return `<form class="sun-place" method="post" action="${action}">
+      <input type="hidden" name="csrfmiddlewaretoken" value="${esc(csrf)}"><input type="hidden" name="next" value="${esc(location.pathname)}?vista=sol">
+      <label for="sun-zone">¿En qué zona estás?</label>
+      <select id="sun-zone" name="zone" class="input">${zone ? "" : `<option value="">Elegí tu zona</option>`}${list.map(([v, n]) => `<option value="${esc(v)}"${v === zone ? " selected" : ""}>${esc(n)}</option>`).join("")}</select>
+      <label for="sun-side">¿Hacia dónde mira el borde de arriba del plano?</label>
+      <select id="sun-side" class="input">${SIDES.map(([v, n]) => `<option value="${v}"${v === near ? " selected" : ""}>${n}</option>`).join("")}</select>
+      <p class="hint">¿No sabés? Al mediodía, en Argentina, el sol está del lado norte.</p>
+    </form>`;
+}
+document.addEventListener("change", (e) => {
+  if (e.target.id === "sun-zone" && e.target.value) {
+    if (offline()) { blockEdit(); return; }
+    e.target.form.submit();
+  }
+  if (e.target.id === "sun-side") {
+    if (offline()) { blockEdit(); drawSpace({ keepSheet: true }); return; }
+    fail(async () => {
+      applyResponse(await api(`/editar/`, "PATCH", { orientation: +e.target.value }));
+      drawSpace({ keepSheet: true });
+      $("#sun-side")?.focus({ preventScroll: true });
+      toast("Listo, recalculamos la sombra");
+    });
+  }
+});
 function setSunMap(on) {
   sunMapOn = on;
   if (on) { viewMode = "top"; quitSunMode(); }
@@ -748,7 +806,7 @@ const COMPASS = ["al norte", "al noreste", "al este", "al sureste", "al sur", "a
 /* Plants whose centre sits in a wall's or tree's shadow at a clock hour. */
 function plantsInShadeAt(t) {
   const { list } = solidShadows(t);
-  return space.plants.filter((p) => list.some(({ sh, d }) => inShadow(sh, p.x, p.y, d[0], d[1])));
+  return space.plants.filter((p) => list.some(({ sh, d }) => sh.uid !== p.uid && inShadow(sh, p.x, p.y, d[0], d[1])));
 }
 function sunStatus(t) {
   const { elev, az } = sunAtClock(t);
@@ -894,7 +952,7 @@ function sunHereHTML(uid) {
   </div>`;
 }
 
-const potGlyph = () => `<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="flex:none"><circle cx="8" cy="8" r="6.5" fill="var(--pot-soil)" stroke="var(--pot)" stroke-width="2"/></svg>`;
+const potGlyph = (rect) => `<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="flex:none">${rect ? `<rect x="1.5" y="3.5" width="13" height="9" rx="1.5"` : `<circle cx="8" cy="8" r="6.5"`} fill="var(--pot-soil)" stroke="var(--pot)" stroke-width="2"/></svg>`;
 
 /* ---------- API ---------- */
 const csrf = document.querySelector('meta[name="csrf"]').content;
@@ -969,7 +1027,7 @@ function blockEdit() { toast(OFFLINE_MSG); drawSpace({ keepSheet: true }); }
 function pushPatch(p) {
   history.push({ t: "patch", uid: p.uid, before: snapshot(p) });
 }
-const snapshot = (p) => ({ x: p.x, y: p.y, sx: p.sx, sy: p.sy, h: p.h, pot: p.pot, count: p.count, planted: p.planted, stage_own: p.stage_own });
+const snapshot = (p) => ({ x: p.x, y: p.y, sx: p.sx, sy: p.sy, h: p.h, pot: p.pot, pot_shape: p.pot_shape, count: p.count, planted: p.planted, stage_own: p.stage_own });
 async function undo() {
   const h = history[history.length - 1];
   if (!h) return;
@@ -1001,7 +1059,7 @@ async function undo() {
   } else if (h.t === "removed") {
     await fail(async () => {
       try {
-        const res = await api(`/plantas/`, "POST", { pid: h.data.pid, x: h.data.x, y: h.data.y, sx: h.data.sx, sy: h.data.sy, h: h.data.h, pot: h.data.pot, count: h.data.count, planted_at: h.data.planted, stage_own: h.data.stage_own });
+        const res = await api(`/plantas/`, "POST", { pid: h.data.pid, x: h.data.x, y: h.data.y, sx: h.data.sx, sy: h.data.sy, h: h.data.h, pot: h.data.pot, pot_shape: h.data.pot_shape, count: h.data.count, planted_at: h.data.planted, stage_own: h.data.stage_own });
         applyResponse(res);
       } catch (e) { restore(e); }
     });
@@ -1128,7 +1186,7 @@ function sandboxSVG(scale) {
   const vbW = B.x1 - B.x0 + pad.l + pad.r, vbH = B.y1 - B.y0 + pad.t + pad.b;
   const px = 1 / scale;
   const showMinor = space.cell * scale >= 5;
-  let s = `<svg xmlns="http://www.w3.org/2000/svg" class="${ring ? "sun-on " : ""}${space.kind === "garden" ? "on-lawn " : ""}${sunMapOn ? "on-sun" : ""}" viewBox="${B.x0 - pad.l} ${B.y0 - pad.t} ${vbW} ${vbH}" width="${Math.round(vbW * scale)}" height="${Math.round(vbH * scale)}" role="group" aria-label="${esc(space.name)}, ${fmtM(W)} por ${fmtM(L)} metros, ${space.plants.length} plantas">`;
+  let s = `<svg xmlns="http://www.w3.org/2000/svg" class="${ring ? "sun-on " : ""}${sunMapOn ? "on-sun" : ""}" viewBox="${B.x0 - pad.l} ${B.y0 - pad.t} ${vbW} ${vbH}" width="${Math.round(vbW * scale)}" height="${Math.round(vbH * scale)}" role="group" aria-label="${esc(space.name)}, ${fmtM(W)} por ${fmtM(L)} metros, ${space.plants.length} plantas">`;
   s += `<defs>`;
   if (showMinor) s += `<pattern id="gn" width="${space.cell}" height="${space.cell}" patternUnits="userSpaceOnUse"><path d="M${space.cell} 0H0V${space.cell}" fill="none" stroke="var(--bed-line)" stroke-width="${px}"/></pattern>`;
   s += `<pattern id="gM" width="100" height="100" patternUnits="userSpaceOnUse"><path d="M100 0H0V100" fill="none" stroke="var(--bed-major)" stroke-width="${px}"/></pattern>`;
@@ -1207,25 +1265,19 @@ function sandboxSVG(scale) {
   for (const real of order) {
     // drawn footprint: the real one, grown to a visible minimum on huge
     // plans (S2) — labels, badges and rings all follow the drawn size
-    const p = { ...real, sx: 2 * markerRadius(real.sx, scale), sy: 2 * markerRadius(real.sy, scale) };
-    const pin = p.sx > real.sx + 0.01 || p.sy > real.sy + 0.01;
+    const pin = 2 * markerRadius(real.sx, scale) > real.sx + 0.01 || 2 * markerRadius(real.sy, scale) > real.sy + 0.01;
+    // still growing (S3): box, drawing and label take the size it has today
+    const k = pin ? 1 : sizeNow(real);
+    const p = { ...real, sx: 2 * markerRadius(real.sx, scale) * k, sy: 2 * markerRadius(real.sy, scale) * k };
     const c = cat(p);
     const flag = flags[p.uid];
     s += `<g class="pl${settling && settleUid === p.uid ? " settle" : ""}${shelters(real) ? " canopy" : ""}${real.h >= 250 ? " big" : ""}" data-uid="${p.uid}" transform="translate(${p.x} ${p.y})" tabindex="0" role="button" aria-label="${esc(c.name)}, ${real.sx} por ${real.sy} cm${p.pot ? `, en maceta de ${p.pot} cm` : ""}${flag ? ", necesita atención" : ""}"><g class="pl-b"${settling && settleUid === p.uid ? ` style="animation-delay:${(-settleAge).toFixed(0)}ms"` : ""}>`;
-    if (p.pot) {
-      const R = p.pot / 2, rim = Math.max(3 * px, Math.min(p.pot * 0.09, 6 * px));
-      s += `<circle cy="${2 * px}" r="${R + px}" fill="#000" fill-opacity=".16"/>`;
-      s += `<circle r="${R - rim / 2}" fill="var(--pot-soil)" stroke="var(--pot)" stroke-width="${rim}"/>`;
-      s += `<circle r="${Math.max(R - rim - 0.8 * px, px)}" fill="none" stroke="var(--pot)" stroke-opacity=".45" stroke-width="${0.8 * px}"/>`;
-    }
-    // the footprint (S5): worked soil the size of the grown plant, edged in
-    // its color — the spacing still reads, without a colored sticker
-    if (pin) s += `<rect class="hit" ${plotAttrs(p.sx, p.sy)} fill="transparent"/>`;
-    s += `<rect class="body" ${plotAttrs(real.sx, real.sy)} fill="none" stroke="${c.color}" stroke-width="${1.2 * px}"/>`;
-    // still growing (S3): its size today, a dashed outline inside the adult
-    // footprint, with the drawing at that size too (pins stay a dot)
-    const k = real.grow != null && !pin ? Math.max(real.grow, 0.2) : 1;
-    if (k < 1) s += `<rect class="grow-now" ${plotAttrs(p.sx * k, p.sy * k)} fill="none" stroke="${c.color}" stroke-width="${1.2 * px}" stroke-dasharray="${3 * px} ${2.5 * px}"/>`;
+    // small plants keep a finger-sized target, never past their adult size
+    if (pin || k < 1) s += `<rect class="hit" ${plotAttrs(Math.max(p.sx, Math.min(real.sx, 36 * px)), Math.max(p.sy, Math.min(real.sy, 36 * px)))} fill="transparent"/>`;
+    if (p.pot && !pin) s += potSVG(p, p.sx, p.sy, px);
+    else s += `<rect class="body" ${plotAttrs(real.sx * k, real.sy * k)} fill="none" stroke="${c.color}" stroke-width="${1.2 * px}"/>`;
+    // the room it will need as an adult, only while it is selected
+    if (k < 1 && selected === p.uid) s += `<rect class="grow-adult" ${plotAttrs(real.sx, real.sy)} fill="none" stroke="${c.color}" stroke-opacity=".7" stroke-width="${1.2 * px}" stroke-dasharray="${3 * px} ${3 * px}"/>`;
     if (selected === p.uid) s += `<rect class="sel-ring" ${plotAttrs(p.sx + 8 * px, p.sy + 8 * px)} fill="none" stroke-width="${2 * px}"/>`;
     // the footprint pulses ONCE when a flag first appears — an expanding
     // ring, not a loop (emitted only for flags this session hasn't seen)
@@ -1235,7 +1287,7 @@ function sandboxSVG(scale) {
     }
     // top-down species drawing inscribed at ~84% of the footprint —
     // never a letter: a beginner must read the plant, not an initial
-    const mw = Math.min(p.sx, p.sy) * 0.84 * k;
+    const mw = Math.min(p.sx, p.sy) * 0.84;
     if (pin) {
       // a map pin, not a footprint: the dot marks the spot, the outline on
       // top is the plant's real size
@@ -2219,6 +2271,7 @@ function stagesHTML(uid, p, c, d) {
       </div>
       ${due ? `<div class="issue warn stage-due">${icon("sprout")}<div class="grow"><b>Ya pasó un tiempo</b><span>Suele ser momento de pasar a ${esc(due.label)}. ¿La ves así?</span><div class="actions"><button class="btn" data-act="stage" data-uid="${uid}" data-v="${due.key}">Sí, pasar a ${esc(due.label)}</button><button class="btn" data-act="stage-wait" data-uid="${uid}">Todavía no</button></div></div></div>`
         : p.stage_own ? "" : `<p class="faint">${p.planted ? "Lo estimamos por la fecha en que la plantaste." : "Tocá la que más se parece a la tuya."}</p>`}
+      ${sizeNow(p) < 1 ? `<p class="faint">La línea punteada en el plano es el lugar que va a ocupar de adulta.</p>` : ""}
     </div>`;
 }
 /* One closed line per extra topic. What the owner opened stays open while
@@ -2268,7 +2321,12 @@ async function openPlant(uid) {
           <button data-act="pot-mode" data-v="pot" data-uid="${uid}" aria-pressed="${!!p.pot}">${potGlyph()}Maceta</button>
         </div>
       </div>
-      ${p.pot ? `${sl("pot", "Maceta Ø", 15, 120)}${p.pot < Math.min(p.sx, p.sy) * 0.4 ? `<p style="font-size:14px;color:var(--warn)">Parece chica para una planta de ${p.sx} cm.</p>` : ""}` : ""}
+      ${p.pot ? `<div class="plant-in"><h3>Forma</h3>
+        <div class="seg glass" role="group" aria-label="Forma de la maceta" style="grid-template-columns:1fr 1fr">
+          <button data-act="pot-shape" data-v="round" data-uid="${uid}" aria-pressed="${potRound(p)}">${potGlyph()}Redonda</button>
+          <button data-act="pot-shape" data-v="rect" data-uid="${uid}" aria-pressed="${!potRound(p)}">${potGlyph(true)}Rectangular</button>
+        </div></div>
+      ${sl("pot", potRound(p) ? "Maceta Ø" : "Maceta, largo", 15, 120)}${p.pot < Math.min(p.sx, p.sy) * 0.4 ? `<p style="font-size:14px;color:var(--warn)">Parece chica para una planta de ${p.sx} cm.</p>` : ""}` : ""}
         <p class="faint" style="font-size:14px">Adulta según catálogo: ${c.sx} × ${c.sy} × ${c.h} cm</p>
         ${sl("sx", "Ancho", 10, sizeCap(p, "x"), 1)}${sl("sy", "Largo", 10, sizeCap(p, "y"), 1)}${sl("h", "Alto", 10, Math.max(40, c.h * 2, p.h))}
         <p class="size-cap" id="size-cap" role="status"></p>`)}
@@ -2713,7 +2771,7 @@ const plantIn = (uid) => {
 };
 
 /* data-act values that write to the server — all blocked while offline. */
-const MUTATING = new Set(["place", "irrigation", "pot-on", "pot-mode", "dup", "remove", "shade-add", "shade-hours", "shade-height", "shade-pct", "shade-remove", "zone-add", "zone-corner", "zone-round", "zone-remove", "zone-shade"]);
+const MUTATING = new Set(["place", "irrigation", "pot-on", "pot-mode", "pot-shape", "dup", "remove", "shade-add", "shade-hours", "shade-height", "shade-pct", "shade-remove", "zone-add", "zone-corner", "zone-round", "zone-remove", "zone-shade"]);
 
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-act]"); if (!b) return;
@@ -2882,6 +2940,16 @@ document.addEventListener("click", (e) => {
       });
       break;
     }
+    case "pot-shape": if (p && potRound(p) !== (b.dataset.v === "round")) {
+      if (offline()) { blockEdit(); break; }
+      pushPatch(p);
+      fail(async () => {
+        applyResponse(await api(`/plantas/${p.uid}/`, "PATCH", { pot_shape: b.dataset.v }));
+        await openPlant(p.uid);
+        sheetBody.querySelector(`[data-act="pot-shape"][data-v="${b.dataset.v}"]`)?.focus({ preventScroll: true });
+      });
+      break;
+    } break;
     case "stage": if (p) {
       if (offline()) { blockEdit(); break; }
       const at = sheetBody.scrollTop;
@@ -2912,7 +2980,7 @@ document.addEventListener("click", (e) => {
     }
     case "dup": if (p) {
       fail(async () => {
-        const res = await api(`/plantas/`, "POST", { pid: p.pid, sx: p.sx, sy: p.sy, h: p.h, pot: p.pot, count: p.count });
+        const res = await api(`/plantas/`, "POST", { pid: p.pid, sx: p.sx, sy: p.sy, h: p.h, pot: p.pot, pot_shape: p.pot_shape, count: p.count });
         applyResponse(res);
         history.push({ t: "created", uid: res.placement.uid }); updateUndoBtn();
         closeSheet(true); selected = res.placement.uid; drawSpace();

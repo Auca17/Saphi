@@ -14,6 +14,7 @@ from django.utils.dateparse import parse_date
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
+from apps.accounts.models import Zone
 from apps.catalog.models import Plant
 from apps.catalog.rules_adapter import all_pair_specs
 from apps.catalog.sowing import sowable
@@ -288,7 +289,15 @@ def sandbox(request, pk):
         {
             "nav_active": _KIND_META[space.kind]["nav"],
             "space": space,
-            "state": space_state(space),
+            "state": {
+                **space_state(space),
+                # the sun map asks where the plot is
+                "place": {
+                    "zone": request.user.zone or "",
+                    "zones": Zone.choices,
+                    "action": reverse("weather-set-zone"),
+                },
+            },
             "show_coach": request.user.coach_mark or "tutorial" in request.GET,
         },
     )

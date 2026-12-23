@@ -134,3 +134,14 @@ def growth_outlook(plant: Plant, planted_at: date | None, today: date | None = N
     else:
         left = _left(left_days, "día", "días")
     return {"now": age / target_days, "label": f"Hoy chic{g} → adult{g} en {left}"}
+
+
+def size_now(pl, today: date | None = None) -> float | None:
+    """Share of the adult footprint a placement has today, None = all of it
+    (grown, or nothing to tell its age by). Its owner's stage wins."""
+    if pl.stage:
+        return STAGE_SCALE[pl.stage]
+    o = growth_outlook(pl.plant, pl.planted_at, today=today)
+    if not o or o["now"] is None or o["now"] >= 1:
+        return None
+    return round(o["now"], 2)

@@ -134,7 +134,7 @@ class TestSpaceCards:
         assert 'class="plot-plan"' in html
         thumb = html.split('class="plot-plan"', 1)[1]
         assert "<svg" in thumb.split("</a>", 1)[0]
-        assert 'fill="var(--grass)"' in thumb
+        assert 'fill="var(--bed)"' in thumb
 
     def test_empty_state_has_saphi_art(self, logged):
         html = logged.get("/jardin/").content.decode()

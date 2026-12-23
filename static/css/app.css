@@ -1155,8 +1155,7 @@ a.fday { transition: background-color .15s, transform .1s var(--ease); }
    over an invisible tap target; a young plant shows its size today as a
    dashed outline inside the adult footprint. */
 .sbx .pl rect.hit { fill: transparent; stroke: none; }
-.sbx .pl rect.true-size, .sbx .pl rect.grow-now { fill: none; pointer-events: none; }
-.sbx .pl rect.grow-now { fill: var(--fp-soil); fill-opacity: calc(var(--fp-a) * 1.6); stroke-opacity: .85; }
+.sbx .pl rect.true-size, .sbx .pl rect.grow-adult { fill: none; pointer-events: none; }
 .grow-line { display: flex; align-items: center; gap: 6px; margin: 8px 2px 0; font-size: 14px; }
 .issue.tox-note { margin-top: 8px; }
 

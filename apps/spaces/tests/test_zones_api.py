@@ -135,12 +135,13 @@ class TestLShape:
 class TestDrawings:
     def test_thumbnail_shows_the_l_and_the_pool(self, space):
         plain = mini_plan_svg(space, [])
-        assert "--water" not in plain and "M0 0L400 0L400 600L0 600Z" in plain
+        assert "--water" not in plain and "Q400 600" in plain and "--bed-major" in plain
         cut(space)
         space.zones.create(kind="pool", x_cm=0, y_cm=400, width_cm=200, length_cm=150)
         drawn = mini_plan_svg(Space.objects.get(pk=space.pk), [])
         assert "var(--water)" in drawn
-        assert "M0 0L200 0L200 300L400 300L400 600L0 600Z" in drawn
+        # the corner cut off is gone, the two it leaves are there
+        assert "Q400 0 " not in drawn and "Q200 0 " in drawn and "Q200 300 " in drawn
 
     def test_a_pool_inside_the_cut_is_not_drawn(self, space):
         cut(space)

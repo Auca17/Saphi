@@ -243,6 +243,11 @@ def _placement_fields(space, data, plant=None, pl=None):
                     "count": "count",
                 }[key]
             ] = int(v) if key in ("pot", "count") else v
+    if "pot_shape" in data:
+        if data["pot_shape"] not in ("", *Placement.PotShape.values):
+            errors["pot_shape"] = _("Opción inválida.")
+        else:
+            vals["pot_shape"] = data["pot_shape"]
     if "planted_at" in data:
         from django.utils.dateparse import parse_date
 

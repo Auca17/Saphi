@@ -13,7 +13,8 @@ import math
 
 from apps.share.xmlsafe import attr as xml_attr
 from apps.share.xmlsafe import text as xml_text
-from apps.spaces.ground import ground_svg
+from apps.spaces.ground import ground_svg, pot_svg
+from apps.spaces.growth import size_now
 from apps.spaces.models import Space
 from saphi_art import plant_inner_svg
 from saphi_art.render import H as ART_H
@@ -117,7 +118,16 @@ def plan_markup(space: Space, placements, palette: dict, scale: float, *, max_la
             f'<line x1="0" y1="{_n(gy)}" x2="{_n(W)}" y2="{_n(gy)}" '
             f'stroke="{P["bed_major"]}" stroke-width="{_n(px)}"/>'
         )
-    s += ground_svg(space, 1.5 * px, grid=grid)
+    # the shared drawings paint with the page's variables; the postal has its own
+    own = (("var(--bed)", "bed"), ("var(--bed-edge)", "bed_edge"))
+    own += (("var(--pot)", "pot"), ("var(--pot-soil)", "pot_soil"))
+
+    def paint(markup: str) -> str:
+        for var, name in own:
+            markup = markup.replace(var, P[name])
+        return markup
+
+    s += paint(ground_svg(space, 1.5 * px, grid=grid))
 
     # rulers (mono): x labels on top, y labels on the left gutter
     fs = 10 * px
@@ -157,25 +167,21 @@ def plan_markup(space: Space, placements, palette: dict, scale: float, *, max_la
     for pl in order:
         c = pl.plant
         s += f'<g transform="translate({_n(pl.x_cm)} {_n(pl.y_cm)})">'
+        # the size it has today, as on the plan itself
+        k = size_now(pl) or 1
+        sx, sy = pl.sx * k, pl.sy * k
         if pl.potted:
-            r = pl.pot_diameter_cm / 2
-            rim = max(3 * px, min(pl.pot_diameter_cm * 0.09, 6 * px))
-            s += f'<circle cy="{_n(2 * px)}" r="{_n(r + px)}" fill="#000" fill-opacity=".16"/>'
+            rim = min(max(min(sx, sy) * 0.08, 2.5 * px), 5 * px)
+            s += paint(pot_svg(pl, sx, sy, rim))
+        else:
             s += (
-                f'<circle r="{_n(r - rim / 2)}" fill="{P["pot_soil"]}" '
-                f'stroke="{P["pot"]}" stroke-width="{_n(rim)}"/>'
+                f'<rect x="{_n(-sx / 2)}" y="{_n(-sy / 2)}" width="{_n(sx)}" '
+                f'height="{_n(sy)}" rx="{_n(min(sx, sy) * 0.14)}" fill="{c.color}" '
+                f'fill-opacity="{P["plant_fill"]}" stroke="{c.color}" '
+                f'stroke-width="{_n(1.5 * px)}"/>'
             )
-            s += (
-                f'<circle r="{_n(max(r - rim - 0.8 * px, px))}" fill="none" '
-                f'stroke="{P["pot"]}" stroke-opacity=".45" stroke-width="{_n(0.8 * px)}"/>'
-            )
-        s += (
-            f'<rect x="{_n(-pl.sx / 2)}" y="{_n(-pl.sy / 2)}" width="{_n(pl.sx)}" '
-            f'height="{_n(pl.sy)}" rx="{_n(min(pl.sx, pl.sy) * 0.14)}" fill="{c.color}" '
-            f'fill-opacity="{P["plant_fill"]}" stroke="{c.color}" stroke-width="{_n(1.5 * px)}"/>'
-        )
         # species illustration as the marker; initial letter when too small
-        mw = min(pl.sx, pl.sy * 0.8) * 0.9
+        mw = min(sx, sy * 0.8) * 0.9
         marker = plant_inner_svg(c.art_key, "fruto") if c.art_key else ""
         if mw * scale >= 15 and marker:
             w, h = mw, mw * ART_H / ART_W
@@ -184,7 +190,7 @@ def plan_markup(space: Space, placements, palette: dict, scale: float, *, max_la
                 f'viewBox="0 0 {ART_W} {ART_H}">{marker}</svg>'
             )
         else:
-            r = max(4.5 * px, min(pl.sx, pl.sy) * 0.12)
+            r = max(4.5 * px, min(sx, sy) * 0.12)
             count = pl.count if pl.count is not None else c.default_count
             s += f'<circle r="{_n(r)}" fill="{c.color}"/>'
             s += (

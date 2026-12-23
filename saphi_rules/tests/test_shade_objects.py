@@ -137,7 +137,7 @@ class TestShadowMovesWithTheSun:
         )
         h = sun_hours_at(shaded_space([], [tree]), 100, 250)
         shaded = [h.start + k for k, b in enumerate(h.blocker) if b]
-        assert shaded == [9, 10, 11]  # progressive: it arrives, then moves away
+        assert shaded == [8, 9, 10, 11]  # progressive: it arrives, then moves away
 
     def test_a_roof_shades_under_it_only_when_the_sun_is_high(self):
         roof = Obstacle(
@@ -210,12 +210,12 @@ class TestLowSun:
         tree = Obstacle(
             id="t1", kind="tree", x_cm=400, y_cm=150, width_cm=200, length_cm=200, height_cm=600
         )
-        # lettuce-like need of 12 h: gets 11 -> warn, names the morning
+        # lettuce-like need of 12 h: gets 10 -> warn, names the morning
         tall_need = spec("greedy", sun="full", sun_hours_min=12)
         p = placement("greedy", 100, 250, plant=tall_need)
         (i,) = compute_issues(shaded_space([p], [tree]))
         assert i.severity == "warn"
-        assert "El árbol del vecino le hace sombra de 9 a 12 h." in i.message
+        assert "El árbol del vecino le hace sombra de 8 a 12 h." in i.message
         assert "Movela fuera de la sombra del árbol del vecino" in i.message
 
     def test_enough_sun_is_quiet(self):

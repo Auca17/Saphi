@@ -397,37 +397,40 @@ select.input { height: 44px; border-radius: 12px; border: 1px solid var(--line);
 #size-form .btn.full { grid-column: 1 / -1; }
 
 /* The ground: the plot's own shape, and the pool, patio, path, house or
-   planter on it. Real-world colors live in tokens.css (--grass...--roof-2). */
+   planter on it. Real-world colors live in tokens.css (--dirt...--roof-2). */
 .zn { cursor: grab; outline: none; }
 .zn-cut { fill: var(--ink); fill-opacity: .03; stroke: var(--ink-3); stroke-opacity: .45; }
 .zn-sel, .zn:focus-visible .zn-body { stroke: var(--ink); }
 .zn-tag { font-family: var(--f-body); font-weight: 600; fill: var(--ink); paint-order: stroke; stroke: var(--bed); stroke-linejoin: round; pointer-events: none; }
 .zn-waves { opacity: .75; pointer-events: none; }
 .plot-edge { pointer-events: none; }
-/* on the lawn a plant stands in its own patch of worked soil; under a tree
-   the lawn goes on */
-.sbx .on-lawn .pl:not(.big) rect.body { fill: var(--dirt); fill-opacity: .82; stroke-opacity: .8; }
+/* the shade under a tree has to show through its crown */
+.on-sun .pl.big :is(.art, .pl-cast), .sun-on .pl.big :is(.art, .pl-cast) { opacity: .4; }
 .on-sun .issue-layer { display: none; }
 .stage svg.dragging .zn { cursor: grabbing; }
 .stage .drag-ring.no-ground { stroke: var(--crit); fill: var(--crit); fill-opacity: .22; }
-.zn-swatch { width: 28px; height: 28px; flex: none; border-radius: 8px; border: 1px solid var(--line); background: var(--grass); }
-.zn-swatch.zn-out { background: conic-gradient(from 0deg, transparent 90deg, var(--grass) 90deg); border-style: dashed; border-color: var(--ink-3); }
-.zn-swatch.zn-pool { background: radial-gradient(ellipse at center, var(--water) 0 58%, var(--paving) 60% 68%, var(--grass) 70%); }
+.zn-swatch { width: 28px; height: 28px; flex: none; border-radius: 8px; border: 1px solid var(--line); background: var(--bed); }
+.zn-swatch.zn-out { background: conic-gradient(from 0deg, transparent 90deg, var(--bed) 90deg); border-style: dashed; border-color: var(--ink-3); }
+.zn-swatch.zn-pool { background: radial-gradient(ellipse at center, var(--water) 0 58%, var(--paving) 60% 68%, var(--bed) 70%); }
 .zn-swatch.zn-deck { background: linear-gradient(var(--paving-2) 1px, transparent 1px) 0 0 / 9px 9px, linear-gradient(90deg, var(--paving-2) 1px, transparent 1px) 0 0 / 9px 9px, var(--paving); }
-.zn-swatch.zn-path { background: radial-gradient(ellipse 60% 36%, var(--paving) 0 95%, transparent) 50% 0 / 60% 34% repeat-y, var(--grass); }
+.zn-swatch.zn-path { background: radial-gradient(ellipse 60% 36%, var(--paving) 0 95%, transparent) 50% 0 / 60% 34% repeat-y, var(--bed); }
 .zn-swatch.zn-build { background: linear-gradient(45deg, transparent 49%, var(--roof-2) 49% 52%, transparent 52%), linear-gradient(-45deg, transparent 49%, var(--roof-2) 49% 52%, transparent 52%), var(--roof); }
-.zn-swatch.zn-bed { background: var(--dirt); border: 3px solid var(--brick); }
+.zn-swatch.zn-bed { background: var(--dirt); border: 2px solid var(--bed-edge); }
 .zn-corners { grid-template-columns: repeat(4, 1fr); }
 /* sun map: warm where the sun stays, cool where it does not */
 .dchip[aria-pressed="true"] { background: var(--warn-bg); color: var(--warn-ink); }
 .sun-map { pointer-events: none; --sm-a: .5; }
-.sm-full { --sm: #F0A22E; } .sm-partial { --sm: #F3D45C; } .sm-shade { --sm: #4B6EA8; }
+.sm-full { --sm: #F0A22E; } .sm-some { --sm: #F2DC6B; } .sm-partial { --sm: #7FB59A; } .sm-shade { --sm: #4B6EA8; }
 .sun-map path { fill: var(--sm); fill-opacity: .52; }
 .sun-legend { border-radius: var(--r-md); padding: 14px 16px; margin-bottom: 12px; }
 .sun-legend ul { list-style: none; margin: 8px 0 10px; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 14px; }
 .sun-legend li { display: flex; align-items: center; gap: 7px; }
 .sun-legend li span { color: var(--ink-2); }
 .sun-legend i { width: 16px; height: 16px; border-radius: 5px; background: var(--sm); }
+
+.sun-place { display: grid; gap: 6px; margin: 14px 0; padding-top: 12px; border-top: 1px solid var(--line); font-size: 14px; }
+.sun-place label { font-weight: 600; }
+.sun-place .input { width: 100%; margin-bottom: 6px; }
 
 /* what a plant is and how it is doing, on hover (mouse only) */
 .pl-tip { position: absolute; z-index: 4; pointer-events: none; padding: 9px 13px; border-radius: 12px; background: var(--glass-strong); border: 1px solid var(--glass-edge); box-shadow: var(--shadow); font-size: 13px; color: var(--ink-2); translate: -50% calc(-100% - 10px); animation: zone-in .15s var(--ease); }

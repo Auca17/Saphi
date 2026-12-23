@@ -30,7 +30,7 @@ from saphi_art.render import H as ART_H
 from saphi_art.render import W as ART_W
 
 from .engine import compute_issues, stats_dict, sun_dict, sun_hours_dict, to_rules_space
-from .growth import STAGE_SCALE, current_stage, growth_outlook, next_stage_due
+from .growth import current_stage, growth_outlook, next_stage_due, size_now
 from .models import GroundZone, HarvestEntry, Placement, ShadeObject, Space
 
 
@@ -131,23 +131,15 @@ def placement_dict(pl: Placement, *, today=None) -> dict:
         "sy": pl.sy,
         "h": pl.h,
         "pot": pl.pot_diameter_cm,
+        "pot_shape": pl.pot_shape,  # "" = by its proportions
         "count": pl.count if pl.count is not None else pl.plant.default_count,
         "planted": pl.planted_at.isoformat() if pl.planted_at else None,
         "stage": current_stage(pl, today),
         "stage_own": pl.stage or None,  # set by the owner, None = estimated
         # demo-v5: share of the way to the adult footprint (0-1) for a dated,
-        # still-growing plant, so the plan can draw its size today inside it
-        "grow": _grow_now(pl, today),
+        # still-growing plant, so the plan draws the size it has today
+        "grow": size_now(pl, today),
     }
-
-
-def _grow_now(pl: Placement, today) -> float | None:
-    if pl.stage:
-        return STAGE_SCALE[pl.stage]
-    o = growth_outlook(pl.plant, pl.planted_at, today=today)
-    if not o or o["now"] is None or o["now"] >= 1:
-        return None
-    return round(o["now"], 2)
 
 
 @lru_cache(maxsize=8)

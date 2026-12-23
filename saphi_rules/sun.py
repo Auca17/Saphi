@@ -73,9 +73,9 @@ _SUMMER_MONTHS = (11, 12, 1, 2)
 SUN_NEEDS = {"full": (6, 8), "partial": (3, 5), "shade": (1, 3)}
 
 # How high up each solid thing blocks the sun, as a share of its height:
-# a wall is solid from the ground, a tree's canopy sits on its upper half,
+# a wall is solid from the ground, a tree's canopy starts a fifth of the way up,
 # a roof or eave is a plane at the top (the ground under it gets side sun).
-_SHADOW_FROM = {"wall": 0.0, "tree": 0.5, "roof": 1.0}
+_SHADOW_FROM = {"wall": 0.0, "tree": 0.2, "roof": 1.0}
 
 
 def _south_month(space: Space) -> int:
