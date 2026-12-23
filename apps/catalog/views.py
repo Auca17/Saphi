@@ -4,6 +4,7 @@ from django.contrib.auth.decorators import login_required
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.utils.text import slugify
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.http import require_GET, require_POST
 
@@ -70,6 +71,7 @@ def catalog_index(request):
     if q:
         plants = plants.filter(
             Q(name__icontains=q)
+            | Q(slug__icontains=slugify(q) or q)  # "malvon" finds "Malvón"
             | Q(name_en__icontains=q)
             | Q(scientific_name__icontains=q)
             | Q(family__icontains=q)

@@ -61,8 +61,21 @@ def _fits(plant, width_cm, length_cm):
     return (sx <= width_cm and sy <= length_cm) or (sy <= width_cm and sx <= length_cm)
 
 
+def _is_easy(plant):
+    """Fit for a first garden: outdoors all year, comes back every spring,
+    stays put and carries no toxicity warning."""
+    return not (
+        plant.toxic_people
+        or plant.toxic_pets
+        or plant.local_fit
+        or plant.invasive
+        or "frostTender" in (plant.traits or [])
+        or plant.lifecycle == Plant.Lifecycle.ANNUAL
+    )
+
+
 def suggest_plants(kind, width_cm, length_cm, month, limit=4):
-    """Species that fit the space, sowable-now first.
+    """Species that fit the space: sowable now first, then the easy ones.
 
     `kind` is the Space kind (garden|harvest). `month` is 1-12, southern
     hemisphere — matching the catalog's sowing_months. Species flagged
@@ -76,6 +89,7 @@ def suggest_plants(kind, width_cm, length_cm, month, limit=4):
     candidates.sort(
         key=lambda p: (
             month not in (p.sowing_months or []),
+            kind == "garden" and not _is_easy(p),
             p.spread_x_cm_max * p.spread_y_cm_max,
             p.name,
         )

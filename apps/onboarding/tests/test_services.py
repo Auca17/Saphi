@@ -103,7 +103,7 @@ class TestSuggestPlants:
     def test_plants_too_big_for_the_space_are_excluded(self):
         mk_plant("t-arbol", sx=500, sy=500)
         mk_plant("t-chica", sx=30, sy=30)
-        picks = services.suggest_plants("garden", 100, 300, month=9)
+        picks = services.suggest_plants("garden", 100, 300, month=9, limit=200)
         slugs = {p.slug for p in picks}
         assert "t-chica" in slugs
         assert "t-arbol" not in slugs
@@ -115,10 +115,16 @@ class TestSuggestPlants:
         slugs = [p.slug for p in picks]
         assert slugs.index("t-estacion") < slugs.index("t-fuera")
 
+    def test_easy_plants_come_before_toxic_tender_and_indoor_ones(self):
+        picks = services.suggest_plants("garden", 300, 400, month=6, limit=8)
+        for p in picks:
+            assert not (p.toxic_people or p.toxic_pets), p.slug
+            assert "frostTender" not in p.traits and not p.local_fit, p.slug
+
     def test_invasive_in_argentina_is_never_suggested(self):
         mk_plant("t-acacia", invasive_ar=True)
         mk_plant("t-lavanda")
-        picks = services.suggest_plants("garden", 400, 600, month=9)
+        picks = services.suggest_plants("garden", 400, 600, month=9, limit=200)
         slugs = {p.slug for p in picks}
         assert "t-lavanda" in slugs
         assert "t-acacia" not in slugs
@@ -126,7 +132,7 @@ class TestSuggestPlants:
     def test_rotated_footprint_also_fits(self):
         """A 200×50 plant fits a 100×300 strip when turned 90°."""
         mk_plant("t-alargada", sx=200, sy=50)
-        picks = services.suggest_plants("garden", 100, 300, month=9, limit=50)
+        picks = services.suggest_plants("garden", 100, 300, month=9, limit=200)
         assert "t-alargada" in {p.slug for p in picks}
 
 
