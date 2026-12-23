@@ -136,7 +136,7 @@ def placement_dict(pl: Placement, *, today=None) -> dict:
         "h": pl.h,
         "pot": pl.pot_diameter_cm,
         "pot_shape": pl.pot_shape,  # "" = by its proportions
-        "count": pl.count if pl.count is not None else pl.plant.default_count,
+        "count": pl.how_many,
         "planted": pl.planted_at.isoformat() if pl.planted_at else None,
         "stage": stage,
         "stage_own": pl.stage or None,  # set by the owner, None = estimated

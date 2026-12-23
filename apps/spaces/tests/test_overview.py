@@ -26,6 +26,14 @@ def _put(space, water, stage, x=60):
     return Placement.objects.create(space=space, plant=plant, x_cm=x, y_cm=60, stage=stage)
 
 
+def test_a_row_repeats_its_drawing_on_the_preview(space):
+    plant = Plant.objects.get(slug="zanahoria")
+    pl = Placement.objects.create(
+        space=space, plant=plant, x_cm=60, y_cm=60, spread_x_cm=100, spread_y_cm=20, count=5
+    )
+    assert mini_plan_svg(space, [pl]).count("<use ") == 5
+
+
 def test_counts_stages_and_watering_in_order(space):
     waters = list(Plant.objects.order_by("water").values_list("water", flat=True))
     assert waters[0] < 4 and waters[-1] >= 7

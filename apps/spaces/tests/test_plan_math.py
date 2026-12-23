@@ -13,6 +13,8 @@ from pathlib import Path
 
 import pytest
 
+from apps.spaces.rows import plant_row
+
 JS = Path(__file__).resolve().parents[3] / "static" / "js" / "sandbox.js"
 START = "/* ---------- pure layout helpers"
 END = "/* ---------- end pure layout helpers ---------- */"
@@ -48,6 +50,29 @@ class TestRulerStep:
             ".flatMap((k) => [18, 44].map((g) => [rulerStep(k, g) * k, g]))"
         )
         assert all(px >= gap for px, gap in gaps)
+
+
+class TestPlantRow:
+    CASES = [(43, 15, 14, 6), (43, 8, 10, 11), (100, 100, 16, 5), (30, 30, None, 9), (20, 90, 4, 5)]
+
+    def test_same_layout_in_the_browser_and_on_the_server(self):
+        """The plan (JS) and its previews (Python) place a row alike."""
+        for sx, sy, n, least in self.CASES:
+            js = run(f"plantRow({sx}, {sy}, {json.dumps(n)}, {least})")
+            cell, spots = plant_row(sx, sy, n, least)
+            assert js["cell"] == pytest.approx(cell)
+            assert [tuple(s) for s in js["spots"]] == [pytest.approx(s) for s in spots]
+
+    def test_drawings_stay_inside_and_apart(self):
+        for sx, sy, n, least in self.CASES:
+            cell, spots = plant_row(sx, sy, n, least)
+            assert 1 <= len(spots) <= (n or 1)
+            for x, y in spots:
+                assert abs(x) + cell / 2 <= sx / 2 + 1e-6 and abs(y) + cell / 2 <= sy / 2 + 1e-6
+            assert len(set(spots)) == len(spots)
+
+    def test_a_single_plant_fills_its_box(self):
+        assert plant_row(60, 40, None, 5) == (40, [(0, 0)])
 
 
 class TestMarkerRadius:

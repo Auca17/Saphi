@@ -117,7 +117,7 @@ class TestTopMarkerWiring:
         assert exported_d == TOP_D
 
     def test_marker_fills_most_of_its_square(self):
-        assert "Math.min(p.sx, p.sy) * 0.84" in JS
+        assert "Math.min(row.cell * 0.84," in JS
 
     def test_no_letter_fallback(self):
         # letters were the recognizability regression — the client must

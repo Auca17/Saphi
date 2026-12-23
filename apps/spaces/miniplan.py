@@ -15,6 +15,7 @@ from saphi_art.icon import PRODUCE_MAX, plant_icon, produce_keys
 
 from .ground import ground_svg, pot_svg
 from .growth import current_stage, is_ready, size_now
+from .rows import plant_row
 
 
 def _n(v: float) -> str:
@@ -74,19 +75,20 @@ def mini_plan_svg(space, placements) -> str:
         if key not in SPECIES:
             continue
         # a seedling or a narrow pot still shows which plant it is
-        side = max(min(sx, sy) * 0.9, big * MIN_ART)
+        cell, spots = plant_row(sx, sy, 1 if pl.potted else pl.how_many, big * 0.04)
+        side = cell * 0.9 if len(spots) > 1 else max(cell * 0.9, big * MIN_ART)
         if key in produce_keys():
             side = min(side, big * PRODUCE_MAX)
-        box = (
-            f'x="{_n(pl.x_cm - side / 2)}" y="{_n(pl.y_cm - side / 2)}"'
-            f' width="{_n(side)}" height="{_n(side)}"'
-        )
         look = (key, current_stage(pl))
         if look not in drawn:
             drawn[look] = f"mp{space.pk}-{len(drawn)}"
             view, art = plant_icon(*look)
             s += f'<symbol id="{drawn[look]}" viewBox="{view}">{art}</symbol>'
-        s += f'<use href="#{drawn[look]}" {box}/>'
+        for dx, dy in spots:
+            s += (
+                f'<use href="#{drawn[look]}" x="{_n(pl.x_cm + dx - side / 2)}"'
+                f' y="{_n(pl.y_cm + dy - side / 2)}" width="{_n(side)}" height="{_n(side)}"/>'
+            )
         if is_ready(pl):
             s += (
                 f'<circle cx="{_n(pl.x_cm - sx / 2)}" cy="{_n(pl.y_cm - sy / 2)}"'

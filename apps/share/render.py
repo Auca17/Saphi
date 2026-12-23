@@ -16,6 +16,7 @@ from apps.share.xmlsafe import text as xml_text
 from apps.spaces.ground import ground_svg, pot_svg
 from apps.spaces.growth import current_stage, size_now
 from apps.spaces.models import Space
+from apps.spaces.rows import plant_row
 from saphi_art.descriptors import SPECIES
 from saphi_art.icon import PRODUCE_MAX, plant_icon, produce_keys
 
@@ -180,18 +181,20 @@ def plan_markup(space: Space, placements, palette: dict, scale: float, *, max_la
                 f'stroke-width="{_n(1.5 * px)}"/>'
             )
         # species illustration as the marker; initial letter when too small
-        mw = min(sx, sy) * 0.84
+        cell, spots = plant_row(sx, sy, 1 if pl.potted else pl.how_many, 11 * px)
+        mw = cell * 0.84
         if c.art_key in produce_keys():
             mw = min(mw, max(W, L) * PRODUCE_MAX)
-        if mw * scale >= 15 and c.art_key in SPECIES:
+        if (len(spots) > 1 or mw * scale >= 15) and c.art_key in SPECIES:
             view, art = plant_icon(c.art_key, current_stage(pl), flat=P is POSTAL_PALETTE)
-            s += (
-                f'<svg x="{_n(-mw / 2)}" y="{_n(-mw / 2)}" width="{_n(mw)}" height="{_n(mw)}" '
-                f'viewBox="{view}">{art}</svg>'
-            )
+            for dx, dy in spots:
+                s += (
+                    f'<svg x="{_n(dx - mw / 2)}" y="{_n(dy - mw / 2)}" width="{_n(mw)}" '
+                    f'height="{_n(mw)}" viewBox="{view}">{art}</svg>'
+                )
         else:
             r = max(4.5 * px, min(sx, sy) * 0.12)
-            count = pl.count if pl.count is not None else c.default_count
+            count = pl.how_many
             s += f'<circle r="{_n(r)}" fill="{c.color}"/>'
             s += (
                 f'<text y="{_n(2.6 * px)}" font-size="{_n(8 * px)}" font-family="{P["f_body"]}" '
@@ -201,7 +204,7 @@ def plan_markup(space: Space, placements, palette: dict, scale: float, *, max_la
         s += "</g>"
         wpx = min(pl.sx, pl.sy) * scale
         label = c.name.split(" ")[0] if len(c.name) > 11 and wpx < 80 else c.name
-        count = pl.count if pl.count is not None else c.default_count
+        count = pl.how_many
         labels.append({"pl": pl, "label": label, "count": count, "inside": wpx >= 30})
 
     if max_labels is not None:

@@ -54,7 +54,8 @@ def test_young_plants_show_their_size_today():
     assert "const k = pin ? 1 : sizeNow(real);" in loop
     # box and drawing shrink together; the adult size shows once selected
     assert "sx: 2 * markerRadius(real.sx, scale) * k" in loop
-    assert "const mw = Math.min(Math.min(p.sx, p.sy) * 0.84," in loop
+    assert "const row = plantRow(p.sx, p.sy, p.pot ? 1 : p.count," in loop
+    assert "const mw = Math.min(row.cell * 0.84," in loop
     assert 'if (k < 1 && selected === p.uid) s += `<rect class="grow-adult"' in loop
 
 

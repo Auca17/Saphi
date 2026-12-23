@@ -139,6 +139,11 @@ class Placement(models.Model):
         return self.plant.height_cm_max if self.height_cm is None else self.height_cm
 
     @property
+    def how_many(self):
+        """Plants in this box: the owner's number, else the usual for a row."""
+        return self.count if self.count is not None else self.plant.default_count
+
+    @property
     def potted(self):
         return bool(self.pot_diameter_cm)
 

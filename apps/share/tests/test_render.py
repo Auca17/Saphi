@@ -50,6 +50,17 @@ class TestPlanSvg:
         svg = _svg(space)
         assert "Lechuga ×4" in svg
 
+    def test_a_row_repeats_its_drawing(self, space):
+        carrot = Plant.objects.get(slug="zanahoria")
+        pl = Placement.objects.create(
+            space=space, plant=carrot, x_cm=100, y_cm=100, spread_x_cm=100, count=5
+        )
+        art = f'viewBox="{plant_icon(carrot.art_key)[0]}"'
+        assert _svg(space).count(art) == 5
+        pl.count = 1
+        pl.save()
+        assert _svg(space).count(art) == 1
+
     def test_max_labels_caps_outside_labels(self, planted):
         svg_full = _svg(planted)
         svg_capped = _svg(planted, max_labels=1)

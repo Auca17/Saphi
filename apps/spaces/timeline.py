@@ -56,7 +56,7 @@ def timeline_rows(space: Space, today: date | None = None) -> list[dict]:
         # missing its date, else the earliest planted one.
         undated = next((p for p in pls if p.planted_at is None), None)
         anchor = undated or min(pls, key=lambda p: p.planted_at or date.max)
-        counts = [p.count if p.count is not None else plant.default_count for p in pls]
+        counts = [p.how_many for p in pls]
         # None stays None (catalog has no default) — a single unknown count
         # must not drag the merged row down to 0.
         count = sum(c or 0 for c in counts) if any(c is not None for c in counts) else None
