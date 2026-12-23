@@ -5,6 +5,7 @@ These guard the DOM/CSS hooks that the shell JS and the cross-document
 View Transitions rely on — if a rename slips, the motion silently dies.
 """
 
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -111,16 +112,18 @@ class TestHoyList:
         assert 'class="grab"' in html
 
     def test_expand_link_swaps_the_panel(self, logged, user):
-        # 4 unplanted harvest placements -> 4 pending 'plant' tasks -> 'Ver todas'
         from apps.catalog.models import Plant
         from apps.spaces.models import Placement
 
         space = Space.objects.create(
             user=user, kind=Space.Kind.HARVEST, name="Huerta", width_cm=300, length_cm=400
         )
-        plant = Plant.objects.filter(kind="harvest").first()
-        for i in range(4):
-            Placement.objects.create(space=space, plant=plant, x_cm=50 + i * 60, y_cm=50)
+        # 4 crops inside their harvest window -> 4 tasks -> 'Ver todas'
+        for i, plant in enumerate(Plant.objects.filter(days_to_harvest_min__gt=0)[:4]):
+            planted = timezone.localdate() - timedelta(days=plant.days_to_harvest_min)
+            Placement.objects.create(
+                space=space, plant=plant, x_cm=50 + i * 60, y_cm=50, planted_at=planted
+            )
         html = logged.get("/inicio/").content.decode()
         assert "Ver todas" in html
         assert 'hx-target="#today-panel"' in html
@@ -212,10 +215,18 @@ class TestDesktop:
         assert "nav-brand" in nav and 'class="nav-me"' in nav
         assert 'href="/catalogo/"' in nav and 'href="/glosario/"' in nav
 
-    def test_side_panel_extras_stay_off_phones_and_the_plan(self):
+    def test_side_panel_extras_stay_off_phones(self):
         css = CSS.read_text(encoding="utf-8")
         assert ".nav-brand, .nav-me, .nav-more, .nav .n-catalogo { display: none; }" in css
-        assert ".app:not(.sbx) .nav-more { display: flex;" in css
+
+    def test_the_plan_keeps_the_same_panel_only_narrower(self):
+        """Opening a plan closes the panel to its drawings: same place, same
+        glass, same entries. Only the width may differ."""
+        css = CSS.read_text(encoding="utf-8")
+        assert "inset: 18px auto 18px 18px; width: 92px;" in css
+        wide = css.split(".app:not(.sbx) .nav, .app:not(.sbx):has(.sheet.open) .nav {", 1)[1]
+        rules = [r.split(":")[0].strip() for r in wide.split("}", 1)[0].split(";") if r.strip()]
+        assert rules == ["width", "padding-inline"]
 
     def test_leaves_ship_blurred_and_small(self):
         # blurred before it ships: no filter runs behind the glass

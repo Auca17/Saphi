@@ -9,10 +9,12 @@
 {% block extra_head %}<link rel="stylesheet" href="{% static 'css/public.css' %}">{% endblock %}
 
 {% block content %}
+{% if not user.is_authenticated %}
 <header class="brand">
   <a class="mark" href="{% url "glossary-index" %}" aria-label="{% translate "Volver al glosario" %}"><svg class="ic"><use href="#i-leaf"/></svg></a>
   <b>Saphi</b>
 </header>
+{% endif %}
 
 <section class="panel glass sheet-panel" data-gloss-def="{{ term.short_definition }}">
   <div class="sh-head">
@@ -61,11 +63,13 @@
   {% endwith %}
 </section>
 
+{% if not user.is_authenticated %}
 <footer class="foot">
   <a class="link" href="{% url "glossary-index" %}">{% translate "Glosario" %}</a>
   <a class="link" href="{% url "catalog-index" %}">{% translate "Catálogo" %}</a>
   <a class="link" href="/">{% translate "Inicio" %}</a>
 </footer>
+{% endif %}
 {% endblock %}
 {% block scripts %}
 <script defer src="{% static 'js/public.js' %}"></script>

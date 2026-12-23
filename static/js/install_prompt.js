@@ -74,6 +74,29 @@
     }
   }
 
+  // Computers get no card: the side panel shows a "Descargar" button for as
+  // long as the browser can install the app, on every page.
+  if (window.matchMedia && matchMedia("(width >= 900px) and (hover: hover)").matches) {
+    var side = document.querySelector("[data-install-side]");
+    if (!side) return;
+    var offer = null;
+    window.addEventListener("beforeinstallprompt", function (event) {
+      event.preventDefault();
+      offer = event;
+      side.hidden = false;
+    });
+    window.addEventListener("appinstalled", function () { side.hidden = true; });
+    side.addEventListener("click", function () {
+      if (!offer) return;
+      offer.prompt(); // one use only: the browser sends a new event after a "no"
+      offer.userChoice.then(function () {
+        offer = null;
+        side.hidden = true;
+      });
+    });
+    return;
+  }
+
   var root = document.getElementById("install-prompt");
   if (!root) return;
 

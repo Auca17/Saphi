@@ -140,10 +140,10 @@
 .ps-id dd { margin: 2px 0 0; font-weight: 600; font-size: 15px; }
 .ps-hero {
   position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center;
-  padding: 18px 16px 22px; border-radius: 28px; border: 1px solid color-mix(in srgb, var(--c) 30%, transparent);
+  padding: 18px 16px 22px; border-radius: 28px; border: 1px solid color-mix(in srgb, var(--c) var(--halo), var(--glass-edge));
   background:
-    radial-gradient(70% 58% at 50% 34%, color-mix(in srgb, var(--c) 34%, transparent), transparent 100%),
-    linear-gradient(color-mix(in srgb, var(--c) 9%, var(--paper-2)), var(--paper-2));
+    radial-gradient(70% 58% at 50% 34%, color-mix(in srgb, var(--c) var(--halo), transparent), transparent 100%),
+    linear-gradient(color-mix(in srgb, var(--c) var(--halo-base), var(--paper-2)), var(--paper-2));
 }
 .ps .sh-hero { padding: 0; border: 0; background: none; box-shadow: none; }
 .sh-hero svg { width: min(230px, 60vw); height: auto; display: block; }
@@ -186,7 +186,7 @@
 .steps .here > i { background: var(--good); box-shadow: 0 0 0 2px var(--good), 0 0 16px 3px var(--good); }
 .step-here { color: var(--good); font-weight: 600; }
 /* the plant's place in the ground, and in the reader's own garden */
-.ps-soil { align-self: stretch; margin-top: 16px; border-radius: 18px; overflow: hidden; border: 1px solid var(--line); background: color-mix(in srgb, var(--c) 10%, transparent); }
+.ps-soil { align-self: stretch; margin-top: 16px; border-radius: 18px; overflow: hidden; border: 1px solid var(--line); background: color-mix(in srgb, var(--c) var(--halo-base), transparent); }
 .soil-cut { display: block; width: 100%; height: auto; }
 .soil-depth text { font: 600 14px var(--f-body); }
 .ps-mine { align-self: stretch; display: flex; align-items: center; gap: 12px; margin-top: 16px; padding: 12px 14px; border-radius: 16px; background: var(--good-bg); color: inherit; text-align: left; text-decoration: none; }
@@ -240,3 +240,10 @@
   .ps-hero { grid-row: 2; }
   .ps-side { grid-area: 2 / 3; }
 }
+
+/* glossary: the same page, with words instead of plants. Each letter is a
+   pane; wide screens lay the panes out in columns. */
+.pub-glos .search { max-width: 460px; }
+.term-cols { columns: 340px; column-gap: 18px; }
+.term-group { break-inside: avoid; margin-bottom: 18px; padding: 10px 6px 6px; border-radius: 22px; }
+.term-group .term-letter { font-size: 19px; color: var(--leaf); }

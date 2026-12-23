@@ -126,3 +126,16 @@ class TestStyles:
 
     def test_card_is_fixed_and_dismissible_sized(self):
         assert "position: fixed" in self.css or "position:fixed" in self.css
+
+
+class TestDesktop:
+    """Computers: no card over the page, one "Descargar" button in the panel."""
+
+    def test_the_card_never_shows_on_computers(self):
+        js = JS.read_text(encoding="utf-8")
+        desk = js.index('matchMedia("(width >= 900px) and (hover: hover)")')
+        assert desk < js.index('getElementById("install-prompt")')
+
+    def test_the_button_waits_for_a_browser_that_can_install(self):
+        nav = (ROOT / "templates" / "partials" / "nav.html").read_text(encoding="utf-8")
+        assert "data-install-side hidden" in nav and "Descargar" in nav

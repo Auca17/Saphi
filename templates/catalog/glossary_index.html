@@ -4,14 +4,17 @@
 {% block title %}{% translate "Glosario" %} · Saphi{% endblock %}
 
 {% block app_class %}pub pub-glos{% if user.is_authenticated %} has-nav{% endif %}{% endblock %}
+{% block view_class %} wide{% endblock %}
 {% block nav %}{% if user.is_authenticated %}{% include "partials/nav.html" with nav_active="glosario" %}{% endif %}{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'css/public.css' %}">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/public.css' %}"><link rel="stylesheet" href="{% static 'css/catalog.css' %}">{% endblock %}
 
 {% block content %}
+{% if not user.is_authenticated %}
 <header class="brand">
   <a class="mark" href="/" aria-label="{% translate "Ir al inicio" %}"><svg class="ic"><use href="#i-leaf"/></svg></a>
   <b>Saphi</b>
 </header>
+{% endif %}
 
 <section class="section">
   <h1>{% translate "Glosario" %}</h1>
@@ -30,7 +33,7 @@
   </label>
 </form>
 
-<div class="letters" role="group" aria-label="{% translate "Categorías" %}">
+<div class="cat-filters letters" role="group" aria-label="{% translate "Categorías" %}">
   <a class="chip {% if not category %}on{% endif %}" href="?cat=&q={{ q|urlencode }}"
      hx-get="?cat=&q={{ q|urlencode }}" hx-target="#glosario-lista" hx-push-url="true"
      aria-current="{{ category|current:"" }}">{% translate "Todas" %}</a>
@@ -41,14 +44,16 @@
   {% endfor %}
 </div>
 
-<div class="panel glass" id="glosario-lista" style="padding:0" aria-live="polite">
+<div class="term-cols" id="glosario-lista" aria-live="polite">
   {% include "catalog/_term_list.html" %}
 </div>
 
+{% if not user.is_authenticated %}
 <footer class="foot">
   <a class="link" href="{% url "catalog-index" %}">{% translate "Catálogo" %}</a>
   <a class="link" href="/">{% translate "Inicio" %}</a>
 </footer>
+{% endif %}
 {% endblock %}
 {% block scripts %}
 <script defer src="{% static 'js/public.js' %}"></script>

@@ -302,8 +302,6 @@ a.gloss::after { content: ""; position: absolute; inset: -13px -8px; }
 /* Standalone links inside issue rows get a real 44 px target. */
 .issue a.link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 7px; margin: -6px -7px; }
 .letters { display: flex; flex-wrap: wrap; gap: 4px; }
-.letters a { min-width: 44px; min-height: 44px; padding: 0 6px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; font-weight: 600; font-size: 13px; color: var(--ink-2); text-decoration: none; }
-.letters a:hover { background: var(--line); color: var(--ink); }
 .chip { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 999px; background: var(--line); font-weight: 600; font-size: 13px; color: var(--ink-2); text-decoration: none; }
 .chip:hover { color: var(--ink); }
 .chip.on, .chip[aria-current="true"] { background: var(--forest); color: var(--forest-ink); }
@@ -758,6 +756,8 @@ details.field.disclose[open] > summary.disclose-sum { grid-column: 1 / -1; }
 .ask-box form { display: flex; flex-direction: column; gap: 10px; padding: 0 16px 16px; max-width: 560px; }
 .ask-row { display: flex; align-items: center; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap; }
 .ask-row label { font-weight: 600; }
+.ask-same { padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.ask-same .faint { display: block; font-weight: 400; font-size: 14px; }
 .ask-row input { height: 44px; padding: 0 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); }
 .ask-box .btn { align-self: flex-start; }
 .space-state { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 14px; color: var(--ink-2); }
@@ -918,20 +918,21 @@ a.fday { transition: background-color .15s, transform .1s var(--ease); }
 
   /* signed-in pages: the four tabs float as a small dock at the left edge,
      halfway down, and the content uses the width beside it. */
-  :root { --rail: 104px; }
+  :root { --rail: 122px; }
   .app.has-nav { max-width: none; padding-left: var(--rail); }
   .has-nav .screens { width: 100%; max-width: 1120px; margin-inline: auto; padding: 36px 32px 48px; }
   .has-nav .view { max-width: 640px; margin-inline: auto; }
   .has-nav .view:is(.home, .wide) { max-width: none; margin-inline: 0; }
   .nav, .app:has(.sheet.open) .nav {
-    inset: 50% auto auto 18px; width: 84px; transform: translateY(-50%); visibility: visible;
-    grid-template-columns: 1fr; gap: 4px; padding: 7px; border-radius: 28px;
+    inset: 18px auto 18px 18px; width: 92px; transform: none; visibility: visible;
+    display: flex; flex-direction: column; gap: 6px; padding: 18px 8px 14px; border-radius: 26px; background: var(--glass);
+    overflow: hidden auto; scrollbar-width: none;
   }
-  .nav a { min-height: 64px; justify-content: center; gap: 4px; font-size: 13px; color: var(--ink-2); border-radius: 21px; }
+  .nav a, .nav-get { flex: none; min-height: 56px; justify-content: center; gap: 4px; font-size: 13px; color: var(--ink-2); border-radius: 15px; }
   .nav a[aria-current="page"] { color: var(--forest); }
   .nav a .ic { width: 22px; height: 22px; }
   .nav a:not([aria-current="page"]):hover { background: var(--line); }
-  .navpill { border-radius: 21px; }
+  .navpill { border-radius: 15px; border: 1px solid color-mix(in srgb, var(--leaf) 45%, transparent); }
   /* the dock already says where you are */
   .has-nav ~ .mini-bar, .has-nav .mini-bar { display: none; }
 
@@ -963,24 +964,32 @@ a.fday { transition: background-color .15s, transform .1s var(--ease); }
   :root[data-mode="day"] .app.has-nav::before { opacity: .34; }
   :root[data-mode="day"] .app.has-nav::after { opacity: .24; }
 }
-/* room for a side panel: brand, person, the four tabs, the library */
+/* one side panel, two widths. Closed (the plan, small laptops): the drawings
+   with their names under them. Open, from 1200px: names beside them. */
+@media (width >= 900px) {
+  .nav-brand { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 2px 0 16px; font-family: var(--f-display); font-size: 24px; font-weight: 650; letter-spacing: -.02em; }
+  .nav-brand .ic { width: 30px; height: 30px; color: var(--leaf); }
+  .nav-brand span, .nav-me b { display: none; }
+  .nav-me { display: flex; align-items: center; justify-content: center; gap: 10px; min-width: 0; margin-bottom: 10px; padding: 14px 0; border-block: 1px solid var(--line); }
+  .nav-me span { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--forest); color: var(--forest-ink); font-weight: 700; }
+  .nav .n-catalogo { display: flex; }
+  .nav-more { display: flex; flex-direction: column; gap: 6px; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--line); }
+  .nav-get:not([hidden]) { display: flex; flex-direction: column; align-items: center; font-weight: 600; }
+  .nav-get .ic { width: 22px; height: 22px; }
+  .nav-get:hover { background: var(--line); color: var(--ink); }
+  .app.has-nav .brand { display: none; } /* the panel carries it */
+}
 @media (width >= 1200px) {
   .app.has-nav:not(.sbx) { --rail: 262px; }
   .has-nav:not(.sbx) .screens { max-width: 1560px; padding: 34px 34px 56px; }
   .app:not(.sbx) .nav, .app:not(.sbx):has(.sheet.open) .nav {
-    inset: 18px auto 18px 18px; width: 232px; transform: none;
-    display: flex; flex-direction: column; gap: 6px; padding: 18px 14px 14px; border-radius: 26px; background: var(--glass);
+    width: 232px; padding-inline: 14px;
   }
-  .app:not(.sbx) .nav a { flex-direction: row; justify-content: flex-start; gap: 12px; min-height: 48px; padding: 0 14px; font-size: 16px; border-radius: 15px; }
-  .app:not(.sbx) .navpill { border-radius: 15px; border: 1px solid color-mix(in srgb, var(--leaf) 45%, transparent); }
-  .app:not(.sbx) .nav-brand { display: flex; align-items: center; gap: 10px; padding: 2px 10px 16px; font-family: var(--f-display); font-size: 24px; font-weight: 650; letter-spacing: -.02em; }
-  .app:not(.sbx) .nav .n-catalogo { display: flex; }
-  .app.has-nav:not(.sbx) .brand { display: none; } /* the panel carries it */
-  .nav-brand .ic { width: 30px; height: 30px; color: var(--leaf); }
-  .app:not(.sbx) .nav-me { display: flex; align-items: center; gap: 10px; min-width: 0; margin-bottom: 10px; padding: 14px 10px; border-block: 1px solid var(--line); }
-  .nav-me span { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--forest); color: var(--forest-ink); font-weight: 700; }
-  .nav-me b { min-width: 0; max-height: 2.9em; overflow: hidden; overflow-wrap: anywhere; font-weight: 600; }
-  .app:not(.sbx) .nav-more { display: flex; flex-direction: column; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--line); }
+  .app:not(.sbx) :is(.nav a, .nav-get) { flex-direction: row; justify-content: flex-start; gap: 12px; min-height: 48px; padding: 0 14px; font-size: 16px; }
+  .app:not(.sbx) .nav-brand { justify-content: flex-start; padding-inline: 10px; }
+  .app:not(.sbx) .nav-me { justify-content: flex-start; padding-inline: 10px; }
+  .app:not(.sbx) .nav-brand span { display: inline; }
+  .app:not(.sbx) .nav-me b { display: block; min-width: 0; max-height: 2.9em; overflow: hidden; overflow-wrap: anywhere; font-weight: 600; }
 }
 
 @media (prefers-reduced-motion: reduce) {

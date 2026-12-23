@@ -57,7 +57,9 @@ class TestToxicity:
 
     def test_catalog_card_shows_the_warning(self, client):
         html = client.get("/catalogo/", {"q": "paraíso"}).content.decode()
-        assert "Tóxica para chicos y mascotas" in html
+        # one word on the card, so every card stays the same height; the
+        # sheet says for whom
+        assert '<span class="pill crit">Tóxica</span>' in html
         html = client.get("/catalogo/", {"q": "lavanda"}).content.decode()
         assert "Tóxica" not in html
 

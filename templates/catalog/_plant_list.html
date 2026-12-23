@@ -11,7 +11,7 @@
     {% if plant.sun != "full" %}<span class="pill plain">{{ plant.get_sun_display }}</span>{% endif %}
     {% if plant.native %}<span class="pill good">{% translate "Nativa" %}</span>{% endif %}
     {% if plant.invasive_ar %}<span class="pill crit">{% translate "Invasora" %}</span>{% endif %}
-    {% if plant.toxic_label %}<span class="pill crit">{{ plant.toxic_label }}</span>{% endif %}
+    {% if plant.toxic_label %}<span class="pill crit">{% translate "Tóxica" %}</span>{% endif %}
   </span>
   {% if user.is_authenticated %}
   <div class="cat-acts">

@@ -61,7 +61,8 @@ def recent_harvests(user, limit: int = 5) -> list[HarvestEntry]:
 
 def harvests_by_month(user, today: date, months: int = 6) -> list[dict]:
     """How many harvests were noted in each of the last months, oldest first.
-    Counts, not kilos: units differ and a sum would lie. Empty when none."""
+    Counts, not kilos: units differ and a sum would lie. Empty until two
+    months have something: one lonely bar compares nothing."""
     firsts = []
     y, m = today.year, today.month
     for _i in range(months):
@@ -79,7 +80,7 @@ def harvests_by_month(user, today: date, months: int = 6) -> list[dict]:
     counts = dict.fromkeys(firsts, 0)
     for d in dates:
         counts[d] += 1
-    top = max(counts.values())
-    if not top:
+    if sum(1 for n in counts.values() if n) < 2:
         return []
+    top = max(counts.values())
     return [{"month": k, "n": v, "pct": round(v / top * 100)} for k, v in counts.items()]

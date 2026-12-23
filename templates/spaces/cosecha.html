@@ -74,7 +74,7 @@
 {% endif %}
 
 {% if asks %}
-<details class="ask-box">
+<details class="ask-box" id="fechas"{% if asks_open %} open{% endif %}>
   <summary>
     <svg class="ic" aria-hidden="true"><use href="#i-sprout"/></svg>
     <span class="grow"><b>{% blocktranslate count n=asks|length %}Falta {{ n }} fecha de siembra{% plural %}Faltan {{ n }} fechas de siembra{% endblocktranslate %}</b>
@@ -84,6 +84,12 @@
   <form method="post" action="{% url "planted-dates" %}">
     {% csrf_token %}
     <p class="muted">{% translate "¿Cuándo la plantaste? Completá las que sepas; una fecha aproximada sirve." %}</p>
+    {% if asks|length > 1 %}
+    <div class="ask-row ask-same">
+      <label for="pl-same">{% translate "Todas el mismo día" %} <span class="faint">{% translate "Vale para las que dejes vacías" %}</span></label>
+      <input id="pl-same" type="date" name="same" max="{{ today|date:"Y-m-d" }}">
+    </div>
+    {% endif %}
     {% for r in asks %}
     <div class="ask-row">
       <label for="pl-{{ r.uid }}">{{ r.name }}{% if spaces|length > 1 %} <span class="faint">{{ r.space.name }}</span>{% endif %}</label>
@@ -120,7 +126,7 @@
       {% produce_icon r.art_key 40 %}
       <span class="grow">
         <span class="crop-name"><b>{{ r.name }}{% if r.count and r.count > 1 %} <span class="faint">×{{ r.count }}</span>{% endif %}</b>
-        <span class="muted">{% if r.ask_date %}{% translate "Falta la fecha de siembra" %}{% elif r.no_estimate %}{% translate "Sin fecha estimada" %}{% elif r.in_window %}{% translate "Lista para cosechar" %}{% elif r.past_window %}{% translate "Pasó la ventana" %}{% else %}{% blocktranslate count n=r.days_left %}Falta {{ n }} día{% plural %}Faltan {{ n }} días{% endblocktranslate %}{% endif %}</span></span>
+        {% if not r.ask_date %}<span class="muted">{% if r.no_estimate %}{% translate "Sin fecha estimada" %}{% elif r.in_window %}{% translate "Lista para cosechar" %}{% elif r.past_window %}{% translate "Pasó la ventana" %}{% else %}{% blocktranslate count n=r.days_left %}Falta {{ n }} día{% plural %}Faltan {{ n }} días{% endblocktranslate %}{% endif %}</span>{% endif %}</span>
         {% if r.planted %}
         <span class="tl-track" role="img"
               aria-label="{% blocktranslate with name=r.name age=r.age dmin=r.days_min dmax=r.days_max %}{{ name }}: día {{ age }} de {{ dmin }} a {{ dmax }}{% endblocktranslate %}">
@@ -156,12 +162,11 @@
   </header>
   <div class="cal">
     <div class="cal-months" aria-hidden="true">{% for m in calendar.months %}<span style="left:{{ m.left|stringformat:".1f" }}%"><b>{{ m.first|date:"F"|capfirst }}</b><abbr>{{ m.first|date:"M"|capfirst }}</abbr></span>{% endfor %}{% for t in calendar.ticks %}<small style="left:{{ t.left|stringformat:".1f" }}%">{{ t.day }}</small>{% endfor %}</div>
-    <div class="cal-grid" aria-hidden="true">
+    {% if calendar.bars %}<div class="cal-grid" aria-hidden="true">
       {% for t in calendar.ticks %}<i class="cal-line faint" style="left:{{ t.left|stringformat:".1f" }}%"></i>{% endfor %}
       {% for m in calendar.months %}{% if not forloop.first %}<i class="cal-line" style="left:{{ m.left|stringformat:".1f" }}%"></i>{% endif %}{% endfor %}
       {% if calendar.today is not None %}<i class="cal-today{% if calendar.today > 60 %} flip{% endif %}" style="left:{{ calendar.today|stringformat:".1f" }}%"><span>{% blocktranslate with d=today|date:"j/n" %}Hoy, {{ d }}{% endblocktranslate %}</span></i>{% endif %}
     </div>
-    {% if calendar.bars %}
     <ul>
       {% for b in calendar.bars %}
       <li>

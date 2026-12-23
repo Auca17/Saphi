@@ -179,7 +179,6 @@ class TestHoy:
         mkday("capital", 2, precipitation_mm=10)
         mkday("capital", 3)
         mkday("capital", 4, temperature_min_c=0.5)
-        # 4 unplanted harvest placements -> 4 'plant' tasks -> 'Ver todas'
         from apps.catalog.models import Plant
         from apps.spaces.models import Placement, Space
 
@@ -190,9 +189,12 @@ class TestHoy:
             width_cm=300,
             length_cm=400,
         )
-        plant = Plant.objects.filter(kind="harvest").first()
-        for i in range(4):
-            Placement.objects.create(space=space, plant=plant, x_cm=50 + i * 60, y_cm=50)
+        # 4 crops inside their harvest window -> 4 tasks -> 'Ver todas'
+        for i, plant in enumerate(Plant.objects.filter(days_to_harvest_min__gt=0)[:4]):
+            planted = timezone.localdate() - timedelta(days=plant.days_to_harvest_min)
+            Placement.objects.create(
+                space=space, plant=plant, x_cm=50 + i * 60, y_cm=50, planted_at=planted
+            )
         html = client.get("/inicio/").content.decode()
         assert "Ver todas" in html
         expanded = client.get("/inicio/?tareas=1").content.decode()

@@ -1,9 +1,9 @@
 {% load i18n %}
 {% comment %}
   Tab bar: Inicio · Jardín · Cosecha · Perfil (Catálogo joins on wide screens). Floating at the bottom on
-  phones; from 900px up the same four float as a dock at the left edge, and
-  from 1200px as a side panel with the brand, the person and the library
-  (the plan keeps the narrow dock: it needs the width).
+  phones; from 900px up they join the brand, the person and the library in
+  one side panel at the left. It has two widths: open from 1200px, closed on
+  small laptops and on the plan, which needs the room.
    The active link holds .navpill — the single element named `navpill`
    for cross-document View Transitions, so the pill glides between tabs
    where the browser supports it and simply renders as the active
@@ -12,7 +12,7 @@
    person nods.
 {% endcomment %}
 <nav class="nav glass" aria-label="{% translate "Principal" %}">
-  <div class="nav-brand" aria-hidden="true"><svg class="ic"><use href="#i-sprout"/></svg>Saphi</div>
+  <div class="nav-brand" aria-hidden="true"><svg class="ic"><use href="#i-sprout"/></svg><span>Saphi</span></div>
   {% if user.is_authenticated %}<div class="nav-me"><span aria-hidden="true">{{ user.handle|slice:":1"|upper }}</span><b>{{ user.handle }}</b></div>{% endif %}
   <a class="n-inicio" href="{% url "inicio" %}" {% if nav_active == "inicio" %}aria-current="page"{% endif %}>
     {% if nav_active == "inicio" %}<i class="navpill" aria-hidden="true"></i>{% endif %}
@@ -36,5 +36,7 @@
     {% translate "Perfil" %}</a>
   <div class="nav-more">
     <a href="{% url "glossary-index" %}" {% if nav_active == "glosario" %}aria-current="page"{% endif %}>{% if nav_active == "glosario" %}<i class="navpill" aria-hidden="true"></i>{% endif %}<svg class="ic" aria-hidden="true"><use href="#i-info"/></svg>{% translate "Glosario" %}</a>
+    {% comment %}Computers only; install_prompt.js shows it when the browser can install.{% endcomment %}
+    <button class="nav-get" type="button" data-install-side hidden><svg class="ic" aria-hidden="true"><use href="#i-down"/></svg>{% translate "Descargar" %}</button>
   </div>
 </nav>

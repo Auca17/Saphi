@@ -335,6 +335,37 @@ class TestPlantedDates:
         assert a.planted_at == date(2026, 10, 1)
         assert b.planted_at is None
 
+    def test_one_day_fills_the_blank_rows(self, logged, space, other_user):
+        a, b = (mk_placed(space, s, days_ago=None) for s in ("tomate", "lechuga"))
+        logged.post(
+            self.URL,
+            {"same": "2026-09-15", f"date-{a.pk}": "2026-10-01", f"date-{b.pk}": ""},
+        )
+        a.refresh_from_db()
+        b.refresh_from_db()
+        assert (a.planted_at, b.planted_at) == (date(2026, 10, 1), date(2026, 9, 15))
+
+    def test_a_bad_shared_day_saves_nothing(self, logged, space):
+        a = mk_placed(space, "tomate", days_ago=None)
+        response = logged.post(self.URL, {"same": "ayer", f"date-{a.pk}": ""})
+        assert response.status_code == 400
+        a.refresh_from_db()
+        assert a.planted_at is None
+
+    def test_the_date_is_asked_once_not_on_every_row(self, logged, space):
+        for s in ("tomate", "lechuga"):
+            mk_placed(space, s, days_ago=None)
+        html = logged.get("/cosecha/").content.decode()
+        assert "Faltan 2 fechas de siembra" in html and "Falta la fecha de siembra" not in html
+        assert 'id="fechas" open' not in html
+        assert 'id="fechas" open' in logged.get("/cosecha/?fechas=1").content.decode()
+
+    def test_an_empty_calendar_has_no_today_line(self, logged, space):
+        mk_placed(space, "tomate", days_ago=None)
+        assert 'class="cal-today' not in logged.get("/cosecha/").content.decode()
+        Placement.objects.update(planted_at=TODAY - timedelta(days=60))
+        assert 'class="cal-today' in logged.get("/cosecha/").content.decode()
+
     @pytest.mark.parametrize(
         "bad", ["primavera", "2026-02-31", (TODAY + timedelta(days=1)).isoformat()]
     )
@@ -494,7 +525,12 @@ class TestHarvestNote:
         entry = pl.harvests.get()
         assert (float(entry.amount), entry.unit, entry.date) == (1.5, "kg", TODAY)
         html = logged.get("/cosecha/").content.decode()
-        assert "1,5 kg" in html and "Cosechas por mes" in html
+        assert "1,5 kg" in html
+        # one month alone compares nothing; the second one brings the chart
+        assert "Cosechas por mes" not in html
+        before = TODAY.replace(day=1) - timedelta(days=1)
+        logged.post(self.URL, {"crop": pl.pk, "amount": "", "unit": "kg", "date": before})
+        assert "Cosechas por mes" in logged.get("/cosecha/").content.decode()
 
     def test_amount_is_optional(self, logged, space):
         pl = mk_placed(space, "tomate", days_ago=77)

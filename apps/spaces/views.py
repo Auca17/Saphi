@@ -104,6 +104,7 @@ def _harvest_context(request, spaces, harvest_form) -> dict:
     return {
         "timelines": timelines,
         "asks": asks,
+        "asks_open": "fechas" in request.GET,
         "upcoming": next_harvests(timelines),
         "crop_total": sum(len(t["rows"]) for t in timelines),
         "ready_total": sum(1 for t in timelines for r in t["rows"] if r["in_window"]),
@@ -145,14 +146,19 @@ def placement_planted(request, pk, pid):
 @login_required
 @require_POST
 def planted_dates(request):
-    """The Cosecha notice: several planting dates in one save. Blank rows
-    are skipped; one bad date saves nothing."""
+    """The Cosecha notice: several planting dates in one save. "Todas el
+    mismo día" fills the rows left blank, otherwise they are skipped; one
+    bad date saves nothing."""
     days = {}
+    same = request.POST.get("same")
+    same_day = _past_date(same) if same else None
+    if same and same_day is None:
+        return HttpResponseBadRequest("date")
     for key, value in request.POST.items():
         prefix, _sep, pid = key.partition("date-")
-        if prefix or not pid.isdecimal() or len(pid) > 18 or not value:
+        if prefix or not pid.isdecimal() or len(pid) > 18 or not (value or same_day):
             continue
-        day = _past_date(value)
+        day = _past_date(value) if value else same_day
         if day is None:
             return HttpResponseBadRequest("date")
         days[int(pid)] = day

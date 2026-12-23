@@ -186,6 +186,9 @@
 .pub .chip { transition: transform .15s var(--ease), background-color .2s, color .2s; }
 .pub .chip:active { transform: scale(.95); }
 
+/* signed in on a computer, a word starts where its list does */
+@media (width >= 900px) { .has-nav.pub-term .view { max-width: 760px; margin-inline: 0; } }
+
 /* term page: a small illustration when the term is a plant concept */
 .term-art {
   margin: 0; padding: 14px 12px 8px; border-radius: var(--r-lg);

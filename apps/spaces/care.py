@@ -120,6 +120,7 @@ def _derive(user, today, spaces=None) -> list[dict]:
     # glossary linker is safe (its link HTML is never shown).
     prefetch_related_objects(spaces, "shades", "zones")
     linker, pairs = GlossLinker(), all_pair_specs()
+    undated = []
     for space in spaces:
         space.user = user
         for pl in space.placements.all():
@@ -138,22 +139,9 @@ def _derive(user, today, spaces=None) -> list[dict]:
                     )
                 )
         if space.kind == Space.Kind.HARVEST:
-            # Only harvest placements get the '¿Ya plantaste?' task: the
-            # Cosecha tab has the inline date form that resolves it; the
-            # sandbox sheet offers no date input, so asking there would
-            # be a dead end.
-            for pl in space.placements.all():
-                if pl.planted_at is None:
-                    tasks.append(
-                        _task(
-                            "plant",
-                            f"plant-{pl.pk}",
-                            _("¿Ya plantaste %(name)s?") % {"name": pl.plant.name},
-                            _("Anotá la fecha en %(space)s") % {"space": space.name},
-                            cosecha_url,
-                            today,
-                        )
-                    )
+            # Only harvest placements are asked for a date: Cosecha has the
+            # form that takes them all in one save.
+            undated += [(space, pl) for pl in space.placements.all() if pl.planted_at is None]
             for row in rows_once(space, today):
                 if row["in_window"]:
                     tasks.append(
@@ -188,6 +176,18 @@ def _derive(user, today, spaces=None) -> list[dict]:
                         today,
                     )
                 )
+    if undated:
+        # one row however many are missing. Keyed by the newest of them, so
+        # a crop added later asks again after this one was marked as done.
+        space, pl = max(undated, key=lambda x: x[1].pk)
+        if len(undated) == 1:
+            short = _("¿Ya plantaste %(name)s?") % {"name": pl.plant.name}
+            meta = _("Anotá la fecha en %(space)s") % {"space": space.name}
+        else:
+            short = _("Faltan %(n)d fechas de siembra") % {"n": len(undated)}
+            meta = _("Cargalas todas juntas y te decimos cuándo cosechar")
+        url = f"{cosecha_url}?fechas=1#fechas"
+        tasks.append(_task("plant", f"plant-{pl.pk}", short, meta, url, today))
     return tasks
 
 

@@ -7,11 +7,12 @@
    the slow moving light behind the app (body::after in app.css).
    --dirt to --roof-2 paint what stands on the plot: a planter's soil,
    the pool, paving and roofs. --bed-card is the bed on a preview card, where
-   the dark one would sink into the glass. */
+   the dark one would sink into the glass. --halo is how much of a plant's own
+   color lights its page: a red or an orange turns brown over the dark. */
 :root {
   --paper: #EEF3EB; --paper-2: #E3EBDF; --ink: #1B2620; --ink-2: #48574D; --ink-3: #56645B;
   --forest: #1F4A34; --forest-ink: #F4F8F3; --leaf: #3D7A4E; --soil: #7B5236;
-  --plant-fill: .24; --pot: #B4643E; --pot-soil: rgba(92,62,44,.30); --bed: #F1E9DE; --bed-card: #F1E9DE; --bed-edge: rgba(123,82,54,.28); --bed-line: rgba(123,82,54,.10); --bed-major: rgba(123,82,54,.26);
+  --plant-fill: .24; --halo: 34%; --halo-base: 9%; --pot: #B4643E; --pot-soil: rgba(92,62,44,.30); --bed: #F1E9DE; --bed-card: #F1E9DE; --bed-edge: rgba(123,82,54,.28); --bed-line: rgba(123,82,54,.10); --bed-major: rgba(123,82,54,.26);
   --dirt: #D3B492; --water: #6FBAD3; --water-bar: #2A7C99; --water-2: #D6F0F7; --paving: #D8D3C6; --paving-2: #A9A392; --roof: #C27A5C; --roof-2: #8F4E35;
   --glass: rgba(255,255,255,.52); --glass-strong: rgba(249,251,247,.86); --glass-edge: rgba(255,255,255,.88); --glass-hi: rgba(255,255,255,.75);
   --line: rgba(27,38,32,.09); --shadow: 0 12px 32px -14px rgba(31,74,52,.32);
@@ -28,7 +29,7 @@
   :root:not([data-theme="light"]):not([data-mode="day"]) {
     --paper: #0A1611; --paper-2: #11211A; --ink: #E6EEE8; --ink-2: #B6C6BB; --ink-3: #A0B1A6;
   --forest: #A9DBBB; --forest-ink: #0A1611; --leaf: #86C79A; --soil: #CDB49B;
-  --plant-fill: .34; --pot: rgba(214,226,218,.62); --pot-soil: rgba(214,226,218,.07); --bed: #12221A; --bed-card: #1D3629; --bed-edge: rgba(169,219,187,.24); --bed-line: rgba(169,219,187,.05); --bed-major: rgba(169,219,187,.13);
+  --plant-fill: .34; --halo: 9%; --halo-base: 0%; --pot: rgba(214,226,218,.62); --pot-soil: rgba(214,226,218,.07); --bed: #12221A; --bed-card: #1D3629; --bed-edge: rgba(169,219,187,.24); --bed-line: rgba(169,219,187,.05); --bed-major: rgba(169,219,187,.13);
   --dirt: #43342A; --water: #2C7C99; --water-bar: #6DBBD6; --water-2: #8CCFE2; --paving: #6A7068; --paving-2: #454B45; --roof: #8E513B; --roof-2: #5B3226;
   --glass: rgba(26,48,37,.46); --glass-strong: rgba(15,31,24,.86); --glass-edge: rgba(208,238,218,.11); --glass-hi: rgba(255,255,255,.07);
   --line: rgba(228,236,229,.10); --shadow: 0 18px 40px -16px rgba(0,0,0,.78);
@@ -40,7 +41,7 @@
 :root[data-theme="dark"], :root[data-mode="night"] {
   --paper: #0A1611; --paper-2: #11211A; --ink: #E6EEE8; --ink-2: #B6C6BB; --ink-3: #A0B1A6;
   --forest: #A9DBBB; --forest-ink: #0A1611; --leaf: #86C79A; --soil: #CDB49B;
-  --plant-fill: .34; --pot: rgba(214,226,218,.62); --pot-soil: rgba(214,226,218,.07); --bed: #12221A; --bed-card: #1D3629; --bed-edge: rgba(169,219,187,.24); --bed-line: rgba(169,219,187,.05); --bed-major: rgba(169,219,187,.13);
+  --plant-fill: .34; --halo: 9%; --halo-base: 0%; --pot: rgba(214,226,218,.62); --pot-soil: rgba(214,226,218,.07); --bed: #12221A; --bed-card: #1D3629; --bed-edge: rgba(169,219,187,.24); --bed-line: rgba(169,219,187,.05); --bed-major: rgba(169,219,187,.13);
   --dirt: #43342A; --water: #2C7C99; --water-bar: #6DBBD6; --water-2: #8CCFE2; --paving: #6A7068; --paving-2: #454B45; --roof: #8E513B; --roof-2: #5B3226;
   --glass: rgba(26,48,37,.46); --glass-strong: rgba(15,31,24,.86); --glass-edge: rgba(208,238,218,.11); --glass-hi: rgba(255,255,255,.07);
   --line: rgba(228,236,229,.10); --shadow: 0 18px 40px -16px rgba(0,0,0,.78);
@@ -51,7 +52,7 @@
 :root[data-mode="day"] {
   --paper: #EEF3EB; --paper-2: #E3EBDF; --ink: #1B2620; --ink-2: #48574D; --ink-3: #56645B;
   --forest: #1F4A34; --forest-ink: #F4F8F3; --leaf: #3D7A4E; --soil: #7B5236;
-  --plant-fill: .24; --pot: #B4643E; --pot-soil: rgba(92,62,44,.30); --bed: #F1E9DE; --bed-card: #F1E9DE; --bed-edge: rgba(123,82,54,.28); --bed-line: rgba(123,82,54,.10); --bed-major: rgba(123,82,54,.26);
+  --plant-fill: .24; --halo: 34%; --halo-base: 9%; --pot: #B4643E; --pot-soil: rgba(92,62,44,.30); --bed: #F1E9DE; --bed-card: #F1E9DE; --bed-edge: rgba(123,82,54,.28); --bed-line: rgba(123,82,54,.10); --bed-major: rgba(123,82,54,.26);
   --dirt: #D3B492; --water: #6FBAD3; --water-bar: #2A7C99; --water-2: #D6F0F7; --paving: #D8D3C6; --paving-2: #A9A392; --roof: #C27A5C; --roof-2: #8F4E35;
   --glass: rgba(255,255,255,.52); --glass-strong: rgba(249,251,247,.86); --glass-edge: rgba(255,255,255,.88); --glass-hi: rgba(255,255,255,.75);
   --line: rgba(27,38,32,.09); --shadow: 0 12px 32px -14px rgba(31,74,52,.32);

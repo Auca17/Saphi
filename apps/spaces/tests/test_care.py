@@ -84,6 +84,15 @@ class TestPlantTask:
         assert "plantaste" in task["short"] or "plant" in task["short"].lower()
         assert task["key"] == f"plant-{Placement.objects.get().pk}"
 
+    def test_many_missing_dates_are_one_task(self, user, space):
+        for slug in ("tomate", "cebolla", "lechuga"):
+            pl = mk_placed(space, slug, days_ago=None)
+        (task,) = [t for t in care.care_tasks(user, today=TODAY) if t["kind"] == "plant"]
+        assert task["short"] == "Faltan 3 fechas de siembra"
+        assert task["url"] == "/cosecha/?fechas=1#fechas"
+        # keyed by the newest: a crop added later asks again
+        assert task["key"] == f"plant-{pl.pk}"
+
     def test_with_planted_at_no_task(self, user, space):
         mk_placed(space, "tomate", days_ago=30)
         assert not any(t["kind"] == "plant" for t in care.care_tasks(user, today=TODAY))
