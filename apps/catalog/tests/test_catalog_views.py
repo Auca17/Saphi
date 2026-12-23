@@ -82,7 +82,7 @@ class TestCatalogFilters:
     @staticmethod
     def slugs(client, **params):
         html = client.get("/catalogo/", params).content.decode()
-        return set(re.findall(r'cat-card" href="/catalogo/([^/"]+)/"', html))
+        return set(re.findall(r'cat-open" href="/catalogo/([^/"]+)/"', html))
 
     def test_sun_and_shade_split_the_catalog(self, client):
         sun, shade = self.slugs(client, sol="sol"), self.slugs(client, sol="sombra")
@@ -150,12 +150,11 @@ class TestPlantDetail:
         assert "Agua 7/10" not in html
 
     def test_jargon_rows_are_gone(self, client):
-        """Emoji, family, the doubled pH pill, 'Marco de plantación' and
+        """Emoji, the doubled pH pill, 'Marco de plantación' and
         the root-type row are removed — the data stays in the model."""
         html = client.get("/catalogo/tomate/").content.decode()
         assert 'class="pemo"' not in html
         assert "🍅" not in html
-        assert "Solanaceae" not in html
         assert "Marco de plantación" not in html
         assert "fasciculada" not in html
 

@@ -952,7 +952,7 @@ a.fday { transition: background-color .15s, transform .1s var(--ease); }
 }
 /* leaves out of focus behind the glass: one small picture, blurred before
    it ships, mirrored for the right corner */
-.nav-brand, .nav-me, .nav-more { display: none; }
+.nav-brand, .nav-me, .nav-more, .nav .n-catalogo { display: none; }
 @media (width >= 900px) {
   .app.has-nav::before, .app.has-nav::after {
     content: ""; position: fixed; z-index: -1; pointer-events: none; bottom: -40px; width: min(38vw, 560px); aspect-ratio: 525 / 570;
@@ -974,6 +974,8 @@ a.fday { transition: background-color .15s, transform .1s var(--ease); }
   .app:not(.sbx) .nav a { flex-direction: row; justify-content: flex-start; gap: 12px; min-height: 48px; padding: 0 14px; font-size: 16px; border-radius: 15px; }
   .app:not(.sbx) .navpill { border-radius: 15px; border: 1px solid color-mix(in srgb, var(--leaf) 45%, transparent); }
   .app:not(.sbx) .nav-brand { display: flex; align-items: center; gap: 10px; padding: 2px 10px 16px; font-family: var(--f-display); font-size: 24px; font-weight: 650; letter-spacing: -.02em; }
+  .app:not(.sbx) .nav .n-catalogo { display: flex; }
+  .app.has-nav:not(.sbx) .brand { display: none; } /* the panel carries it */
   .nav-brand .ic { width: 30px; height: 30px; color: var(--leaf); }
   .app:not(.sbx) .nav-me { display: flex; align-items: center; gap: 10px; min-width: 0; margin-bottom: 10px; padding: 14px 10px; border-block: 1px solid var(--line); }
   .nav-me span { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--forest); color: var(--forest-ink); font-weight: 700; }

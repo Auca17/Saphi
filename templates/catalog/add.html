@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% load i18n static art_tags %}
+
+{% block title %}{% blocktranslate with name=plant.name %}Agregar {{ name }}{% endblocktranslate %} · Saphi{% endblock %}
+{% block app_class %}has-nav{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/catalog.css' %}">{% endblock %}
+
+{% block content %}
+<header class="add-head">
+  <span aria-hidden="true">{% plant_art plant.art_key plant.art_stage 96 crop=True %}</span>
+  <div>
+    <h1>{% blocktranslate with name=plant.name %}Agregar {{ name }}{% endblocktranslate %}</h1>
+    <p class="muted">{% if spaces %}{% translate "¿En cuál de tus espacios va?" %}{% elif plant.kind == "harvest" %}{% translate "Todavía no tenés un espacio de huerta donde ponerla." %}{% else %}{% translate "Todavía no tenés un espacio de jardín donde ponerla." %}{% endif %}</p>
+  </div>
+</header>
+{% if spaces %}
+<div class="add-spaces">
+  {% for s in spaces %}
+  <a class="glass" href="{% url "sandbox" s.pk %}?plantar={{ plant.slug }}">
+    <span class="add-plan" aria-hidden="true">{{ s.preview }}</span>
+    <b>{{ s.name }}</b>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<p><a class="btn primary" href="{% url tab %}"><svg class="ic sm" aria-hidden="true"><use href="#i-plus"/></svg>{% translate "Crear un espacio" %}</a></p>
+{% endif %}
+<p><a class="link" href="{% url "plant-detail" plant.slug %}">{% translate "Volver a la planta" %}</a></p>
+{% endblock %}
+{% block nav %}{% include "partials/nav.html" with nav_active="catalogo" %}{% endblock %}

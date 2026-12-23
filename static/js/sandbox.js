@@ -67,7 +67,7 @@ const plantByUid = (uid) => space.plants.find((p) => p.uid === uid);
 const cat = (p) => CATALOG[p.pid];
 const ART = { f: "la", m: "el" };
 const the = (pid) => `${ART[CATALOG[pid].g] || "la"} ${CATALOG[pid].name}`;
-const The = (pid) => the(pid).replace(/^l/, "L");
+const The = (pid) => the(pid).replace(/^./, (c) => c.toUpperCase());
 
 /* ---------- pure layout helpers (no DOM; apps/spaces/tests/test_plan_math.py runs them) ---------- */
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -2006,6 +2006,22 @@ function openCatalog() {
   $("#cat-search").addEventListener("input", (e) => { $("#cat-list").innerHTML = list(e.target.value.trim()); });
 }
 
+/* A new plant from the catalog: the server finds it a free spot. */
+function placeNew(slug) {
+  fail(async () => {
+    const res = await api(`/plantas/`, "POST", { pid: slug });
+    applyResponse(res);
+    const { uid } = res.placement;
+    history.push({ t: "created", uid });
+    updateUndoBtn();
+    closeSheet(true); selected = uid; drawSpace({ keepSheet: true });
+    toast(`${The(slug)} quedó en el plano`);
+    openPlant(uid);
+    plantIn(uid);
+    window.SaphiSpark?.(document.querySelector(`.pl[data-uid="${uid}"]`));
+  });
+}
+
 /* ---------- issues sheet ---------- */
 function openIssues() {
   const probs = issues.filter((i) => i.sev !== "good"), goods = issues.filter((i) => i.sev === "good");
@@ -2297,18 +2313,7 @@ document.addEventListener("click", (e) => {
     case "close": closeSheet(); break;
     case "add": openCatalog(); break;
     case "place": {
-      const c = CATALOG[b.dataset.pid];
-      fail(async () => {
-        const res = await api(`/plantas/`, "POST", { pid: c.slug });
-        applyResponse(res);
-        history.push({ t: "created", uid: res.placement.uid });
-        updateUndoBtn();
-        closeSheet(true); selected = res.placement.uid; drawSpace({ keepSheet: true });
-        toast(`${The(c.slug)} quedó en el plano`);
-        openPlant(res.placement.uid);
-        plantIn(res.placement.uid);
-        window.SaphiSpark?.(document.querySelector(`.pl[data-uid="${res.placement.uid}"]`));
-      });
+      placeNew(b.dataset.pid);
       break;
     }
     case "issues": openIssues(); break;
@@ -2542,6 +2547,13 @@ drawSpace();
 // ?planta=<uid> (the "ya cambió de etapa" task) opens that plant's sheet
 const askedFor = +new URLSearchParams(location.search).get("planta");
 if (askedFor && plantByUid(askedFor)) openPlant(askedFor);
+// ?plantar=<slug> ("Agregar" in the catalog) adds that plant once: the address
+// is cleaned first, so reloading the page does not add another
+const toPlant = new URLSearchParams(location.search).get("plantar");
+if (toPlant) {
+  window.history.replaceState(null, "", location.pathname);
+  if (state.catalog.some((c) => c.slug === toPlant)) placeNew(toPlant);
+}
 
 /* One-time hint pointing at "Ver raíces" on a first visit, so the
    flagship view is found. It waits for the onboarding coach mark (its

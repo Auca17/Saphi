@@ -1,0 +1,5 @@
+{% load i18n %}{% comment %}Save for later. Works as a plain form; HTMX swaps it in place.{% endcomment %}
+<form class="save" method="post" action="{% url "plant-save" plant.slug %}" hx-post="{% url "plant-save" plant.slug %}" hx-target="this" hx-swap="outerHTML">
+  {% csrf_token %}
+  <button class="save-btn" id="save-{{ plant.slug }}" type="submit" aria-pressed="{{ is_saved|yesno:"true,false" }}" aria-label="{% blocktranslate with name=plant.name %}Guardar {{ name }} para más adelante{% endblocktranslate %}"><svg class="ic sm" aria-hidden="true"><use href="#i-mark"/></svg><span>{% if is_saved %}{% translate "Guardada" %}{% else %}{% translate "Guardar" %}{% endif %}</span></button>
+</form>

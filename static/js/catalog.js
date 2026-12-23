@@ -22,3 +22,31 @@ document.querySelector(".cat-filters")?.addEventListener("change", (e) => {
   if (e.target.name !== "sol" || !e.target.checked) return;
   for (const box of document.querySelectorAll('.cat-filters [name="sol"]')) if (box !== e.target) box.checked = false;
 }, true);
+
+/* Grid or rows: a taste, so it is remembered on this device only. */
+const shape = document.querySelector(".cat-shape");
+if (shape) {
+  const list = document.getElementById("catalogo-lista");
+  const show = (kind) => {
+    list.classList.toggle("as-list", kind === "list");
+    for (const b of shape.querySelectorAll("button")) b.setAttribute("aria-pressed", b.dataset.shape === kind);
+  };
+  shape.hidden = false;
+  try { show(localStorage.getItem("saphi-catalog-shape") === "list" ? "list" : "grid"); } catch (e) { /* storage unavailable */ }
+  shape.addEventListener("click", (e) => {
+    const kind = e.target.closest("[data-shape]")?.dataset.shape;
+    if (!kind) return;
+    show(kind);
+    try { localStorage.setItem("saphi-catalog-shape", kind); } catch (err) { /* storage unavailable */ }
+  });
+}
+/* Plant page: the phone's own share menu, or copy the link. */
+const sharePlant = document.querySelector("[data-share-plant]");
+if (sharePlant && (navigator.share || navigator.clipboard)) {
+  sharePlant.hidden = false;
+  sharePlant.addEventListener("click", () => {
+    const url = location.origin + location.pathname;
+    if (navigator.share) navigator.share({ title: `${sharePlant.dataset.sharePlant} en Saphi`, url }).catch(() => {});
+    else navigator.clipboard.writeText(url).then(() => window.SaphiToast?.("Link copiado"), () => window.prompt("Copiá el link:", url));
+  });
+}

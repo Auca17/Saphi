@@ -408,6 +408,10 @@ def export_data(user) -> dict:
         },
         "spaces": spaces,
         "share_links": share_links,
+        "saved_plants": [
+            {"plant": s.plant.name, "saved_at": s.created_at.isoformat()}
+            for s in user.saved_plants.select_related("plant").order_by("created_at")
+        ],
         "precautions_done": [
             {"key": p.key, "done_at": p.done_at.isoformat()}
             for p in user.precautions_done.order_by("done_at")

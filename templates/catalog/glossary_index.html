@@ -3,7 +3,8 @@
 
 {% block title %}{% translate "Glosario" %} · Saphi{% endblock %}
 
-{% block app_class %}pub pub-glos{% endblock %}
+{% block app_class %}pub pub-glos{% if user.is_authenticated %} has-nav{% endif %}{% endblock %}
+{% block nav %}{% if user.is_authenticated %}{% include "partials/nav.html" with nav_active="glosario" %}{% endif %}{% endblock %}
 {% block extra_head %}<link rel="stylesheet" href="{% static 'css/public.css' %}">{% endblock %}
 
 {% block content %}

@@ -214,7 +214,7 @@ class TestDesktop:
 
     def test_side_panel_extras_stay_off_phones_and_the_plan(self):
         css = CSS.read_text(encoding="utf-8")
-        assert ".nav-brand, .nav-me, .nav-more { display: none; }" in css
+        assert ".nav-brand, .nav-me, .nav-more, .nav .n-catalogo { display: none; }" in css
         assert ".app:not(.sbx) .nav-more { display: flex;" in css
 
     def test_leaves_ship_blurred_and_small(self):

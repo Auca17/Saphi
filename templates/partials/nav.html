@@ -1,6 +1,6 @@
 {% load i18n %}
 {% comment %}
-  Tab bar: Inicio · Jardín · Cosecha · Perfil. Floating at the bottom on
+  Tab bar: Inicio · Jardín · Cosecha · Perfil (Catálogo joins on wide screens). Floating at the bottom on
   phones; from 900px up the same four float as a dock at the left edge, and
   from 1200px as a side panel with the brand, the person and the library
   (the plan keeps the narrow dock: it needs the width).
@@ -26,12 +26,15 @@
     {% if nav_active == "cosecha" %}<i class="navpill" aria-hidden="true"></i>{% endif %}
     <svg class="ic" aria-hidden="true"><use href="#i-basket"/></svg>
     {% translate "Cosecha" %}</a>
+  <a class="n-catalogo" href="{% url "catalog-index" %}" {% if nav_active == "catalogo" %}aria-current="page"{% endif %}>
+    {% if nav_active == "catalogo" %}<i class="navpill" aria-hidden="true"></i>{% endif %}
+    <svg class="ic" aria-hidden="true"><use href="#i-book"/></svg>
+    {% translate "Catálogo" %}</a>
   <a class="n-perfil" href="{% url "perfil" %}" {% if nav_active == "perfil" %}aria-current="page"{% endif %}>
     {% if nav_active == "perfil" %}<i class="navpill" aria-hidden="true"></i>{% endif %}
     <svg class="ic" aria-hidden="true"><use href="#i-user"/></svg>
     {% translate "Perfil" %}</a>
   <div class="nav-more">
-    <a href="{% url "catalog-index" %}"><svg class="ic" aria-hidden="true"><use href="#i-book"/></svg>{% translate "Catálogo" %}</a>
-    <a href="{% url "glossary-index" %}"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg>{% translate "Glosario" %}</a>
+    <a href="{% url "glossary-index" %}" {% if nav_active == "glosario" %}aria-current="page"{% endif %}>{% if nav_active == "glosario" %}<i class="navpill" aria-hidden="true"></i>{% endif %}<svg class="ic" aria-hidden="true"><use href="#i-info"/></svg>{% translate "Glosario" %}</a>
   </div>
 </nav>

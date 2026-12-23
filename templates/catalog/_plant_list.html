@@ -1,9 +1,11 @@
 {% load i18n catalog_extras art_tags %}
 {% if filtered and plants %}<p class="cat-count muted">{% blocktranslate count n=plants|length %}{{ n }} planta{% plural %}{{ n }} plantas{% endblocktranslate %}</p>{% endif %}
 {% for plant in plants %}
-<a class="cat-row cat-card" href="{% url "plant-detail" plant.slug %}" style="--c:{{ plant.color }}">
-  <span class="cat-art" aria-hidden="true" style="view-transition-name:plant-{{ plant.slug }}">{% plant_art plant.art_key plant.art_stage 120 crop=True %}</span>
-  <h2>{{ plant.name }}</h2>
+<article class="cat-row cat-card" style="--c:{{ plant.color }}">
+  <a class="cat-open" href="{% url "plant-detail" plant.slug %}">
+    <span class="cat-art" aria-hidden="true" style="view-transition-name:plant-{{ plant.slug }}">{% plant_art plant.art_key plant.art_stage 120 crop=True %}</span>
+    <span class="cat-name"><h2>{{ plant.name }}</h2><i class="sci">{{ plant.scientific_name }}</i></span>
+  </a>
   <p class="cat-size"><span>{{ plant.spread_x_cm_min|msize:plant.spread_x_cm_max }} de ancho</span><span>{{ plant.height_cm_min|msize:plant.height_cm_max }} de alto</span></p>
   <span class="cat-pills">
     {% if plant.sun != "full" %}<span class="pill plain">{{ plant.get_sun_display }}</span>{% endif %}
@@ -11,10 +13,16 @@
     {% if plant.invasive_ar %}<span class="pill crit">{% translate "Invasora" %}</span>{% endif %}
     {% if plant.toxic_label %}<span class="pill crit">{{ plant.toxic_label }}</span>{% endif %}
   </span>
-</a>
+  {% if user.is_authenticated %}
+  <div class="cat-acts">
+    <a class="cat-add" href="{% url "plant-add" plant.slug %}" aria-label="{% blocktranslate with name=plant.name %}Agregar {{ name }} a un espacio{% endblocktranslate %}"><svg class="ic sm" aria-hidden="true"><use href="#i-plus"/></svg>{% translate "Agregar" %}</a>
+    {% if plant.pk in saved_ids %}{% include "catalog/_save.html" with is_saved=True %}{% else %}{% include "catalog/_save.html" with is_saved=False %}{% endif %}
+  </div>
+  {% endif %}
+</article>
 {% empty %}
 <div class="empty-state">
   <span aria-hidden="true">{% sow_strip %}</span>
-  <p class="muted">{% translate "Ninguna planta coincide. Probá con otro nombre o sacá algún filtro." %}</p>
+  <p class="muted">{% if saved %}{% translate "Todavía no guardaste ninguna que coincida. Tocá «Guardar» en una planta y la encontrás acá." %}{% else %}{% translate "Ninguna planta coincide. Probá con otro nombre o sacá algún filtro." %}{% endif %}</p>
 </div>
 {% endfor %}

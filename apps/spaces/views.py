@@ -8,6 +8,7 @@ from django.db import transaction
 from django.db.models import Count, prefetch_related_objects
 from django.http import Http404, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_date
 from django.utils.translation import gettext as _
@@ -251,6 +252,27 @@ def space_example(request, kind):
         return HttpResponseBadRequest("kind")
     space = seed_example(request.user, kind)
     return redirect("sandbox", pk=space.pk)
+
+
+@login_required
+def plant_add(request, slug):
+    """ "Agregar" in the catalog: opens the plan that takes this plant, or asks
+    which one. Nothing is stored here; the plan adds it (?plantar=)."""
+    plant = get_object_or_404(Plant, slug=slug)
+    spaces = list(
+        request.user.spaces.filter(kind=plant.kind)
+        .order_by("created_at")
+        .prefetch_related("placements__plant")
+    )
+    if len(spaces) == 1:
+        return redirect(f"{reverse('sandbox', args=[spaces[0].pk])}?plantar={plant.slug}")
+    for s in spaces:
+        s.preview = mini_plan_svg(s, s.placements.all())
+    return render(
+        request,
+        "catalog/add.html",
+        {"plant": plant, "spaces": spaces, "tab": _KIND_META[plant.kind]["nav"]},
+    )
 
 
 @login_required

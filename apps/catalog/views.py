@@ -1,11 +1,13 @@
 """Public read-only catalog and glossary pages."""
 
+from django.contrib.auth.decorators import login_required
 from django.db.models import Q
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
-from django.views.decorators.http import require_GET
+from django.views.decorators.http import require_GET, require_POST
 
-from .models import GlossaryTerm, PairRelation, Plant
+from .models import GlossaryTerm, PairRelation, Plant, SavedPlant
 from .pests import pests_for
 
 MONTHS = (
@@ -28,6 +30,27 @@ MONTHS = (
 WATER_LOW_MAX = 3
 
 
+def _this_month():
+    return timezone.localdate().month
+
+
+def _suits_mendoza(plant):
+    """Sort key, best first: no known trouble here, soil within its range,
+    native, little water. Only facts the catalog already has."""
+    trouble = (
+        plant.needs_acid_soil or plant.invasive_ar or plant.local_fit == Plant.LocalFit.CONDITIONS
+    )
+    return (trouble, plant.soil_fit != "yes", not plant.native, plant.water, plant.name)
+
+
+# key -> (label, sort key); no key means A to Z
+ORDERS = {
+    "mendoza": (_("Las que mejor van en Mendoza"), _suits_mendoza),
+    "chicas": (_("De más chica a más grande"), lambda p: (p.spread_x_cm_max, p.name)),
+    "agua": (_("De menos a más riego"), lambda p: (p.water, p.name)),
+}
+
+
 def _is_htmx(request):
     return request.headers.get("HX-Request") == "true"
 
@@ -40,6 +63,8 @@ def catalog_index(request):
     plants = Plant.objects.all()
     if kind in (Plant.Kind.GARDEN, Plant.Kind.HARVEST):
         plants = plants.filter(kind=kind)
+    elif kind == "tree":
+        plants = plants.filter(lifecycle=Plant.Lifecycle.TREE)
     else:
         kind = ""
     if q:
@@ -62,17 +87,43 @@ def catalog_index(request):
     if no_toxic:
         # any note counts: a tomato is food, but its leaves are not
         plants = plants.filter(toxic_people=False, toxic_pets=False, toxicity_note="")
+    native, now = request.GET.get("nativas") == "1", request.GET.get("ahora") == "1"
+    if native:
+        plants = plants.filter(native=True)
+    user, saved_ids, saved = request.user, set(), False
+    if user.is_authenticated:
+        saved_ids = set(user.saved_plants.values_list("plant_id", flat=True))
+        saved = request.GET.get("guardadas") == "1"
+    if saved:
+        plants = plants.filter(pk__in=saved_ids)
+    plants = list(plants)
+    if now:
+        plants = [p for p in plants if _this_month() in p.sowing_months]
+    order = request.GET.get("orden", "")
+    if order in ORDERS:
+        plants.sort(key=ORDERS[order][1])
+    else:
+        order = ""
     context = {
         "plants": plants,
+        "saved_ids": saved_ids,
+        "native": native,
+        "now": now,
+        "saved": saved,
+        "order": order,
+        "orders": [(key, label) for key, (label, _key) in ORDERS.items()],
         "q": q,
         "kind": kind,
         "sun": sun,
         "dry": dry,
         "no_toxic": no_toxic,
-        "filtered": bool(q or kind or sun or dry or no_toxic),
+        "filtered": bool(q or kind or sun or dry or no_toxic or native or now or saved),
     }
     if _is_htmx(request):
         return render(request, "catalog/_plant_list.html", context)
+    context["total"] = len(plants) if not context["filtered"] else Plant.objects.count()
+    if user.is_authenticated:
+        context["mine"] = Plant.objects.filter(placements__space__user=user).distinct().count()
     return render(request, "catalog/index.html", context)
 
 
@@ -133,6 +184,19 @@ def _v4_notes(plant):
     return {"sun_hours_text": sun, "root_notes": roots}
 
 
+@login_required
+@require_POST
+def plant_save(request, slug):
+    """Save a plant for later, or drop it when it was saved."""
+    plant = get_object_or_404(Plant, slug=slug)
+    row, created = SavedPlant.objects.get_or_create(user=request.user, plant=plant)
+    if not created:
+        row.delete()
+    if _is_htmx(request):
+        return render(request, "catalog/_save.html", {"plant": plant, "is_saved": created})
+    return redirect("plant-detail", slug=plant.slug)
+
+
 @require_GET
 def plant_detail(request, slug):
     """A plant sheet like the prototype's: facts, roots, sowing and pairs."""
@@ -155,6 +219,8 @@ def plant_detail(request, slug):
             "year": [(str(m)[:1], n in plant.sowing_months) for n, m in enumerate(MONTHS, 1)],
             "hero_stage": plant.art_stage,
             "pests": pests_for(plant),
+            "is_saved": request.user.is_authenticated
+            and request.user.saved_plants.filter(plant=plant).exists(),
             **_v4_notes(plant),
         },
     )

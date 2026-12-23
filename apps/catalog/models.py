@@ -7,6 +7,7 @@ later soil cross-section view; they are ranges too and may be approximate
 (the `sources` dict says so per plant).
 """
 
+from django.conf import settings
 from django.db import models
 from django.db.models import F, Q
 from django.utils.text import slugify
@@ -174,11 +175,20 @@ class Plant(models.Model):
     # Same threshold as saphi_rules' alkaline-soil rule, so the catalog and
     # the sandbox agree on which plants want acid soil.
     ACID_SOIL_PH_MAX = 6.6
+    LOCAL_SOIL_PH_MIN = 7.5
 
     @property
     def needs_acid_soil(self):
         """Acid-loving: struggles in Mendoza's alkaline soil (pH 7.5-8.3)."""
         return float(self.ph_max) < self.ACID_SOIL_PH_MAX
+
+    @property
+    def soil_fit(self):
+        """How Mendoza's soil (pH 7.5-8.3) suits it: "yes" when its range
+        reaches that far, "no" for acid lovers, else "check"."""
+        if self.needs_acid_soil:
+            return "no"
+        return "yes" if float(self.ph_max) >= self.LOCAL_SOIL_PH_MIN else "check"
 
     @property
     def toxic_label(self):
@@ -205,6 +215,24 @@ class Plant(models.Model):
         if not self.slug:
             self.slug = slugify(self.name)
         super().save(*args, **kwargs)
+
+
+class SavedPlant(models.Model):
+    """A plant somebody keeps for later ("Guardar" in the catalog)."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="saved_plants"
+    )
+    plant = models.ForeignKey(Plant, on_delete=models.CASCADE, related_name="saved_by")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "plant"], name="unique_saved_plant"),
+        ]
+
+    def __str__(self):
+        return f"{self.user} · {self.plant.name}"
 
 
 class PairRelation(models.Model):

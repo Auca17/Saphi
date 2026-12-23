@@ -4,7 +4,8 @@
 {% block title %}{{ term.term }} · Saphi{% endblock %}
 {% block link_preview %}{% include "partials/link_preview.html" with seo_title=term.term|add:" · Saphi" seo_description=term.short_definition %}{% endblock %}
 
-{% block app_class %}pub pub-term{% endblock %}
+{% block app_class %}pub pub-term{% if user.is_authenticated %} has-nav{% endif %}{% endblock %}
+{% block nav %}{% if user.is_authenticated %}{% include "partials/nav.html" with nav_active="glosario" %}{% endif %}{% endblock %}
 {% block extra_head %}<link rel="stylesheet" href="{% static 'css/public.css' %}">{% endblock %}
 
 {% block content %}

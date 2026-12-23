@@ -4,17 +4,26 @@
 {% block title %}{{ plant.name }} · Saphi{% endblock %}
 {% block link_preview %}{% blocktranslate with name=plant.name scientific=plant.scientific_name asvar plant_description %}{{ name }} ({{ scientific }}): cuánto sol y agua necesita, cómo crecen sus raíces y con qué plantas se lleva bien en Mendoza.{% endblocktranslate %}{% include "partials/link_preview.html" with seo_title=plant.name|add:" · Saphi" seo_description=plant_description %}{% endblock %}
 
-{% block app_class %}pub pub-sheet{% endblock %}
+{% block app_class %}pub pub-sheet{% if user.is_authenticated %} has-nav{% endif %}{% endblock %}
+{% block view_class %} wide{% endblock %}
+{% block nav %}{% if user.is_authenticated %}{% include "partials/nav.html" with nav_active="catalogo" %}{% endif %}{% endblock %}
 {% block extra_head %}<link rel="stylesheet" href="{% static 'css/public.css' %}"><link rel="stylesheet" href="{% static 'css/catalog.css' %}">{% endblock %}
 
 {% block content %}
+{% if not user.is_authenticated %}
 <header class="brand">
   <a class="mark" href="{% url "catalog-index" %}" aria-label="{% translate "Volver al catálogo" %}"><svg class="ic"><use href="#i-leaf"/></svg></a>
   <b>Saphi</b>
-  <a class="icon-btn ps-close" href="{% url "catalog-index" %}" aria-label="{% translate "Cerrar y volver al catálogo" %}"><svg class="ic"><use href="#i-x"/></svg></a>
 </header>
+{% endif %}
 
 <article class="ps" style="--c:{{ plant.color }}">
+  <nav class="crumbs" aria-label="{% translate "Dónde estás" %}">
+    <a href="{% url "catalog-index" %}"><svg class="ic sm" aria-hidden="true"><use href="#i-chev"/></svg>{% translate "Catálogo" %}</a>
+    {% if plant.lifecycle == "tree" %}<a href="{% url "catalog-index" %}?kind=tree">{% translate "Árboles" %}</a>{% else %}<a href="{% url "catalog-index" %}?kind={{ plant.kind }}">{{ plant.get_kind_display }}</a>{% endif %}
+    <span aria-current="page">{{ plant.name }}</span>
+  </nav>
+
   <header class="ps-hero">
     <div class="sh-hero" style="view-transition-name:plant-{{ plant.slug }}">
       {% plant_art plant.art_key hero_stage 300 crop=True %}
@@ -29,35 +38,44 @@
         {% if plant.invasive_ar %}{% translate "Invasora en Argentina" as t %}<span class="fact fact-crit">{% gloss t %}</span>{% endif %}
         {% if plant.allelopathic %}{% translate "Alelopática" as t %}<span class="fact fact-warn">{% gloss t %}</span>{% endif %}
         {% if plant.pollinator %}{% translate "Atrae polinizadores" as t %}<span class="fact fact-good">{% gloss t %}</span>{% endif %}
-        {% if plant.toxic_label %}<span class="fact fact-crit">{{ plant.toxic_label }}</span>{% endif %}
       </div>
     </div>
+    {% if plant.toxicity_note %}
+    {% comment %}Safety never hides behind a tap. A plant we eat names its toxic
+       part calmly (warn), without the red "Tóxica" label ornamentals carry.{% endcomment %}
+    <h2 class="ps-warn">{% translate "Ojo con" %}</h2>
+    <div class="issue {% if plant.toxic_label %}crit{% else %}warn{% endif %}">
+      <svg class="ic" aria-hidden="true"><use href="#i-alert"/></svg>
+      {% translate "Qué parte es tóxica" as part %}<div class="grow"><b>{{ plant.toxic_label|default:part }}</b> <span>{{ plant.toxicity_note }}</span></div>
+    </div>
+    {% endif %}
+    <dl class="ps-id">
+      <div><dt>{% translate "Familia" %}</dt><dd>{{ plant.family }}</dd></div>
+      {% if plant.root_depth_cm_max %}<div><dt>{% translate "Raíz" %}</dt><dd>{{ plant.root_depth_cm_min|msize:plant.root_depth_cm_max }} de hondo</dd></div>{% endif %}
+      {% if plant.years_to_adult %}<div><dt>{% translate "Llega a adulta" %}</dt><dd>{% blocktranslate count n=plant.years_to_adult %}en {{ n }} año{% plural %}en unos {{ n }} años{% endblocktranslate %}</dd></div>{% endif %}
+    </dl>
   </header>
 
-  {% comment %}Reading order: what it needs, what can hurt, how it grows, where
-     to put it, who it gets on with; questions wait closed at the end.{% endcomment %}
-  <div class="ps-body">
+  <div class="ps-acts">
+    <a class="btn primary" href="{% url "plant-add" plant.slug %}" rel="nofollow"><svg class="ic sm" aria-hidden="true"><use href="#i-plus"/></svg>{% if plant.kind == "harvest" %}{% translate "Agregar a mi huerta" %}{% else %}{% translate "Agregar a mi jardín" %}{% endif %}</a>
+    {% if user.is_authenticated %}{% include "catalog/_save.html" %}{% endif %}
+    <button class="btn" type="button" data-share-plant="{{ plant.name }}" hidden><svg class="ic sm" aria-hidden="true"><use href="#i-share"/></svg>{% translate "Compartir" %}</button>
+  </div>
+
+  {% comment %}Reading order: what it needs, how it grows, who it gets on
+     with; questions wait closed at the end with a short answer in sight.{% endcomment %}
+  <div class="ps-main">
   <section class="ps-block basics" aria-labelledby="ps-basics">
     <h2 id="ps-basics">{% translate "Lo que necesita" %}</h2>
     <dl class="needs">
       <div class="need need-sun"><dt><svg class="ic" aria-hidden="true"><use href="#i-sun"/></svg>{% translate "Dónde" %}</dt><dd><b>{% gloss plant.get_sun_display %}</b>{% if sun_hours_text %}<span>{{ sun_hours_text }}</span>{% endif %}{% if plant.afternoon_shade_helps %}<span>{% translate "En verano agradece sombra de tarde." %}</span>{% endif %}</dd></div>
       <div class="need need-water"><dt><svg class="ic" aria-hidden="true"><use href="#i-drop"/></svg>{% translate "Riego" %}</dt><dd><b>{% riego plant.water as water_word %}{{ water_word|capfirst }}</b></dd></div>
       <div class="need need-room"><dt><svg class="ic" aria-hidden="true"><use href="#i-ruler"/></svg>{% translate "Cuánto lugar" %}</dt><dd><b>{% if plant.spread_x_cm_min != plant.spread_y_cm_min or plant.spread_x_cm_max != plant.spread_y_cm_max %}{{ plant.spread_x_cm_min|msize:plant.spread_x_cm_max }} × {{ plant.spread_y_cm_min|msize:plant.spread_y_cm_max }} {% gloss "de huella" %}{% else %}{{ plant.spread_x_cm_min|msize:plant.spread_x_cm_max }} de ancho{% endif %}</b><span>{{ plant.height_cm_min|msize:plant.height_cm_max }} de alto</span></dd></div>
+      <div class="need need-gap"><dt><svg class="ic" aria-hidden="true"><use href="#i-gap"/></svg>{% translate "Distancia" %}</dt><dd><b>a {{ plant.spacing_cm|msize:plant.spacing_cm }} de otras plantas</b></dd></div>
+      <div class="need need-soil{% if plant.needs_acid_soil %} need-wide{% endif %}"><dt><svg class="ic" aria-hidden="true"><use href="#i-sprout"/></svg>{% translate "Suelo" %}</dt><dd><b>{% gloss ph_text %}</b>{% if plant.needs_acid_soil %}<span>{% translate "Mejor en maceta con sustrato ácido: la tierra de Mendoza es alcalina." %}</span>{% endif %}</dd></div>
       {% if sowing_labels %}<div class="need need-sow"><dt><svg class="ic" aria-hidden="true"><use href="#i-sprout"/></svg>{% translate "Cuándo sembrar" %}</dt><dd><b>{{ sowing_labels|join:", " }}</b><span class="year" aria-hidden="true">{% for m, on in year %}<i{% if on %} class="on"{% endif %}>{{ m }}</i>{% endfor %}</span></dd></div>{% endif %}
     </dl>
   </section>
-
-  {% if plant.toxicity_note %}
-  {% comment %}Safety never hides behind a tap. A plant we eat names its toxic
-     part calmly (warn), without the red "Tóxica" label ornamentals carry.{% endcomment %}
-  <section class="ps-block">
-    <h2>{% translate "Ojo con" %}</h2>
-    <div class="issue {% if plant.toxic_label %}crit{% else %}warn{% endif %}">
-      <svg class="ic" aria-hidden="true"><use href="#i-alert"/></svg>
-      {% translate "Qué parte es tóxica" as part %}<div class="grow"><b>{{ plant.toxic_label|default:part }}</b> <span>{{ plant.toxicity_note }}</span></div>
-    </div>
-  </section>
-  {% endif %}
 
   {% if plant.local_fit %}
   <section class="ps-block local-fit">
@@ -74,10 +92,9 @@
     {% if plant.days_to_harvest_min %}<p class="ps-line">{% translate "Cuándo cosechar" %}: <b>{% blocktranslate with min=plant.days_to_harvest_min|rng:plant.days_to_harvest_max %}a los {{ min }} días{% endblocktranslate %}</b></p>{% endif %}
   </section>
 
+  {% if root_notes %}
   <section class="ps-block">
     <h2>{% translate "Dónde va" %}</h2>
-    <p class="ps-line">{% translate "Distancia" %}: <b>a {{ plant.spacing_cm|msize:plant.spacing_cm }} de otras plantas</b></p>
-    <p class="ps-line">{% translate "Suelo" %}: <b>{% gloss ph_text %}</b>{% if plant.needs_acid_soil %}. {% translate "Mejor en maceta con sustrato ácido: la tierra de Mendoza es alcalina." %}{% endif %}</p>
     {% for note in root_notes %}
     <div class="issue warn">
       <svg class="ic" aria-hidden="true"><use href="#i-sprout"/></svg>
@@ -85,14 +102,17 @@
     </div>
     {% endfor %}
   </section>
+  {% endif %}
+  </div>
 
+  <div class="ps-side">
   {% if relations %}
   <section class="ps-block">
     <h2>{% translate "Con quién se lleva" %}</h2>
     <div class="issues">
       {% for rel, other in relations %}
       <div class="issue {% if rel.kind == "good" %}good{% else %}warn{% endif %}">
-        <span class="rel-art" aria-hidden="true">{% plant_art other.art_key "flor" 40 %}</span>
+        <span class="rel-art" aria-hidden="true">{% produce_icon other.art_key 40 %}</span>
         <div class="grow">
           <div class="rel-head">
             <b><a class="link" href="{% url "plant-detail" other.slug %}">{{ other.name }}</a></b>
@@ -111,9 +131,12 @@
   </div>
 </article>
 
+{% if not user.is_authenticated %}
 <footer class="foot">
   <a class="link" href="{% url "catalog-index" %}">{% translate "Catálogo" %}</a>
   <a class="link" href="{% url "glossary-index" %}">{% translate "Glosario" %}</a>
   <a class="link" href="/">{% translate "Inicio" %}</a>
 </footer>
+{% endif %}
 {% endblock %}
+{% block scripts %}<script defer src="{% static 'js/catalog.js' %}"></script>{% endblock %}

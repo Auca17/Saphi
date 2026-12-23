@@ -31,6 +31,9 @@ Usuario objetivo: "gente que no tiene mucha idea, y les gustaria un patio lindo,
   - La colección muestra el nombre de las plantas por descubrir.
   - Cosecha: arriba va "Lo próximo a cosechar" (`next_harvests` en `timeline.py`) y un solo aviso junta las fechas de siembra que faltan (`/cosecha/fechas/`). Cada espacio dice "N cosas para revisar" o "Todo en orden".
   - Catálogo: grilla de dibujos grandes y filtros por sol, poco riego y sin tóxicas. "Sin tóxicas" también saca las que tienen una parte tóxica, como el tomate. Sombra y poco riego a la vez dan cero plantas: es un dato real, no un error.
+  - Catálogo y ficha (maquetas del usuario, 23/12): fichas con "Agregar" y "Guardar", orden, grilla o lista, y filtros de árboles, nativas, guardadas y "se siembra ahora". La ficha va en 3 columnas desde 1300 px. Quien inició sesión ve el menú también en Catálogo y Glosario.
+  - Plantas guardadas: modelo `SavedPlant` (migración `catalog/0013`), incluido en la descarga de datos. "Agregar" (`/catalogo/<slug>/agregar/`) elige el espacio y abre el plano con `?plantar=<slug>`; el plano la agrega una sola vez.
+  - Sin datos con fuente todavía: origen, follaje, velocidad de crecimiento y consejos de poda. Por eso no aparecen en la ficha.
   - Perfil: la colección va aparte de los ajustes, y "Borrar mi cuenta" queda sola al final.
   - Panel de planta en el plano: primero cómo está y qué avisos tiene; "Sol en este lugar" (solo si hay sombras dibujadas) y "Tamaño y maceta" van cerrados.
 - `odd/` y `db.sqlite3` no se suben al repo: lo importante de esos archivos está resumido acá.
